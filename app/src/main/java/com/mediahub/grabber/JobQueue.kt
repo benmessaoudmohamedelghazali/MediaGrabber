@@ -12,11 +12,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/**
- * In-process source of truth for the queue + history.
- * The service mutates it, the UI observes it reactively, and disk writes
- * are dispatched asynchronously so download workers never block on I/O.
- */
 object JobQueue {
 
     private val _jobs = MutableStateFlow<List<Job>>(emptyList())
@@ -32,19 +27,26 @@ object JobQueue {
         _jobs.value = _jobs.value.map { if (it.id == id) block(it) else it }
     }
 
-    fun nextQueued(): Job? = _jobs.value.firstOrNull { it.status == JobStatus.QUEUED }
+    /**
+     * Claims the next queued job in original playlist/creation order so
+     * playlists always download and save in their exact source order.
+     */
+    fun nextQueued(): Job? = _jobs.value
+        .filter { it.status == JobStatus.QUEUED }
+        .minWithOrNull(compareBy<Job> { if (it.playlistIndex > 0) it.playlistIndex else Int.MAX_VALUE }.thenBy { it.createdAt })
 
     fun queued(): List<Job> = _jobs.value.filter { it.status == JobStatus.QUEUED }
 
     fun running(): List<Job> = _jobs.value.filter { it.status == JobStatus.RUNNING }
 
-    /** Claims a queued job atomically, so two workers never take the same one. */
+    fun paused(): List<Job> = _jobs.value.filter { it.status == JobStatus.PAUSED }
+
     @Synchronized
     fun claimNext(parallel: Int): Job? {
         if (running().size >= parallel) return null
         val next = nextQueued() ?: return null
         _jobs.value = _jobs.value.map {
-            if (it.id == next.id) it.copy(status = JobStatus.RUNNING, progress = 0f) else it
+            if (it.id == next.id) it.copy(status = JobStatus.RUNNING) else it
         }
         return next
     }
@@ -60,10 +62,9 @@ object JobQueue {
         }
     }
 
-    /** Re-queues jobs that were running when the app died. */
     @Synchronized fun resetStale() {
         _jobs.value = _jobs.value.map {
-            if (it.status == JobStatus.RUNNING) it.copy(status = JobStatus.QUEUED, progress = 0f) else it
+            if (it.status == JobStatus.RUNNING) it.copy(status = JobStatus.QUEUED) else it
         }
     }
 
@@ -76,11 +77,10 @@ object JobQueue {
         ioScope.launch { save(appCtx) }
     }
 
-    // ------------------------------------------------------------ history
     @Synchronized fun save(ctx: Context) {
         runCatching {
             val arr = JSONArray()
-            _jobs.value.filter { it.isFinished }.sortedBy { it.finishedAt }.takeLast(200).forEach { j ->
+            _jobs.value.filter { it.isFinished || it.status == JobStatus.PAUSED }.sortedBy { it.finishedAt }.takeLast(200).forEach { j ->
                 arr.put(JSONObject().apply {
                     put("id", j.id); put("url", j.url); put("title", j.title)
                     put("uploader", j.uploader); put("kind", j.kind.name)
@@ -92,6 +92,8 @@ object JobQueue {
                     put("bytes", j.bytes)
                     put("displayName", j.displayName)
                     put("fav", j.favorite)
+                    put("pidx", j.playlistIndex)
+                    put("clip", j.clipRange)
                 })
             }
             val target = AtomicFile(File(ctx.filesDir, "history.json"))
@@ -136,7 +138,9 @@ object JobQueue {
                     finishedAt = o.optLong("finishedAt"),
                     bytes = o.optLong("bytes"),
                     displayName = o.optString("displayName"),
-                    favorite = o.optBoolean("fav", false)
+                    favorite = o.optBoolean("fav", false),
+                    playlistIndex = o.optInt("pidx", 0),
+                    clipRange = o.optString("clip")
                 )
             }
             if (restored.isNotEmpty()) _jobs.value = restored

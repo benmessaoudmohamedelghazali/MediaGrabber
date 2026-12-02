@@ -351,6 +351,78 @@
                     android:textSize="11sp" />
             </LinearLayout>
 
+            <!-- wifi only -->
+            <LinearLayout
+                android:id="@+id/rowWifiOnly"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_card"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="14dp">
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/pref_wifi_only" android:textColor="@color/text" android:textSize="14sp" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="@string/pref_wifi_only_sub" android:textColor="@color/muted" android:textSize="11sp" />
+                </LinearLayout>
+                <ImageView android:id="@+id/wifiIcon" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_radio_off" android:contentDescription="toggle" />
+                <TextView android:id="@+id/wifiLabel" android:layout_width="44dp" android:layout_height="wrap_content" android:gravity="end" android:text="Off" android:textColor="@color/muted" android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- embed subtitles -->
+            <LinearLayout
+                android:id="@+id/rowEmbedSubs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_card"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="14dp">
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/pref_embed_subs" android:textColor="@color/text" android:textSize="14sp" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="@string/pref_embed_subs_sub" android:textColor="@color/muted" android:textSize="11sp" />
+                </LinearLayout>
+                <ImageView android:id="@+id/subsIcon" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_radio_off" android:contentDescription="toggle" />
+                <TextView android:id="@+id/subsLabel" android:layout_width="44dp" android:layout_height="wrap_content" android:gravity="end" android:text="Off" android:textColor="@color/muted" android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- embed album art -->
+            <LinearLayout
+                android:id="@+id/rowEmbedThumb"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_card"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="14dp">
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/pref_embed_thumb" android:textColor="@color/text" android:textSize="14sp" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="@string/pref_embed_thumb_sub" android:textColor="@color/muted" android:textSize="11sp" />
+                </LinearLayout>
+                <ImageView android:id="@+id/thumbIcon" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_radio_on" android:contentDescription="toggle" />
+                <TextView android:id="@+id/thumbLabel" android:layout_width="44dp" android:layout_height="wrap_content" android:gravity="end" android:text="On" android:textColor="@color/accent2" android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- sponsorblock -->
+            <LinearLayout
+                android:id="@+id/rowSponsorBlock"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_card"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="14dp">
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/pref_sponsorblock" android:textColor="@color/text" android:textSize="14sp" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="@string/pref_sponsorblock_sub" android:textColor="@color/muted" android:textSize="11sp" />
+                </LinearLayout>
+                <ImageView android:id="@+id/sponsorIcon" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_radio_off" android:contentDescription="toggle" />
+                <TextView android:id="@+id/sponsorLabel" android:layout_width="44dp" android:layout_height="wrap_content" android:gravity="end" android:text="Off" android:textColor="@color/muted" android:textSize="11sp" />
+            </LinearLayout>
+
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -669,6 +741,22 @@
                     android:text="Versions, timings and the technical log"
                     android:textColor="@color/muted"
                     android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/rowCheckUpdates"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_pill_active"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="14dp">
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/pref_check_updates" android:textColor="@color/text" android:textSize="14sp" android:textStyle="bold" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="@string/pref_check_updates_sub" android:textColor="@color/muted" android:textSize="11sp" />
+                </LinearLayout>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Check →" android:textColor="@color/accent" android:textSize="12sp" android:textStyle="bold" />
             </LinearLayout>
 
             <TextView

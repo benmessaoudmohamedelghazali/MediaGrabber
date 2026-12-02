@@ -8,6 +8,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -17,16 +19,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/**
- * Foreground download service: pulls queued jobs, executes yt-dlp + aria2c
- * with Rust-planned parallel-connection arguments, throttles notification
- * updates for smooth UI/binder performance, and publishes finished files to
- * MediaStore or user-selected SAF folders.
- */
 class DownloadService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -39,6 +36,8 @@ class DownloadService : Service() {
         const val NOTIF_ID = 42
         const val ACTION_ENQUEUE = "com.mediahub.grabber.ENQUEUE"
         const val ACTION_CANCEL = "com.mediahub.grabber.CANCEL"
+        const val ACTION_PAUSE = "com.mediahub.grabber.PAUSE"
+        const val ACTION_RESUME = "com.mediahub.grabber.RESUME"
         private const val NOTIF_THROTTLE_MS = 450L
 
         fun start(ctx: Context) {
@@ -58,11 +57,22 @@ class DownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         latestStartId = startId
-        if (intent?.action == ACTION_CANCEL) {
-            val ids = intent.getStringArrayListExtra("jobIds")
-                ?: listOfNotNull(intent.getStringExtra("jobId"))
-            for (id in ids) cancelJob(id)
-            return START_STICKY
+        when (intent?.action) {
+            ACTION_CANCEL -> {
+                val ids = intent.getStringArrayListExtra("jobIds")
+                    ?: listOfNotNull(intent.getStringExtra("jobId"))
+                for (id in ids) cancelJob(id)
+                return START_STICKY
+            }
+            ACTION_PAUSE -> {
+                val id = intent.getStringExtra("jobId")
+                if (id != null) pauseJob(id)
+                return START_STICKY
+            }
+            ACTION_RESUME -> {
+                val id = intent.getStringExtra("jobId")
+                if (id != null) resumeJob(id)
+            }
         }
         if (!working) {
             working = true
@@ -71,14 +81,43 @@ class DownloadService : Service() {
         return START_STICKY
     }
 
-    private fun cancelJob(id: String) {
+    private fun pauseJob(id: String) {
         JobQueue.update(id) {
             if (it.status == JobStatus.QUEUED || it.status == JobStatus.RUNNING)
+                it.copy(status = JobStatus.PAUSED, eta = "", speed = "Paused")
+            else it
+        }
+        JobQueue.saveAsync(this)
+        // Kill process WITHOUT deleting .part / .aria2 files so resume continues from exact byte.
+        runCatching { YoutubeDL.getInstance().destroyProcessById("job-$id") }
+    }
+
+    private fun resumeJob(id: String) {
+        JobQueue.update(id) {
+            if (it.status == JobStatus.PAUSED)
+                it.copy(status = JobStatus.QUEUED, speed = "", eta = "")
+            else it
+        }
+        JobQueue.saveAsync(this)
+    }
+
+    private fun cancelJob(id: String) {
+        JobQueue.update(id) {
+            if (it.status == JobStatus.QUEUED || it.status == JobStatus.RUNNING || it.status == JobStatus.PAUSED)
                 it.copy(status = JobStatus.CANCELED, eta = "", speed = "", finishedAt = System.currentTimeMillis())
             else it
         }
         JobQueue.saveAsync(this)
         runCatching { YoutubeDL.getInstance().destroyProcessById("job-$id") }
+    }
+
+    private fun isWifiConnected(): Boolean {
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return true
+        val net = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(net) ?: return false
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 
     private suspend fun drainQueue() {
@@ -87,9 +126,15 @@ class DownloadService : Service() {
             val parallel = Prefs.parallelDownloads(this).coerceIn(1, 10)
             Diag.add("queue", "starting $parallel parallel worker(s)")
             while (true) {
+                if (Prefs.wifiOnly(this) && !isWifiConnected() && JobQueue.queued().isNotEmpty()) {
+                    notify("Waiting for Wi-Fi", "${JobQueue.queued().size} download(s) queued", 0, true)
+                    delay(4000)
+                    continue
+                }
                 val workers = (1..parallel).map { n ->
                     scope.launch {
                         while (true) {
+                            if (Prefs.wifiOnly(this@DownloadService) && !isWifiConnected()) break
                             val job = JobQueue.claimNext(parallel) ?: break
                             runCatching { runJob(job) }.onFailure { e ->
                                 Diag.add("queue", "worker $n: ${Failures.headline(e)}")
@@ -104,6 +149,9 @@ class DownloadService : Service() {
                     }
                 }
                 workers.forEach { it.join() }
+                if (Prefs.wifiOnly(this) && !isWifiConnected() && JobQueue.queued().isNotEmpty()) {
+                    continue
+                }
                 val done = withContext(Dispatchers.Main) {
                     if (JobQueue.queued().isNotEmpty()) false else {
                         working = false
@@ -151,9 +199,11 @@ class DownloadService : Service() {
         var success = false
         while (attempt < 2 && !success) {
             attempt++
-            if (JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status == JobStatus.CANCELED) return
+            val st = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status
+            if (st == JobStatus.CANCELED || st == JobStatus.PAUSED) return
             success = tryDownload(job, dir)
-            if (JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status == JobStatus.CANCELED) return
+            val stAfter = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status
+            if (stAfter == JobStatus.CANCELED || stAfter == JobStatus.PAUSED) return
             if (!success && attempt == 1) {
                 notify("Retrying", "${job.title} — clearing partial files", 0, true)
                 cleanPartials(dir)
@@ -257,9 +307,6 @@ class DownloadService : Service() {
             limitRate = Prefs.speedLimitBps(this),
             avoidThrottling = Prefs.avoidThrottling(this)
         )
-        if (Ytdlp.aria2Path.isEmpty() && Ytdlp.ariaReady) {
-            Diag.add("download", "aria2c binary not found -> single-connection fallback")
-        }
         val args = if (SpeedTest.chosen(this) == SpeedTest.Engine.NATIVE)
             dropAria2(plan.args)
         else plan.args
@@ -275,6 +322,23 @@ class DownloadService : Service() {
         req.addOption("--windows-filenames")
         req.addOption("-o", File(dir, outputTemplate(job)).absolutePath)
         if (job.mergeOutput) req.addOption("--merge-output-format", "mp4")
+
+        // FFmpeg power tools
+        if (job.clipRange.isNotBlank()) {
+            req.addOption("--download-sections", "*${job.clipRange.trim()}")
+            req.addOption("--force-keyframes-at-cuts")
+        }
+        if (Prefs.embedSubs(this) && job.kind == Kind.VIDEO) {
+            req.addOption("--embed-subs")
+            req.addOption("--sub-langs", "all,-live_chat")
+        }
+        if (Prefs.embedThumbnail(this)) {
+            req.addOption("--embed-thumbnail")
+            req.addOption("--add-metadata")
+        }
+        if (Prefs.sponsorBlock(this)) {
+            req.addOption("--sponsorblock-remove", "default")
+        }
 
         val startedAt = System.currentTimeMillis()
         Diag.add("download", "job ${job.id.take(8)} starting; aria2=${args.any { it.first == "--downloader" }}")
@@ -324,9 +388,11 @@ class DownloadService : Service() {
         return doc
     }
 
-    private fun outputTemplate(job: Job): String = if (job.playlist)
-        "%(playlist_title,playlist_id|Collection)s/%(playlist_index)02d - %(title).120B.%(ext)s"
-    else "%(title).120B.%(ext)s"
+    private fun outputTemplate(job: Job): String = when {
+        job.playlist -> "%(playlist_title,playlist_id|Collection)s/%(playlist_index)02d - %(title).120B.%(ext)s"
+        job.playlistIndex > 0 -> "${"%02d".format(job.playlistIndex)} - %(title).120B.%(ext)s"
+        else -> "%(title).120B.%(ext)s"
+    }
 
     private fun snapshot(dir: File): Map<String, Long> =
         dir.walkTopDown().filter { it.isFile }.associate { it.absolutePath to it.lastModified() }

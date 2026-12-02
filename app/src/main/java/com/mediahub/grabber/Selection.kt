@@ -1,25 +1,13 @@
 package com.mediahub.grabber
 
 import android.content.Context
-import android.content.Intent
 
-/**
- * Hand-off between the link screen and the quality screen.
- * Same process, so a simple holder avoids stuffing a 100 KB JSON blob into an
- * Intent (which would hit the 1 MB Binder limit on big playlists).
- */
 object Selection {
     var url: String = ""
     var media: MediaInfo? = null
     var collectionMode: Boolean = false
-
-    /** Set once the exact quality list has been merged into the picking screen. */
     var refined: Boolean = false
-
-    /** Set when the link is a playlist and its entries are being listed. */
     var playlistMode: Boolean = false
-
-    /** Thumbnail work started before the screen opens (kills the blank header). */
     var thumbJob: kotlinx.coroutines.Deferred<android.graphics.Bitmap?>? = null
 
     fun clear() {
@@ -33,7 +21,6 @@ object Selection {
     }
 }
 
-/** Builds a queued job from a chosen row and starts the download service. */
 object Enqueuer {
 
     fun enqueue(
@@ -48,10 +35,15 @@ object Enqueuer {
         playlist: Boolean = false,
         preset: Boolean = false,
         parallel: Int = 1,
-        playlistIndex: Int = 0
+        playlistIndex: Int = 0,
+        clipRange: String = ""
     ): Job {
         JobQueue.load(ctx.applicationContext)
-        // A preset row is already a complete selector: bypass format-id logic.
+        val trimmedTitle = if (playlistIndex > 0 && !title.startsWith("$playlistIndex.")) {
+            "%02d - %s".format(playlistIndex, title)
+        } else {
+            title
+        }
         if (preset) {
             val sel = row?.formatId?.ifEmpty { null }
                 ?: if (kind == Kind.AUDIO) "bestaudio/best"
@@ -64,7 +56,7 @@ object Enqueuer {
             )
             val job = Job(
                 url = url,
-                title = title,
+                title = trimmedTitle,
                 uploader = uploader,
                 thumbnail = null,
                 kind = kind,
@@ -75,7 +67,8 @@ object Enqueuer {
                 mergeOutput = plan.merge,
                 playlist = playlist,
                 parallelHint = parallel,
-                playlistIndex = playlistIndex
+                playlistIndex = playlistIndex,
+                clipRange = clipRange
             )
             JobQueue.add(job)
             DownloadService.start(ctx)
@@ -90,22 +83,24 @@ object Enqueuer {
             audioFormat = audioFormat,
             ffmpeg = Ytdlp.ffmpegReady,
             aria2 = Ytdlp.ariaReady,
-            jsRuntime = ""
+            jsRuntime = "",
+            parallel = parallel
         )
         val job = Job(
             parallelHint = parallel,
             playlistIndex = playlistIndex,
             url = url,
-            title = title,
+            title = trimmedTitle,
             uploader = uploader,
-            thumbnail = row?.let { null },
+            thumbnail = null,
             kind = kind,
             qualityLabel = if (kind == Kind.AUDIO && audioFormat == "mp3") "$label · MP3" else label,
             selector = plan.selector,
             audioFormat = audioFormat,
             extraArgs = plan.args,
             mergeOutput = plan.merge,
-            playlist = playlist
+            playlist = playlist,
+            clipRange = clipRange
         )
         JobQueue.add(job)
         DownloadService.start(ctx)

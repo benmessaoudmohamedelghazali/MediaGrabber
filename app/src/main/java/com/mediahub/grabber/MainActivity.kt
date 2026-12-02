@@ -1,6 +1,7 @@
 package com.mediahub.grabber
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -9,7 +10,13 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -25,12 +32,15 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.mediahub.grabber.databinding.ActivityMainBinding
 import com.mediahub.grabber.engine.AppUpdater
 import com.mediahub.grabber.engine.FastMetaProbe
+import com.mediahub.grabber.ui.ClipboardSheetDialog
 import com.mediahub.grabber.ui.LiquidGlass
+import com.mediahub.grabber.ui.PlayerActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 
 class MainActivity : AppCompatActivity() {
 
@@ -40,7 +50,16 @@ class MainActivity : AppCompatActivity() {
     private var showActive = true
     private var observedJobs = false
     private var seenIds = emptySet<String>()
-    private var clipboardCandidate: String? = null
+    private var currentNav = 0
+    private var webInitialized = false
+    private var lastClipboardPrompted: String = ""
+    private var lastHandled: String = ""
+
+    private val adHosts = setOf(
+        "doubleclick.net", "googlesyndication.com", "googleadservices.com",
+        "adservice.google.com", "ads.yahoo.com", "adnxs.com", "taboola.com",
+        "outbrain.com", "scorecardresearch.com"
+    )
 
     private val notifPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -53,17 +72,14 @@ class MainActivity : AppCompatActivity() {
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        // Liquid Glass setup: edge-to-edge insets, API 31+ backdrop blur, spring physics
         LiquidGlass.enableEdgeToEdge(this, b.rootContainer)
         LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 48f)
         LiquidGlass.attachPressSpring(
-            b.btnPaste, b.btnBatchImport, b.btnFetch,
-            b.btnSettings, b.btnLog, b.btnEngine,
+            b.btnPaste, b.btnBatchImport, b.btnFetch, b.btnSettings,
             b.destChip, b.btnMp3Quick, b.tabActive, b.tabDone,
-            b.btnPasteFirst, b.clipBanner
+            b.btnPasteFirst, b.navGrab, b.navBrowse, b.navDownloads, b.btnWebGrab
         )
         LiquidGlass.entranceFadeSlide(b.inputCard, 40L)
-        LiquidGlass.entranceFadeSlide(b.downloadTabs, 90L)
 
         askNotifications()
         JobQueue.load(this)
@@ -72,6 +88,11 @@ class MainActivity : AppCompatActivity() {
         completedAdapter = makeAdapter()
         b.recycler.layoutManager = LinearLayoutManager(this)
         b.recycler.adapter = activeAdapter
+
+        b.navGrab.setOnClickListener { switchNav(0) }
+        b.navBrowse.setOnClickListener { switchNav(1) }
+        b.navDownloads.setOnClickListener { switchNav(2) }
+
         b.tabActive.setOnClickListener { showActive = true; renderDownloadTabs() }
         b.tabDone.setOnClickListener { showActive = false; renderDownloadTabs() }
 
@@ -80,19 +101,11 @@ class MainActivity : AppCompatActivity() {
             pickBatchFile.launch(arrayOf("text/*", "application/vnd.apple.mpegurl", "audio/x-mpegurl", "*/*"))
         }
         b.btnFetch.setOnClickListener { fetch() }
-        b.clipBanner.setOnClickListener {
-            val url = clipboardCandidate ?: return@setOnClickListener
-            b.urlInput.setText(url)
-            b.clipBanner.visibility = View.GONE
-            fetch()
-        }
         b.btnClear.setOnClickListener {
             JobQueue.clearFinished(); JobQueue.saveAsync(this)
             toast("History cleared")
         }
         b.btnPasteFirst.setOnClickListener { pasteFromClipboard() }
-        b.btnEngine.setOnClickListener { updateEngine() }
-        b.btnLog.setOnClickListener { showLog() }
         b.btnSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
@@ -103,14 +116,13 @@ class MainActivity : AppCompatActivity() {
             val now = !Prefs.mp3Default(this)
             Prefs.setMp3Default(this, now)
             renderMp3Quick()
-            toast(if (now) "Audio downloads will be MP3" else "Audio downloads keep the original stream")
+            toast(if (now) "Audio downloads will be MP3" else "Audio downloads keep original stream")
         }
+
+        setupPlatformShortcuts()
         renderMp3Quick()
         renderRecent()
         b.destLabel.text = Prefs.destinationLabel(this)
-        b.supportLine.setOnClickListener {
-            startActivity(Intent(this, SettingsActivity::class.java))
-        }
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -120,7 +132,10 @@ class MainActivity : AppCompatActivity() {
                     val added = if (observedJobs) active.firstOrNull { it.id !in seenIds && (it.status == JobStatus.QUEUED || it.status == JobStatus.RUNNING) } else null
                     observedJobs = true
                     seenIds = jobs.mapTo(mutableSetOf()) { it.id }
-                    if (added != null) showActive = true
+                    if (added != null) {
+                        showActive = true
+                        switchNav(2)
+                    }
                     activeAdapter.submit(active, if (added != null) Runnable {
                         val index = activeAdapter.currentList.indexOfFirst { it.id == added.id }
                         if (showActive && index >= 0) b.recycler.smoothScrollToPosition(index)
@@ -128,6 +143,7 @@ class MainActivity : AppCompatActivity() {
                     completedAdapter.submit(completed)
                     b.tabActive.text = getString(R.string.tab_active_count, active.size)
                     b.tabDone.text = getString(R.string.tab_downloaded_count, completed.size)
+                    b.navDownloads.text = if (active.isNotEmpty()) "${getString(R.string.nav_downloads)} (${active.size})" else getString(R.string.nav_downloads)
                     renderDownloadTabs(active.size, completed.size)
                     val running = active.any { it.status == JobStatus.RUNNING || it.status == JobStatus.QUEUED }
                     b.activeBar.visibility = if (running) View.VISIBLE else View.GONE
@@ -136,17 +152,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // Silent background engine init + auto-update (once every 24h, zero UI clutter)
         lifecycleScope.launch(Dispatchers.IO) {
             val ctx = applicationContext
-            runCatching { Ytdlp.initCore(ctx) { msg ->
-                runOnUiThread { b.engineStatus.text = msg }
-            } }
-            runOnUiThread {
-                b.engineStatus.text = buildString {
-                    append("Ready · yt-dlp ").append(Ytdlp.version.ifEmpty { "?" })
-                    append(" · ").append(if (Native.isNative()) "rust-turbo" else "kotlin-turbo")
-                    if (Ytdlp.warmStats.isNotEmpty()) append(" · ").append(Ytdlp.warmStats)
-                }
+            runCatching { Ytdlp.initCore(ctx) }
+            val now = System.currentTimeMillis()
+            if (now - Prefs.lastEngineCheckMs(ctx) > 24L * 60 * 60 * 1000) {
+                Prefs.setLastEngineCheckMs(ctx, now)
+                runCatching { Ytdlp.updateEngine(ctx) }
             }
         }
 
@@ -157,6 +170,101 @@ class MainActivity : AppCompatActivity() {
                 AppUpdater.showUpdateDialog(this@MainActivity, it)
             }
         }
+    }
+
+    private fun switchNav(index: Int) {
+        currentNav = index
+        b.viewFlipper.displayedChild = index
+        val tabs = listOf(b.navGrab, b.navBrowse, b.navDownloads)
+        tabs.forEachIndexed { i, tv ->
+            val on = i == index
+            tv.setBackgroundResource(if (on) R.drawable.bg_pill_active else R.drawable.bg_pill)
+            tv.setTextColor(getColor(if (on) R.color.text else R.color.muted))
+        }
+        if (index == 1 && !webInitialized) {
+            initBrowser()
+        }
+    }
+
+    private fun setupPlatformShortcuts() {
+        val sites = listOf(
+            "YouTube" to "https://m.youtube.com",
+            "TikTok" to "https://www.tiktok.com",
+            "Instagram" to "https://www.instagram.com",
+            "X" to "https://x.com",
+            "Facebook" to "https://m.facebook.com",
+            "Reddit" to "https://www.reddit.com",
+            "SoundCloud" to "https://m.soundcloud.com"
+        )
+        val pad = (10 * resources.displayMetrics.density).toInt()
+        for ((name, url) in sites) {
+            val chip = TextView(this).apply {
+                text = name
+                setTextColor(getColor(R.color.text))
+                textSize = 12f
+                setBackgroundResource(R.drawable.bg_pill)
+                setPadding(pad * 2, pad, pad * 2, pad)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = pad }
+                setOnClickListener {
+                    switchNav(1)
+                    b.webView.loadUrl(url)
+                }
+            }
+            LiquidGlass.attachPressSpring(chip)
+            b.platformShortcuts.addView(chip)
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun initBrowser() {
+        webInitialized = true
+        b.webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+        }
+        b.webView.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                b.webProgress.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+                b.webProgress.progress = newProgress
+            }
+        }
+        b.webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                val host = request?.url?.host?.lowercase().orEmpty()
+                if (adHosts.any { host == it || host.endsWith(".$it") }) {
+                    return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                }
+                return super.shouldInterceptRequest(view, request)
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                if (!url.isNullOrBlank()) b.webUrlInput.setText(url)
+            }
+        }
+        b.webBack.setOnClickListener { if (b.webView.canGoBack()) b.webView.goBack() }
+        b.webReload.setOnClickListener { b.webView.reload() }
+        b.webUrlInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
+                val raw = b.webUrlInput.text?.toString()?.trim().orEmpty()
+                val target = if (raw.startsWith("http")) raw else "https://$raw"
+                b.webView.loadUrl(target)
+                hideKeyboard()
+                true
+            } else false
+        }
+        b.btnWebGrab.setOnClickListener {
+            val currentUrl = b.webView.url ?: b.webUrlInput.text?.toString()?.trim().orEmpty()
+            if (currentUrl.startsWith("http")) {
+                openUrlInPicker(currentUrl)
+            } else {
+                toast("Open a video page first")
+            }
+        }
+        b.webView.loadUrl("https://m.youtube.com")
     }
 
     private fun maybeStartClipWatcher() {
@@ -170,6 +278,18 @@ class MainActivity : AppCompatActivity() {
         onCancel = { job ->
             startService(Intent(this, DownloadService::class.java).apply {
                 action = DownloadService.ACTION_CANCEL
+                putExtra("jobId", job.id)
+            })
+        },
+        onPause = { job ->
+            startService(Intent(this, DownloadService::class.java).apply {
+                action = DownloadService.ACTION_PAUSE
+                putExtra("jobId", job.id)
+            })
+        },
+        onResume = { job ->
+            startService(Intent(this, DownloadService::class.java).apply {
+                action = DownloadService.ACTION_RESUME
                 putExtra("jobId", job.id)
             })
         }
@@ -192,25 +312,22 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         if (::b.isInitialized) {
             b.destLabel.text = Prefs.destinationLabel(this)
-            checkClipboardBanner()
+            maybeShowClipboardPopup()
         }
     }
 
-    private fun checkClipboardBanner() {
+    /** Auto-detects copied links and shows the resizable Liquid Glass pop-up sheet. */
+    private fun maybeShowClipboardPopup() {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val text = runCatching {
             cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
         }.getOrDefault("")
-        val url = Regex("https?://\\S+").find(text)?.value
+        val url = Regex("https?://\\S+").find(text)?.value ?: return
         val current = b.urlInput.text?.toString()?.trim().orEmpty()
-        if (url != null && url != lastHandled && url != current) {
-            clipboardCandidate = url
-            val platform = FastMetaProbe.detectPlatform(url)
-            b.clipBannerText.text = "${platform.displayName} link on clipboard"
-            b.clipBanner.visibility = View.VISIBLE
-        } else {
-            clipboardCandidate = null
-            b.clipBanner.visibility = View.GONE
+        if (url == lastClipboardPrompted || url == lastHandled || url == current) return
+        lastClipboardPrompted = url
+        if (supportFragmentManager.findFragmentByTag("clip_sheet") == null) {
+            ClipboardSheetDialog.newInstance(url).show(supportFragmentManager, "clip_sheet")
         }
     }
 
@@ -227,16 +344,10 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             res.onSuccess { obj ->
-                if (obj.has("error")) {
-                    toast(obj.optString("error", "Parse failed"))
-                    return@onSuccess
-                }
+                if (obj.has("error")) { toast(obj.optString("error", "Parse failed")); return@onSuccess }
                 val entries = obj.optJSONArray("entries")
                 val count = entries?.length() ?: 0
-                if (count == 0) {
-                    toast("No downloadable links found in file")
-                    return@onSuccess
-                }
+                if (count == 0) { toast("No downloadable links found in file"); return@onSuccess }
                 val skipped = obj.optJSONArray("skipped_items")?.length() ?: 0
                 val dupes = obj.optInt("duplicate_count", 0)
                 val fmt = obj.optString("format", "TXT")
@@ -275,40 +386,34 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderMp3Quick() {
         val on = Prefs.mp3Default(this)
-        b.btnMp3Quick.text = if (on) "MP3 mode · on" else "+ MP3 mode"
+        b.btnMp3Quick.text = if (on) "MP3 · on" else "+ MP3"
         b.btnMp3Quick.setTextColor(getColor(if (on) R.color.accent2 else R.color.muted))
         b.btnMp3Quick.setBackgroundResource(if (on) R.drawable.bg_pill_active else R.drawable.bg_pill)
     }
 
     private fun renderRecent() {
         val jobs = JobQueue.jobs.value
-        val links = jobs.map { it.url to it.title }
-            .distinctBy { it.first }
-            .take(6)
+        val links = jobs.map { it.url to it.title }.distinctBy { it.first }.take(6)
         b.recentRow.removeAllViews()
         b.recentScroll.visibility = if (links.size < 2) View.GONE else View.VISIBLE
         if (links.size < 2) return
         val pad = (8 * resources.displayMetrics.density).toInt()
         for ((url, title) in links) {
-            val chip = TextView(this)
-            chip.text = title.take(22)
-            chip.setTextColor(getColor(R.color.text))
-            chip.textSize = 11f
-            chip.maxLines = 1
-            chip.ellipsize = android.text.TextUtils.TruncateAt.END
-            chip.setBackgroundResource(R.drawable.bg_pill)
-            chip.setPadding(pad * 2, pad, pad * 2, pad)
-            val lp = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            lp.marginEnd = pad
-            chip.layoutParams = lp
-            LiquidGlass.attachPressSpring(chip)
-            chip.setOnClickListener {
-                b.urlInput.setText(url)
-                fetch()
+            val chip = TextView(this).apply {
+                text = title.take(22)
+                setTextColor(getColor(R.color.text))
+                textSize = 11f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setBackgroundResource(R.drawable.bg_pill)
+                setPadding(pad * 2, pad, pad * 2, pad)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = pad }
+                setOnClickListener { openUrlInPicker(url) }
             }
+            LiquidGlass.attachPressSpring(chip)
             b.recentRow.addView(chip)
         }
     }
@@ -317,11 +422,6 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         handleShareIntent(intent)
         maybeStartClipWatcher()
-        lifecycleScope.launch {
-            AppUpdater.checkForUpdate(this@MainActivity)?.let {
-                AppUpdater.showUpdateDialog(this@MainActivity, it)
-            }
-        }
     }
 
     private fun handleShareIntent(intent: Intent?) {
@@ -336,55 +436,7 @@ class MainActivity : AppCompatActivity() {
         b.urlInput.setText(url)
         if (url == lastHandled) return
         lastHandled = url
-        fetch()
-    }
-
-    private var lastHandled: String = ""
-
-    private fun showLog() {
-        val text = Diag.dump(this)
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Diagnostics")
-            .setMessage(text)
-            .setPositiveButton("Close", null)
-            .setNeutralButton("Copy") { _, _ ->
-                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("grabber-log", text))
-                toast("Log copied")
-            }
-            .setNegativeButton("Clear") { _, _ ->
-                InfoCache.clear(this); toast("Cache cleared")
-            }
-            .show()
-    }
-
-    private fun updateEngine() {
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Update download engine")
-            .setMessage("Fetches the latest yt-dlp release (a few MB). Do this whenever a site stops working.")
-            .setPositiveButton("Update") { _, _ ->
-                b.engineStatus.text = "Updating engine…"
-                lifecycleScope.launch {
-                    val res = withContext(Dispatchers.IO) {
-                        runCatching {
-                            Ytdlp.init(applicationContext)
-                            Ytdlp.updateEngine(applicationContext)
-                        }
-                    }
-                    res.onSuccess { status ->
-                        b.engineStatus.text = "Engine ready · yt-dlp ${Ytdlp.version.ifEmpty { "?" }}"
-                        MaterialAlertDialogBuilder(this@MainActivity)
-                            .setTitle("Engine updated")
-                            .setMessage("Status: $status\nyt-dlp: ${Ytdlp.version}\nrust core: ${Native.version()}")
-                            .setPositiveButton("OK", null).show()
-                    }.onFailure {
-                        b.engineStatus.text = "Update failed"
-                        toast("Update failed: ${it.message?.take(80)}")
-                    }
-                }
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
+        openUrlInPicker(url)
     }
 
     private fun askNotifications() {
@@ -399,7 +451,6 @@ class MainActivity : AppCompatActivity() {
         val url = Regex("https?://\\S+").find(text)?.value
         if (url != null) {
             b.urlInput.setText(url)
-            b.clipBanner.visibility = View.GONE
             toast("Link pasted")
         } else {
             toast("Clipboard has no link")
@@ -409,36 +460,20 @@ class MainActivity : AppCompatActivity() {
     private fun fetch() {
         val url = b.urlInput.text?.toString()?.trim().orEmpty()
         if (!url.startsWith("http")) { toast("Paste a full link starting with http"); return }
+        openUrlInPicker(url)
+    }
 
+    private fun openUrlInPicker(url: String) {
         hideKeyboard()
         Ytdlp.pauseWarmUp()
         lastHandled = url
-        b.clipBanner.visibility = View.GONE
-
-        val started = System.currentTimeMillis()
         val cached = InfoCache.get(this, url)
         val quick = cached ?: FastMetaProbe.quickInfoWithPlatform(url)
-
-        b.engineStatus.text = if (cached != null)
-            "Ready · from cache in ${System.currentTimeMillis() - started} ms"
-        else
-            "Ready · opened in ${System.currentTimeMillis() - started} ms"
-        showOptions(url, quick)
-    }
-
-    private fun looksLikeCollection(url: String): Boolean {
-        val u = url.lowercase()
-        return u.contains("list=") || u.contains("/playlist") || u.contains("/sets/") ||
-            u.contains("/channel/") || u.contains("/@") || u.contains("/user/") ||
-            u.contains("/c/") || Regex("/(videos|shorts|reels)/?$").containsMatchIn(u)
-    }
-
-    private fun showOptions(url: String, info: MediaInfo) {
         Selection.url = url
-        Selection.media = info
-        Selection.refined = false
-        Selection.collectionMode = looksLikeCollection(url) || info.isCollection
-        Selection.thumbJob = info.thumbnail?.takeIf { it.startsWith("http") }?.let {
+        Selection.media = quick
+        Selection.refined = cached != null
+        Selection.collectionMode = looksLikeCollection(url) || quick.isCollection
+        Selection.thumbJob = quick.thumbnail?.takeIf { it.startsWith("http") }?.let {
             lifecycleScope.async(Dispatchers.IO) { Thumbs.load(it, 640) }
         }
         val playlist = Playlist.looksLikePlaylist(url) && !url.contains("watch?v=")
@@ -448,24 +483,33 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    private fun looksLikeCollection(url: String): Boolean {
+        val u = url.lowercase()
+        return u.contains("list=") || u.contains("/playlist") || u.contains("/sets/") ||
+            u.contains("/channel/") || u.contains("/@") || u.contains("/user/") ||
+            u.contains("/c/") || Regex("/(videos|shorts|reels)/?$").containsMatchIn(u)
+    }
+
     private fun openFile(job: Job) {
-        val i = MediaSaver.openIntent(this, job.mediaUri)
-        if (i == null) {
-            val path = job.filePath
-            if (path == null) { toast("File no longer available"); return }
-            val f = java.io.File(path)
-            if (!f.exists()) { toast("File was moved or deleted"); return }
-            toast("Saving to Gallery…")
-            lifecycleScope.launch(Dispatchers.IO) {
-                val uri = MediaSaver.publish(applicationContext, f, job.kind)
-                withContext(Dispatchers.Main) {
-                    if (uri != null) runCatching { startActivity(MediaSaver.openIntent(this@MainActivity, uri.toString())) }
-                    else toast("Could not open file")
-                }
-            }
+        val uriStr = job.mediaUri
+        if (uriStr != null) {
+            val mime = if (job.kind == Kind.AUDIO) "audio/*" else "video/*"
+            startActivity(Intent(this, PlayerActivity::class.java).apply {
+                putExtra("uri", uriStr)
+                putExtra("title", job.title)
+                putExtra("mime", mime)
+            })
             return
         }
-        runCatching { startActivity(i) }.onFailure { toast("No app can open this file") }
+        val path = job.filePath
+        if (path == null) { toast("File no longer available"); return }
+        val f = java.io.File(path)
+        if (!f.exists()) { toast("File was moved or deleted"); return }
+        startActivity(Intent(this, PlayerActivity::class.java).apply {
+            putExtra("uri", Uri.fromFile(f).toString())
+            putExtra("title", job.title)
+            putExtra("mime", if (job.kind == Kind.AUDIO) "audio/*" else "video/*")
+        })
     }
 
     private fun hideKeyboard() {

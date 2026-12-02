@@ -186,7 +186,7 @@ object Native {
         add("--retry-sleep", "1"); add("--socket-timeout", "10")
         add("--continue"); add("--no-overwrites"); add("--no-warnings"); add("--newline")
         if (playlist) add("--yes-playlist") else add("--no-playlist")
-        val conn = if (parallel > 1) (24 / parallel).coerceIn(3, 16) else 16
+        val conn = if (parallel > 1) (40 / parallel).coerceIn(4, 16) else 16
         if (aria2 && aria2Path.isNotEmpty()) {
             add("--downloader", aria2Path)
             add(

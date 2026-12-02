@@ -1,0 +1,190 @@
+package com.mediahub.grabber.ui
+
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import com.mediahub.grabber.Enqueuer
+import com.mediahub.grabber.InfoCache
+import com.mediahub.grabber.Kind
+import com.mediahub.grabber.MediaInfo
+import com.mediahub.grabber.Prefs
+import com.mediahub.grabber.QualityAdapter
+import com.mediahub.grabber.R
+import com.mediahub.grabber.Thumbs
+import com.mediahub.grabber.Ytdlp
+import com.mediahub.grabber.databinding.DialogClipboardSheetBinding
+import com.mediahub.grabber.engine.FastMetaProbe
+import com.mediahub.grabber.isPreset
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Apple-style Liquid Glass Bottom Sheet pop-up triggered when a copied media
+ * link is detected on the clipboard. Shows title, thumbnail, a resizable list
+ * of all available Video/Audio qualities, and Download / Cancel buttons.
+ */
+class ClipboardSheetDialog : BottomSheetDialogFragment() {
+
+    private var _b: DialogClipboardSheetBinding? = null
+    private val b get() = _b!!
+
+    private lateinit var adapter: QualityAdapter
+    private var tab: Kind = Kind.VIDEO
+    private var info: MediaInfo? = null
+    private var refined = false
+    private var url: String = ""
+
+    companion object {
+        fun newInstance(url: String): ClipboardSheetDialog = ClipboardSheetDialog().apply {
+            arguments = Bundle().apply { putString("url", url) }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val sheet = dialog?.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+        if (sheet != null) {
+            sheet.setBackgroundResource(android.R.color.transparent)
+            val behavior = BottomSheetBehavior.from(sheet)
+            behavior.state = BottomSheetBehavior.STATE_EXPANDED
+            behavior.isDraggable = true
+            behavior.skipCollapsed = true
+        }
+    }
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        _b = DialogClipboardSheetBinding.inflate(inflater, container, false)
+        return b.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        url = arguments?.getString("url").orEmpty()
+        if (url.isEmpty()) { dismiss(); return }
+
+        LiquidGlass.attachPressSpring(b.tabVideo, b.tabAudio, b.btnCancel, b.btnDownload)
+
+        val ctx = requireContext()
+        val platform = FastMetaProbe.detectPlatform(url)
+        val cached = InfoCache.get(ctx, url)
+        val initial = cached ?: FastMetaProbe.quickInfoWithPlatform(url)
+        info = initial
+        refined = cached != null
+
+        b.platformBadge.text = platform.displayName
+        b.platformBadge.setTextColor(platform.badgeHex.toInt())
+        b.title.text = initial.title
+        b.urlText.text = url
+
+        adapter = QualityAdapter { updateDownloadText() }
+        b.recycler.layoutManager = LinearLayoutManager(ctx)
+        b.recycler.adapter = adapter
+
+        initial.thumbnail?.let { loadThumb(it) }
+
+        b.tabVideo.setOnClickListener { switchTab(Kind.VIDEO) }
+        b.tabAudio.setOnClickListener { switchTab(Kind.AUDIO) }
+        b.btnCancel.setOnClickListener { dismiss() }
+        b.btnDownload.setOnClickListener { startDownload() }
+
+        switchTab(Kind.VIDEO)
+
+        if (!refined && Ytdlp.youtubeId(url) == null) {
+            lifecycleScope.launch {
+                val probe = FastMetaProbe.probe(url)
+                if (probe != null && !refined && _b != null) {
+                    val cur = info ?: return@launch
+                    val t = probe.title ?: cur.title
+                    val u = probe.author ?: cur.uploader
+                    val th = cur.thumbnail ?: probe.thumbnail
+                    b.title.text = t
+                    info = MediaInfo.quick(t, u, th, cur.videos, cur.audios)
+                    if (th != null) loadThumb(th)
+                }
+            }
+        }
+
+        if (!refined && !FastMetaProbe.isDirectStream(url)) {
+            lifecycleScope.launch {
+                val res = withContext(Dispatchers.IO) {
+                    runCatching { Ytdlp.inspect(ctx.applicationContext, url, false) }
+                }
+                res.onSuccess { full ->
+                    if (_b != null && full.hasFormats) {
+                        refined = true
+                        info = full
+                        b.title.text = full.title.ifEmpty { b.title.text }
+                        b.refineBar.visibility = View.GONE
+                        switchTab(tab)
+                    } else if (_b != null) {
+                        b.refineBar.visibility = View.GONE
+                    }
+                }.onFailure {
+                    if (_b != null) b.refineBar.visibility = View.GONE
+                }
+            }
+        } else {
+            b.refineBar.visibility = View.GONE
+        }
+    }
+
+    private fun loadThumb(thumbUrl: String) {
+        lifecycleScope.launch {
+            val bmp = withContext(Dispatchers.IO) { Thumbs.load(thumbUrl, 480) }
+            if (bmp != null && _b != null) {
+                b.thumb.setImageDrawable(Thumbs.rounded(requireContext(), bmp, 16f))
+            }
+        }
+    }
+
+    private fun switchTab(kind: Kind) {
+        tab = kind
+        val isVideo = kind == Kind.VIDEO
+        b.tabVideo.setBackgroundResource(if (isVideo) R.drawable.bg_pill_active else R.drawable.bg_pill)
+        b.tabAudio.setBackgroundResource(if (!isVideo) R.drawable.bg_pill_active else R.drawable.bg_pill)
+        b.tabVideo.setTextColor(requireContext().getColor(if (isVideo) R.color.text else R.color.muted))
+        b.tabAudio.setTextColor(requireContext().getColor(if (!isVideo) R.color.text else R.color.muted))
+        val rows = if (isVideo) info?.videos.orEmpty() else info?.audios.orEmpty()
+        adapter.submit(rows)
+        updateDownloadText()
+    }
+
+    private fun updateDownloadText() {
+        val row = adapter.selectedRow()
+        val label = row?.label ?: if (tab == Kind.VIDEO) "Best" else "Best audio"
+        b.btnDownload.text = getString(R.string.action_download_fmt, label)
+    }
+
+    private fun startDownload() {
+        val ctx = requireContext()
+        val cur = info ?: return
+        val row = adapter.selectedRow()
+        val mp3 = tab == Kind.AUDIO && Prefs.mp3Default(ctx)
+        val job = Enqueuer.enqueue(
+            ctx = ctx,
+            url = url,
+            title = cur.title,
+            uploader = cur.uploader,
+            kind = tab,
+            row = row,
+            label = row?.label ?: if (tab == Kind.VIDEO) "Best" else "Audio",
+            audioFormat = if (mp3) "mp3" else null,
+            playlist = false,
+            preset = row != null && (row.isPreset || !refined),
+            parallel = Prefs.parallelDownloads(ctx)
+        )
+        Toast.makeText(ctx, "Queued · ${job.qualityLabel}", Toast.LENGTH_SHORT).show()
+        dismiss()
+    }
+
+    override fun onDestroyView() {
+        _b = null
+        super.onDestroyView()
+    }
+}

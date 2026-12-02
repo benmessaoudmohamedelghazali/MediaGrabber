@@ -46,7 +46,7 @@ object Diag {
     }
 }
 
-/** Version constants without relying on BuildConfig. */
+/** Version constants backed directly by Gradle BuildConfig. */
 object BuildInfo {
     val version: String get() = BuildConfig.VERSION_NAME
     val code: Int get() = BuildConfig.VERSION_CODE

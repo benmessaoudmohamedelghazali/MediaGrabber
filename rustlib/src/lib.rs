@@ -15,7 +15,7 @@ mod batch;
 // while geometric piece selection minimizes tail latency.
 const DEFAULT_FRAGS: i32 = 32;
 const ARIA_CONN: i32 = 16;
-const ARIA_BUDGET: i32 = 24;
+const ARIA_BUDGET: i32 = 40;
 const ARIA_MIN_SPLIT: &str = "1M";
 
 #[derive(Deserialize, Default)]
@@ -247,7 +247,7 @@ fn plan(i: &PlanIn) -> PlanOut {
         // Adaptive connection budget: 16 connections for single downloads,
         // scaling down smoothly across concurrent batch jobs without starving.
         let conn = if parallel > 1 {
-            (ARIA_BUDGET / parallel).clamp(3, ARIA_CONN)
+            (ARIA_BUDGET / parallel).clamp(4, ARIA_CONN)
         } else {
             ARIA_CONN
         };
@@ -444,6 +444,6 @@ mod tests {
             parallel: 4, ..Default::default()
         });
         let dargs = p.args.iter().find(|a| a[0] == "--downloader-args").unwrap();
-        assert!(dargs[1].contains("-x 6"), "4 jobs -> 6 conns each: {}", dargs[1]);
+        assert!(dargs[1].contains("-x 10"), "4 jobs -> 10 conns each: {}", dargs[1]);
     }
 }

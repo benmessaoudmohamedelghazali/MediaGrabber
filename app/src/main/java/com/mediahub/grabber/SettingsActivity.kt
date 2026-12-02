@@ -44,7 +44,8 @@ class SettingsActivity : AppCompatActivity() {
         LiquidGlass.enableEdgeToEdge(this, b.root)
         LiquidGlass.attachPressSpring(
             b.back, b.rowFolder, b.rowFolderReset, b.rowAsk, b.rowClip,
-            b.rowHistory, b.rowMp3, b.rowCache, b.rowEngine, b.rowSpeedTest, b.btnDonate
+            b.rowHistory, b.rowMp3, b.rowWifiOnly, b.rowEmbedSubs, b.rowEmbedThumb,
+            b.rowSponsorBlock, b.rowCache, b.rowEngine, b.rowSpeedTest, b.rowCheckUpdates, b.btnDonate
         )
 
         b.back.setOnClickListener { finish() }
@@ -54,35 +55,29 @@ class SettingsActivity : AppCompatActivity() {
             render()
             toast("Back to Gallery")
         }
-        b.rowAsk.setOnClickListener {
-            Prefs.setAskOnLink(this, !Prefs.askOnLink(this)); render()
-        }
+        b.rowAsk.setOnClickListener { Prefs.setAskOnLink(this, !Prefs.askOnLink(this)); render() }
         b.rowClip.setOnClickListener {
             Prefs.setWatchClipboard(this, !Prefs.watchClipboard(this)).also {
                 if (!Prefs.watchClipboard(this)) ClipWatch.stop(this)
             }
             render()
         }
-        b.rowHistory.setOnClickListener {
-            Prefs.setKeepHistory(this, !Prefs.keepHistory(this)); render()
-        }
-        b.rowMp3.setOnClickListener {
-            Prefs.setMp3Default(this, !Prefs.mp3Default(this)); render()
-        }
+        b.rowHistory.setOnClickListener { Prefs.setKeepHistory(this, !Prefs.keepHistory(this)); render() }
+        b.rowMp3.setOnClickListener { Prefs.setMp3Default(this, !Prefs.mp3Default(this)); render() }
+        b.rowWifiOnly.setOnClickListener { Prefs.setWifiOnly(this, !Prefs.wifiOnly(this)); render() }
+        b.rowEmbedSubs.setOnClickListener { Prefs.setEmbedSubs(this, !Prefs.embedSubs(this)); render() }
+        b.rowEmbedThumb.setOnClickListener { Prefs.setEmbedThumbnail(this, !Prefs.embedThumbnail(this)); render() }
+        b.rowSponsorBlock.setOnClickListener { Prefs.setSponsorBlock(this, !Prefs.sponsorBlock(this)); render() }
+
         b.rowCache.setOnClickListener {
             InfoCache.clear(this)
             toast("Cached link data cleared")
             render()
         }
         b.rowEngine.setOnClickListener { showEngineInfo() }
-        b.version.setOnClickListener {
-            toast("Checking for updates…")
-            lifecycleScope.launch {
-                val rel = AppUpdater.checkForUpdate(this@SettingsActivity, force = true)
-                if (rel != null) AppUpdater.showUpdateDialog(this@SettingsActivity, rel)
-                else toast("You're on the latest version (v${BuildInfo.version})")
-            }
-        }
+        b.rowCheckUpdates.setOnClickListener { checkUpdates() }
+        b.version.setOnClickListener { checkUpdates() }
+
         b.btnDonate.setOnClickListener { openDonation() }
         b.btnCopyRip.setOnClickListener { copy("RIP", Support.RIP) }
         b.btnCopyCcp.setOnClickListener { copy("CCP + clé", Support.ccpPretty) }
@@ -94,14 +89,26 @@ class SettingsActivity : AppCompatActivity() {
         render()
     }
 
+    private fun checkUpdates() {
+        toast(getString(R.string.checking_updates))
+        lifecycleScope.launch {
+            val rel = AppUpdater.checkForUpdate(this@SettingsActivity, force = true)
+            if (rel != null) AppUpdater.showUpdateDialog(this@SettingsActivity, rel)
+            else toast(getString(R.string.up_to_date, BuildInfo.version))
+        }
+    }
+
     private fun render() {
         b.folderValue.text = Prefs.destinationLabel(this)
         switch(b.askIcon, b.askLabel, Prefs.askOnLink(this))
         switch(b.clipIcon, b.clipLabel, Prefs.watchClipboard(this))
         switch(b.historyIcon, b.historyLabel, Prefs.keepHistory(this))
         switch(b.mp3Icon, b.mp3Label, Prefs.mp3Default(this))
-        b.version.text = "Media Grabber ${BuildInfo.version} · vc${BuildInfo.code} · " +
-            "yt-dlp ${Ytdlp.version.ifEmpty { "?" }} · Tap to check for updates"
+        switch(b.wifiIcon, b.wifiLabel, Prefs.wifiOnly(this))
+        switch(b.subsIcon, b.subsLabel, Prefs.embedSubs(this))
+        switch(b.thumbIcon, b.thumbLabel, Prefs.embedThumbnail(this))
+        switch(b.sponsorIcon, b.sponsorLabel, Prefs.sponsorBlock(this))
+        b.version.text = "Media Grabber v${BuildInfo.version} · vc${BuildInfo.code}"
     }
 
     private fun switch(icon: ImageView, label: TextView, on: Boolean) {
@@ -133,7 +140,7 @@ class SettingsActivity : AppCompatActivity() {
         b.parallelSub.text = when (current) {
             1 -> "One at a time · gentlest on battery"
             in 2..4 -> "$current at once · recommended"
-            else -> "$current at once · maximum throughput"
+            else -> "$current at once · maximum throughput (40-conn pool)"
         }
     }
 
@@ -145,14 +152,12 @@ class SettingsActivity : AppCompatActivity() {
         } else {
             b.btnDonate.visibility = View.GONE
         }
-
         val hasTransfer = Support.hasTransfer
         b.transferHeader.visibility = if (hasTransfer) View.VISIBLE else View.GONE
         b.transferHint.visibility = if (hasTransfer) View.VISIBLE else View.GONE
         b.transferHint.text = Support.TRANSFER_HINT
         b.ripValue.text = Support.ripPretty
         b.ccpValue.text = Support.ccpPretty
-
         b.redotRow.visibility = if (Support.hasRedot) View.VISIBLE else View.GONE
         b.redotValue.text = Support.REDOTPAY_ID
     }
@@ -190,9 +195,7 @@ class SettingsActivity : AppCompatActivity() {
         testingSpeed = true
         b.speedTestResult.text = "Benchmarking aria2c vs built-in…"
         lifecycleScope.launch {
-            val res = withContext(Dispatchers.IO) {
-                runCatching { SpeedTest.run(applicationContext) }
-            }
+            val res = withContext(Dispatchers.IO) { runCatching { SpeedTest.run(applicationContext) } }
             testingSpeed = false
             res.onSuccess {
                 b.speedTestResult.text = it.note
@@ -206,7 +209,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun showEngineInfo() {
         val text = Diag.dump(this)
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle("Engine")
+            .setTitle("Diagnostics")
             .setMessage(text)
             .setPositiveButton("Close", null)
             .show()

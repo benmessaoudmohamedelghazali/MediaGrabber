@@ -91,6 +91,10 @@ class PickActivity : AppCompatActivity() {
         b.tabAudio.setOnClickListener { switchTab(Kind.AUDIO) }
         b.btnDownload.setOnClickListener { download() }
         b.mp3Row.setOnClickListener { toggleMp3() }
+        b.clipToggle.setOnClickListener {
+            val open = b.clipInputs.visibility != View.VISIBLE
+            b.clipInputs.visibility = if (open) View.VISIBLE else View.GONE
+        }
 
         toMp3 = Prefs.mp3Default(this)
         renderMp3()
@@ -235,7 +239,8 @@ class PickActivity : AppCompatActivity() {
             label = row?.label ?: if (tab == Kind.VIDEO) "best available" else "best audio",
             audioFormat = if (tab == Kind.AUDIO && toMp3) "mp3" else null,
             playlist = playlist,
-            preset = row != null && (row.isPreset || !refined)
+            preset = row != null && (row.isPreset || !refined),
+            clipRange = buildClipRange()
         )
         Toast.makeText(this, "Queued · ${job.qualityLabel}", Toast.LENGTH_SHORT).show()
         Selection.clear()
@@ -244,6 +249,13 @@ class PickActivity : AppCompatActivity() {
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
         )
         finish()
+    }
+
+    private fun buildClipRange(): String {
+        val s = b.clipStart.text?.toString()?.trim().orEmpty()
+        val e = b.clipEnd.text?.toString()?.trim().orEmpty()
+        if (s.isEmpty() && e.isEmpty()) return ""
+        return "${s.ifEmpty { "0:00" }}-${e.ifEmpty { "inf" }}"
     }
 
     private fun fmtDur(sec: Int): String {
