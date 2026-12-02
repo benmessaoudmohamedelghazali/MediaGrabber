@@ -23,6 +23,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.mediahub.grabber.databinding.ActivityMainBinding
+import com.mediahub.grabber.engine.AppUpdater
 import com.mediahub.grabber.engine.FastMetaProbe
 import com.mediahub.grabber.ui.LiquidGlass
 import kotlinx.coroutines.Dispatchers
@@ -151,9 +152,19 @@ class MainActivity : AppCompatActivity() {
 
         handleShareIntent(intent)
         maybeStartClipWatcher()
+        lifecycleScope.launch {
+            AppUpdater.checkForUpdate(this@MainActivity)?.let {
+                AppUpdater.showUpdateDialog(this@MainActivity, it)
+            }
+        }
     }
 
-    private fun maybeStartClipWatcher() {
+    private fun maybeStartClipWatcher()
+        lifecycleScope.launch {
+            AppUpdater.checkForUpdate(this@MainActivity)?.let {
+                AppUpdater.showUpdateDialog(this@MainActivity, it)
+            }
+        } {
         if (!Prefs.watchClipboard(this)) return
         if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return
         ClipWatch.start(applicationContext)
@@ -311,6 +322,11 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         handleShareIntent(intent)
         maybeStartClipWatcher()
+        lifecycleScope.launch {
+            AppUpdater.checkForUpdate(this@MainActivity)?.let {
+                AppUpdater.showUpdateDialog(this@MainActivity, it)
+            }
+        }
     }
 
     private fun handleShareIntent(intent: Intent?) {

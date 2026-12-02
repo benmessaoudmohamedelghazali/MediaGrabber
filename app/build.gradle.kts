@@ -37,8 +37,8 @@ android {
         applicationId = "com.mediahub.grabber"
         minSdk = 30            // Android 11+
         targetSdk = 34
-        versionCode = 21
-        versionName = "2.0.0"
+        versionCode = 22
+        versionName = "2.0.1"
         ndk { abiFilters += listOf("arm64-v8a") }
 
         buildConfigField("String", "SUPPORT_URL", "\"${supportProp("SUPPORT_URL")}\"")
@@ -47,6 +47,8 @@ android {
         buildConfigField("String", "SUPPORT_CCP_KEY", "\"${supportProp("SUPPORT_CCP_KEY")}\"")
         buildConfigField("String", "SUPPORT_RIP", "\"${supportProp("SUPPORT_RIP")}\"")
         buildConfigField("String", "SUPPORT_REDOTPAY_ID", "\"${supportProp("SUPPORT_REDOTPAY_ID")}\"")
+        val ghRepo = (System.getenv("GITHUB_REPOSITORY") ?: supportProp("GITHUB_REPO")).replace("\"", "\\\"")
+        buildConfigField("String", "GITHUB_REPO", "\"$ghRepo\"")
     }
 
     if (hasReleaseSigning) {

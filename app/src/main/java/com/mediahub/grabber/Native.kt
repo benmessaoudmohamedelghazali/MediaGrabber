@@ -39,9 +39,13 @@ object Native {
     fun normalizeAriaArgs(raw: String): String {
         if (!raw.startsWith("aria2c:")) return raw
         return raw
+            .replace("--max-tries=10", "--max-tries=10")
             .replace("--enable-http-pipelining=true--max-http-request-headers=0",
-                "--enable-http-pipelining=true --http-accept-gzip=true --async-dns=true --max-http-request-headers=0")
+                "--enable-http-pipelining=true --http-accept-gzip=true --async-dns=true")
+            .replace("--max-http-request-headers=0", "")
             .replace("-k 4M --min-split-size=4M", "-k 1M --min-split-size=1M --stream-piece-selector=geom --optimize-concurrent-downloads=true")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
     }
 
     /** Rust-planned argument list for listing a playlist (mode="list"). */
@@ -191,9 +195,9 @@ object Native {
                     "--max-connection-per-server=$conn --split=$conn " +
                     "--stream-piece-selector=geom --optimize-concurrent-downloads=true " +
                     "--file-allocation=none --allow-overwrite=true --auto-file-renaming=false " +
-                    "--max-retries=10 --retry-wait=1 --console-log-level=warn --summary-interval=1 " +
+                    "--max-tries=10 --retry-wait=1 --console-log-level=warn --summary-interval=1 " +
                     "--connect-timeout=10 --timeout=10 --lowest-speed-limit=1 --enable-http-pipelining=true " +
-                    "--http-accept-gzip=true --async-dns=true --disk-cache=32M --max-http-request-headers=0"
+                    "--http-accept-gzip=true --async-dns=true --disk-cache=32M"
             )
             add("--max-downloads", parallel.coerceAtLeast(1).toString())
         } else {

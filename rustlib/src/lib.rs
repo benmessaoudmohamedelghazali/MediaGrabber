@@ -260,9 +260,9 @@ fn plan(i: &PlanIn) -> PlanOut {
                     "aria2c:-x {c} -s {c} -k {ms} --min-split-size={ms} --max-connection-per-server={c} ",
                     "--split={c} --stream-piece-selector=geom --optimize-concurrent-downloads=true ",
                     "--file-allocation=none --allow-overwrite=true --auto-file-renaming=false ",
-                    "--max-retries=10 --retry-wait=1 --console-log-level=warn --summary-interval=1 ",
+                    "--max-tries=10 --retry-wait=1 --console-log-level=warn --summary-interval=1 ",
                     "--connect-timeout=10 --timeout=10 --lowest-speed-limit=1 --enable-http-pipelining=true ",
-                    "--http-accept-gzip=true --async-dns=true --disk-cache=32M --max-http-request-headers=0"
+                    "--http-accept-gzip=true --async-dns=true --disk-cache=32M"
                 ),
                 c = conn,
                 ms = ARIA_MIN_SPLIT
