@@ -29,6 +29,7 @@ jobs:
           keyAlias=${{ secrets.KEY_ALIAS }}
           keyPassword=${{ secrets.KEY_PASSWORD }}
           PROPS
+          printf '%s\n' "${{ secrets.SUPPORT_PROPERTIES }}" > support.properties
       - name: Build signed release APK
         run: gradle :app:assembleRelease --no-daemon
       - name: Verify APK signature

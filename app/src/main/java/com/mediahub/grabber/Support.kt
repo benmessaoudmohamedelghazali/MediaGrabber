@@ -24,7 +24,7 @@ object Support {
             "Contributions and stars on GitHub help keep the engine updated."
 
     const val TRANSFER_HINT =
-        "Local bank transfer details (if configured by the build maintainer)."
+        "Algeria · CCP / Baridimob. Copy the RIP and paste it in your bank app, or use the CCP number with its clé."
 
     val ccpPretty: String
         get() = if (CCP_NUMBER.isNotBlank() && CCP_KEY.isNotBlank()) "$CCP_NUMBER clé $CCP_KEY" else ""

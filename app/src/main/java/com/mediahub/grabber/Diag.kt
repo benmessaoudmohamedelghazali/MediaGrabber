@@ -48,6 +48,6 @@ object Diag {
 
 /** Version constants without relying on BuildConfig. */
 object BuildInfo {
-    const val version = "1.6.5"
-    const val code = 20
+    val version: String get() = BuildConfig.VERSION_NAME
+    val code: Int get() = BuildConfig.VERSION_CODE
 }
