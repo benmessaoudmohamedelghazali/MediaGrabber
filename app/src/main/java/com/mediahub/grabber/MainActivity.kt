@@ -159,12 +159,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun maybeStartClipWatcher()
-        lifecycleScope.launch {
-            AppUpdater.checkForUpdate(this@MainActivity)?.let {
-                AppUpdater.showUpdateDialog(this@MainActivity, it)
-            }
-        } {
+    private fun maybeStartClipWatcher() {
         if (!Prefs.watchClipboard(this)) return
         if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return
         ClipWatch.start(applicationContext)
