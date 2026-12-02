@@ -1,0 +1,6 @@
+{"_type":"playlist","title":"My test playlist","playlist_count":7,
+ "entries":[{"_type":"url","id":"aqz-KE-bpKQ","title":"Big Buck Bunny","uploader":"Blender",
+ "duration":596,"formats":[{"format_id":"137","height":1080,"fps":30,"vcodec":"avc1.640028","acodec":"none","ext":"mp4","tbr":4400},
+ {"format_id":"22","height":720,"fps":30,"vcodec":"avc1.64001F","acodec":"mp4a.40.2","ext":"mp4","tbr":1200},
+ {"format_id":"140","vcodec":"none","acodec":"mp4a.40.2","abr":128,"ext":"m4a"},
+ {"format_id":"sb0","vcodec":"none","acodec":"none","ext":"mhtml"}]}]}

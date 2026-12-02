@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Media Grabber</string>
+    <string name="hint_url">Paste a video / post link…</string>
+    <string name="share_desc">Send a link to Media Grabber</string>
+</resources>

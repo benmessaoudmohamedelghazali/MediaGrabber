@@ -1,0 +1,257 @@
+package com.mediahub.grabber
+
+import android.os.Bundle
+import android.view.View
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.mediahub.grabber.databinding.ActivityPickBinding
+import com.mediahub.grabber.engine.FastMetaProbe
+import com.mediahub.grabber.ui.LiquidGlass
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Liquid Glass Quality Picker:
+ * - Instant platform badge + oEmbed/OpenGraph preview in <300 ms
+ * - Progressive background refinement via yt-dlp without blocking downloads
+ * - Spring-animated glass cards and floating mint-cyan CTA
+ */
+class PickActivity : AppCompatActivity() {
+
+    private lateinit var b: ActivityPickBinding
+    private lateinit var adapter: QualityAdapter
+    private var tab: Kind = Kind.VIDEO
+    private lateinit var info: MediaInfo
+    private var refineJob: Job? = null
+    private var refined = false
+    private var toMp3 = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        b = ActivityPickBinding.inflate(layoutInflater)
+        setContentView(b.root)
+
+        LiquidGlass.enableEdgeToEdge(this, b.rootContainer)
+        LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 48f)
+        LiquidGlass.attachPressSpring(b.back, b.tabVideo, b.tabAudio, b.mp3Row, b.btnDownload, b.refineCancel)
+
+        val media = Selection.media
+        val url = Selection.url
+        if (media == null || url.isEmpty()) { finish(); return }
+        info = media
+
+        val platform = FastMetaProbe.detectPlatform(url)
+        b.platformBadge.text = platform.displayName
+        b.platformBadge.setTextColor(platform.badgeHex.toInt())
+
+        b.back.setOnClickListener { finish() }
+        b.title.text = info.title
+        b.meta.text = buildString {
+            append(info.uploader.ifEmpty { platform.displayName })
+            if (info.durationSec > 0) append("  ·  ").append(fmtDur(info.durationSec))
+            if (info.isCollection) append("  ·  collection of ").append(info.collectionCount).append("+")
+        }
+
+        adapter = QualityAdapter { updateDownloadLabel() }
+        b.recycler.layoutManager = LinearLayoutManager(this)
+        b.recycler.adapter = adapter
+
+        val thumb = info.thumbnail
+        if (thumb != null) {
+            loadThumb(thumb)
+        } else {
+            b.thumbPlaceholder.visibility = View.VISIBLE
+        }
+
+        // Fast oEmbed/OpenGraph probe in parallel so non-YouTube links get real
+        // titles & thumbnails in ~250 ms while yt-dlp extracts full formats.
+        if (Ytdlp.youtubeId(url) == null && !refined) {
+            lifecycleScope.launch {
+                val probe = FastMetaProbe.probe(url)
+                if (probe != null && !refined) {
+                    probe.title?.let { b.title.text = it; info = info.copy(title = it) }
+                    probe.author?.let { b.meta.text = "$it  ·  ${platform.displayName}"; info = info.copy(uploader = it) }
+                    if (info.thumbnail == null && probe.thumbnail != null) {
+                        loadThumb(probe.thumbnail)
+                    }
+                }
+            }
+        }
+
+        b.tabVideo.setOnClickListener { switchTab(Kind.VIDEO) }
+        b.tabAudio.setOnClickListener { switchTab(Kind.AUDIO) }
+        b.btnDownload.setOnClickListener { download() }
+        b.mp3Row.setOnClickListener { toggleMp3() }
+
+        toMp3 = Prefs.mp3Default(this)
+        renderMp3()
+        switchTab(if (info.videos.isNotEmpty()) Kind.VIDEO else Kind.AUDIO)
+        b.refineCancel.setOnClickListener { stopRefine(Ytdlp.abortInfo()) }
+        startRefine()
+    }
+
+    private fun loadThumb(thumbUrl: String) {
+        b.thumbPlaceholder.visibility = View.VISIBLE
+        lifecycleScope.launch {
+            val bmp = Selection.thumbJob?.let { runCatching { it.await() }.getOrNull() }
+                ?: withContext(Dispatchers.IO) { Thumbs.load(thumbUrl, 640) }
+            if (bmp != null) {
+                b.thumb.setImageDrawable(Thumbs.rounded(this@PickActivity, bmp, 22f))
+                b.thumb.visibility = View.VISIBLE
+                b.thumbPlaceholder.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun startRefine() {
+        if (refined || Selection.refined || !Selection.url.startsWith("http") || FastMetaProbe.isDirectStream(Selection.url)) {
+            b.refineRow.visibility = View.GONE
+            return
+        }
+        refine(0)
+    }
+
+    private fun refine(attempt: Int) {
+        val started = System.currentTimeMillis()
+        refineJob = lifecycleScope.launch {
+            val ticker = launch(Dispatchers.Main) {
+                while (true) {
+                    val s = (System.currentTimeMillis() - started) / 1000
+                    b.refineLabel.text = "Checking exact qualities… ${s}s"
+                    delay(250)
+                }
+            }
+            val result = withContext(Dispatchers.IO) {
+                runCatching { Ytdlp.inspect(applicationContext, Selection.url, Selection.collectionMode) }
+            }
+            ticker.cancel()
+            result.onSuccess { full ->
+                if (full.hasFormats) {
+                    applyRefined(full)
+                } else {
+                    b.refineLabel.text = "Using preset qualities — this link gave no list"
+                    b.refineSpinner.visibility = View.INVISIBLE
+                    b.refineCancel.visibility = View.GONE
+                }
+            }.onFailure { e ->
+                InfoCache.setFailed(Selection.url)
+                if (attempt < 1 && !Selection.refined) {
+                    b.refineLabel.text = "Retrying…"
+                    delay(1200)
+                    refine(attempt + 1)
+                    return@launch
+                }
+                b.refineSpinner.visibility = View.INVISIBLE
+                b.refineCancel.visibility = View.GONE
+                b.refineLabel.text = Failures.headline(e) + " — presets still work"
+            }
+        }
+    }
+
+    private fun applyRefined(full: MediaInfo) {
+        val keep = adapter.selectedRow()?.label
+        info = full
+        refined = true
+        Selection.refined = true
+
+        b.title.text = full.title.ifEmpty { b.title.text }
+        b.meta.text = buildString {
+            append(full.uploader.ifEmpty { "unknown" })
+            if (full.durationSec > 0) append("  ·  ").append(fmtDur(full.durationSec))
+            if (full.isCollection) append("  ·  collection of ").append(full.collectionCount).append("+")
+        }
+        b.refineRow.visibility = View.GONE
+        switchTab(tab)
+        keep?.let { adapter.selectByLabel(it) }
+        updateDownloadLabel()
+    }
+
+    private fun stopRefine(abort: Unit) {
+        refineJob?.cancel()
+        abort
+        b.refineRow.visibility = View.GONE
+        b.refineLabel.text = "Using preset qualities"
+        b.refineSpinner.visibility = View.INVISIBLE
+    }
+
+    private fun switchTab(kind: Kind) {
+        tab = kind
+        val isVideo = kind == Kind.VIDEO
+        b.tabVideo.setTextColor(getColor(if (isVideo) R.color.text else R.color.muted))
+        b.tabAudio.setTextColor(getColor(if (!isVideo) R.color.text else R.color.muted))
+        b.tabVideo.background = getDrawable(if (isVideo) R.drawable.bg_pill_active else R.drawable.bg_pill)
+        b.tabAudio.background = getDrawable(if (!isVideo) R.drawable.bg_pill_active else R.drawable.bg_pill)
+
+        b.mp3Row.visibility = if (isVideo) View.GONE else View.VISIBLE
+
+        val rows = if (isVideo) info.videos else info.audios
+        adapter.submit(rows)
+        b.empty.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
+        b.recycler.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
+        updateDownloadLabel()
+    }
+
+    private fun toggleMp3() {
+        toMp3 = !toMp3
+        renderMp3()
+        updateDownloadLabel()
+    }
+
+    private fun renderMp3() {
+        b.mp3Switch.setImageResource(if (toMp3) R.drawable.ic_radio_on else R.drawable.ic_radio_off)
+        b.mp3Label.text = if (toMp3) "Convert to MP3" else "Keep original audio format"
+    }
+
+    private fun updateDownloadLabel() {
+        val row = adapter.selectedRow()
+        val what = when {
+            row != null -> row.label + if (tab == Kind.AUDIO && toMp3) "  ·  MP3" else ""
+            tab == Kind.VIDEO -> "best quality"
+            else -> "best audio" + if (toMp3) "  ·  MP3" else ""
+        }
+        b.btnDownload.text = "Download  $what"
+    }
+
+    private fun download() {
+        val row = adapter.selectedRow()
+        val url = Selection.url
+        val playlist = Selection.collectionMode && tab == Kind.VIDEO && row == null
+        val job = Enqueuer.enqueue(
+            ctx = this,
+            url = url,
+            title = info.title,
+            uploader = info.uploader,
+            kind = tab,
+            row = row,
+            label = row?.label ?: if (tab == Kind.VIDEO) "best available" else "best audio",
+            audioFormat = if (tab == Kind.AUDIO && toMp3) "mp3" else null,
+            playlist = playlist,
+            preset = row != null && (row.isPreset || !refined)
+        )
+        Toast.makeText(this, "Queued · ${job.qualityLabel}", Toast.LENGTH_SHORT).show()
+        Selection.clear()
+        startActivity(
+            android.content.Intent(this, MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        )
+        finish()
+    }
+
+    private fun fmtDur(sec: Int): String {
+        val s = sec.coerceAtLeast(0)
+        val h = s / 3600; val m = (s % 3600) / 60; val r = s % 60
+        return if (h > 0) "%d:%02d:%02d".format(h, m, r) else "%d:%02d".format(m, r)
+    }
+
+    @Deprecated("kept for API < 33 compatibility")
+    override fun onBackPressed() {
+        Selection.clear()
+        @Suppress("DEPRECATION")
+        super.onBackPressed()
+    }
+}

@@ -1,0 +1,449 @@
+//! grabber_core — the high-speed download & extraction planner for Media Grabber.
+//!
+//! Exposed to Kotlin through JNI with JSON request/response payloads (plain
+//! strings only — zero shared pointers or lifetime traps across FFI).
+
+use jni::objects::{JClass, JString};
+use jni::sys::jstring;
+use jni::JNIEnv;
+use serde::{Deserialize, Serialize};
+
+mod batch;
+
+// Tuned for mobile links: 1 MB min-split-size ensures even short social clips
+// (TikTok, Reels, Shorts, X) split across multiple parallel HTTP connections,
+// while geometric piece selection minimizes tail latency.
+const DEFAULT_FRAGS: i32 = 32;
+const ARIA_CONN: i32 = 16;
+const ARIA_BUDGET: i32 = 24;
+const ARIA_MIN_SPLIT: &str = "1M";
+
+#[derive(Deserialize, Default)]
+struct PlanIn {
+    #[serde(default)]
+    kind: String,
+    #[serde(default)]
+    format_id: String,
+    #[serde(default)]
+    height: i32,
+    #[serde(default)]
+    progressive: bool,
+    #[serde(default)]
+    playlist: bool,
+    #[serde(default)]
+    audio_format: String,
+    #[serde(default)]
+    ffmpeg: bool,
+    #[serde(default)]
+    aria2: bool,
+    #[serde(default)]
+    js_runtime: String,
+    #[serde(default)]
+    concurrent_fragments: i32,
+    /// "download" (default), "info" (metadata + full format list), or "list" (flat playlist)
+    #[serde(default)]
+    mode: String,
+    /// Keep the library-injected JS runtime (needed for PO-token/locked content)
+    #[serde(default)]
+    allow_js: bool,
+    /// "list" mode: first item to read (1-based, 0 = from the start)
+    #[serde(default)]
+    start: i32,
+    /// "list" mode: how many items to read (0 = all)
+    #[serde(default)]
+    limit: i32,
+    /// How many downloads will run at the same time (1..=10).
+    #[serde(default)]
+    parallel: i32,
+    /// Absolute path of the aria2c binary unpacked at runtime.
+    #[serde(default)]
+    aria2_path: String,
+    /// Concurrent downloads hint for yt-dlp.
+    #[serde(default)]
+    concurrent_downloads: i32,
+    /// Speed cap per download in bytes/s (0 = unlimited).
+    #[serde(default)]
+    limit_rate: i64,
+    /// Retry throttle-locked formats instead of failing them.
+    #[serde(default)]
+    avoid_throttling: bool,
+    /// Complete `-f` expression, used verbatim when provided.
+    #[serde(default)]
+    selector_override: String,
+}
+
+#[derive(Serialize)]
+struct PlanOut {
+    selector: String,
+    args: Vec<Vec<String>>,
+    notes: Vec<String>,
+    worker_threads: i32,
+    merge: bool,
+}
+
+/// Build one `-f` selector.
+fn selector(i: &PlanIn) -> String {
+    let audio = i.kind.eq_ignore_ascii_case("audio");
+
+    if audio {
+        return if i.format_id.is_empty() {
+            "bestaudio/best".to_string()
+        } else {
+            format!("{}/bestaudio", i.format_id)
+        };
+    }
+
+    if !i.ffmpeg && i.progressive {
+        return format!("{}/best", i.format_id);
+    }
+
+    if i.format_id.is_empty() {
+        return "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best".to_string();
+    }
+
+    if i.progressive {
+        return format!("{}/best", i.format_id);
+    }
+
+    let h = if i.height > 0 { i.height } else { 99999 };
+    if i.playlist {
+        format!(
+            "bestvideo[height<={h}][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<={h}]+bestaudio/best[height<={h}]/best"
+        )
+    } else {
+        format!("{f}+bestaudio[ext=m4a]/{f}+bestaudio", f = i.format_id)
+    }
+}
+
+/// Argument list for a compact metadata-only extraction.
+fn info_plan(i: &PlanIn) -> PlanOut {
+    let mut args: Vec<Vec<String>> = Vec::new();
+    let push = |args: &mut Vec<Vec<String>>, k: &str, v: &str| {
+        args.push(vec![k.to_string(), v.to_string()]);
+    };
+
+    push(
+        &mut args,
+        "--print",
+        "%(.{id,title,uploader,channel,duration,thumbnail,extractor,is_live,playlist_title,playlist_count,playlist_index})j",
+    );
+    push(
+        &mut args,
+        "--print",
+        "%(formats.:.{format_id,ext,height,fps,vcodec,acodec,abr,tbr,filesize,filesize_approx,format_note})j",
+    );
+
+    push(&mut args, "--socket-timeout", "6");
+    push(&mut args, "--retries", "0");
+    if !i.allow_js {
+        push(&mut args, "--no-js-runtimes", "");
+    }
+    push(&mut args, "--no-check-formats", "");
+    push(&mut args, "--no-cache-dir", "");
+    push(&mut args, "--no-warnings", "");
+    push(&mut args, "--no-mtime", "");
+    push(&mut args, "--no-write-thumbnail", "");
+    if i.playlist {
+        push(&mut args, "--playlist-items", "1");
+    } else {
+        push(&mut args, "--no-playlist", "");
+    }
+
+    PlanOut {
+        selector: String::new(),
+        args,
+        notes: vec![
+            "mode: info-compact".to_string(),
+            "print: meta+formats".to_string(),
+            if i.playlist { "playlist-items: 1".to_string() } else { "single item".to_string() },
+        ],
+        worker_threads: 1,
+        merge: false,
+    }
+}
+
+/// Playlist listing: one compact JSON line per entry, no per-video resolution.
+fn list_plan(i: &PlanIn) -> PlanOut {
+    let mut args: Vec<Vec<String>> = Vec::new();
+    let push = |args: &mut Vec<Vec<String>>, k: &str, v: &str| {
+        args.push(vec![k.to_string(), v.to_string()]);
+    };
+    push(&mut args, "--flat-playlist", "");
+    push(&mut args, "--no-warnings", "");
+    push(&mut args, "--no-cache-dir", "");
+    push(&mut args, "--socket-timeout", "8");
+    push(&mut args, "--retries", "1");
+    push(&mut args, "--no-js-runtimes", "");
+    if i.limit > 0 {
+        let end = if i.start > 0 { i.start + i.limit - 1 } else { i.limit };
+        let start = if i.start > 0 { i.start } else { 1 };
+        push(&mut args, "--playlist-items", &format!("{start}-{end}"));
+    }
+    push(&mut args, "--print", "%(.{id,url,title,duration,thumbnails,playlist_index})j");
+
+    PlanOut {
+        selector: String::new(),
+        args,
+        notes: vec!["mode: list".to_string(), "flat playlist".to_string()],
+        worker_threads: 1,
+        merge: false,
+    }
+}
+
+fn plan(i: &PlanIn) -> PlanOut {
+    if i.mode.eq_ignore_ascii_case("info") {
+        return info_plan(i);
+    }
+    if i.mode.eq_ignore_ascii_case("list") {
+        return list_plan(i);
+    }
+    let audio = i.kind.eq_ignore_ascii_case("audio");
+    let ffmpeg = i.ffmpeg;
+    let mut args: Vec<Vec<String>> = Vec::new();
+    let mut notes: Vec<String> = Vec::new();
+
+    let push = |args: &mut Vec<Vec<String>>, k: &str, v: &str| {
+        args.push(vec![k.to_string(), v.to_string()]);
+    };
+
+    // --- network robustness --------------------------------------------
+    push(&mut args, "--no-update", "");
+    push(&mut args, "--retries", "10");
+    push(&mut args, "--fragment-retries", "10");
+    push(&mut args, "--retry-sleep", "1");
+    push(&mut args, "--socket-timeout", "10");
+    push(&mut args, "--continue", "");
+    push(&mut args, "--no-overwrites", "");
+    push(&mut args, "--no-warnings", "");
+    push(&mut args, "--newline", "");
+
+    if !i.limit_rate.is_negative() && i.limit_rate > 0 {
+        push(&mut args, "--limit-rate", &i.limit_rate.to_string());
+    }
+
+    if i.playlist {
+        push(&mut args, "--yes-playlist", "");
+    } else {
+        push(&mut args, "--no-playlist", "");
+    }
+
+    let rt = i.js_runtime.to_ascii_lowercase();
+    if !rt.is_empty() && rt != "quickjs" && rt != "qjs" {
+        push(&mut args, "--js-runtimes", &rt);
+        notes.push(format!("js runtime: {rt}"));
+    } else {
+        notes.push("js runtime: quickjs (bundled)".to_string());
+    }
+
+    // --- download engine selection -------------------------------------
+    let mut worker_threads = if i.concurrent_fragments > 0 {
+        i.concurrent_fragments
+    } else {
+        DEFAULT_FRAGS
+    };
+    let parallel = i.parallel.clamp(1, 10);
+
+    if i.aria2 && !i.aria2_path.is_empty() {
+        // Adaptive connection budget: 16 connections for single downloads,
+        // scaling down smoothly across concurrent batch jobs without starving.
+        let conn = if parallel > 1 {
+            (ARIA_BUDGET / parallel).clamp(3, ARIA_CONN)
+        } else {
+            ARIA_CONN
+        };
+        push(&mut args, "--downloader", &i.aria2_path);
+        push(
+            &mut args,
+            "--downloader-args",
+            &format!(
+                concat!(
+                    "aria2c:-x {c} -s {c} -k {ms} --min-split-size={ms} --max-connection-per-server={c} ",
+                    "--split={c} --stream-piece-selector=geom --optimize-concurrent-downloads=true ",
+                    "--file-allocation=none --allow-overwrite=true --auto-file-renaming=false ",
+                    "--max-retries=10 --retry-wait=1 --console-log-level=warn --summary-interval=1 ",
+                    "--connect-timeout=10 --timeout=10 --lowest-speed-limit=1 --enable-http-pipelining=true ",
+                    "--http-accept-gzip=true --async-dns=true --disk-cache=32M --max-http-request-headers=0"
+                ),
+                c = conn,
+                ms = ARIA_MIN_SPLIT
+            ),
+        );
+        push(&mut args, "--max-downloads", &parallel.max(1).to_string());
+        worker_threads = 1;
+        notes.push(format!("engine: aria2c -x{conn} ({conn} conns, 1M split, {parallel} parallel)"));
+    } else {
+        let frags = if parallel > 1 {
+            (DEFAULT_FRAGS / parallel).clamp(6, DEFAULT_FRAGS)
+        } else {
+            worker_threads
+        };
+        push(&mut args, "-N", &frags.to_string());
+        if i.concurrent_downloads > 0 {
+            push(&mut args, "--concurrent-fragments", &frags.to_string());
+        }
+        notes.push(format!("engine: bundled ({frags} fragments, {parallel} parallel)"));
+    }
+
+    if i.avoid_throttling {
+        push(&mut args, "--extractor-args", "youtube:formats=missing_pot");
+        notes.push("throttle guard: on".to_string());
+    }
+
+    // --- audio post-processing -----------------------------------------
+    let mut merge = false;
+    if audio {
+        push(&mut args, "--add-metadata", "");
+        if ffmpeg {
+            let want_mp3 = i.audio_format.eq_ignore_ascii_case("mp3");
+            if want_mp3 {
+                push(&mut args, "-x", "");
+                push(&mut args, "--audio-format", "mp3");
+                push(&mut args, "--audio-quality", "0");
+                notes.push("convert: mp3 v0".to_string());
+            } else {
+                push(&mut args, "--audio-format", "best");
+                notes.push("keep: original audio stream".to_string());
+            }
+        } else {
+            notes.push("ffmpeg missing: original audio stream only".to_string());
+        }
+    } else {
+        merge = true;
+        notes.push(if ffmpeg {
+            "mux: mp4".to_string()
+        } else {
+            "ffmpeg missing: single-file (progressive) video only".to_string()
+        });
+    }
+
+    PlanOut {
+        selector: if i.selector_override.trim().is_empty() { selector(i) } else { i.selector_override.clone() },
+        args,
+        notes,
+        worker_threads,
+        merge: merge && ffmpeg,
+    }
+}
+
+/// JNI entry point: Java_com_mediahub_grabber_Native_plan(String) -> String
+#[no_mangle]
+pub extern "system" fn Java_com_mediahub_grabber_Native_plan<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    request: JString<'a>,
+) -> jstring {
+    let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let raw: String = match env.get_string(&request) {
+            Ok(s) => s.into(),
+            Err(_) => return "{\"error\":\"bad request\"}".to_string(),
+        };
+        match serde_json::from_str::<PlanIn>(&raw) {
+            Ok(i) => serde_json::to_string(&plan(&i))
+                .unwrap_or_else(|e| format!("{{\"error\":\"{}\"}}", e)),
+            Err(e) => format!("{{\"error\":\"parse: {}\"}}", e.to_string().replace('"', "'")),
+        }
+    }))
+    .unwrap_or_else(|_| "{\"error\":\"panic\"}".to_string());
+
+    match env.new_string(out) {
+        Ok(s) => s.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mediahub_grabber_Native_parseBatchFile<'a>(
+    mut env: JNIEnv<'a>, _class: JClass<'a>, content: JString<'a>, file_name: JString<'a>,
+) -> jstring {
+    let output = (|| {
+        let content: String = env.get_string(&content).map_err(|_| "Invalid content")?.into();
+        let file_name: String = env.get_string(&file_name).map_err(|_| "Invalid filename")?.into();
+        serde_json::to_string(&batch::parse(&content, &file_name)).map_err(|_| "Serialization failed")
+    })().unwrap_or_else(|error| serde_json::json!({"error": error}).to_string());
+    env.new_string(output).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mediahub_grabber_Native_coreVersion<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+) -> jstring {
+    let s = format!("grabber_core {} ({} {})", env!("CARGO_PKG_VERSION"), std::env::consts::ARCH, "rust");
+    env.new_string(s).map(|j| j.into_raw()).unwrap_or(std::ptr::null_mut())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn video_merged_selector() {
+        let i = PlanIn { kind: "video".into(), format_id: "137".into(), height: 1080, ..Default::default() };
+        assert_eq!(selector(&i), "137+bestaudio[ext=m4a]/137+bestaudio");
+    }
+
+    #[test]
+    fn video_progressive_selector() {
+        let i = PlanIn { kind: "video".into(), format_id: "22".into(), progressive: true, ..Default::default() };
+        assert_eq!(selector(&i), "22/best");
+    }
+
+    #[test]
+    fn audio_selector() {
+        let i = PlanIn { kind: "audio".into(), format_id: "140".into(), ..Default::default() };
+        assert_eq!(selector(&i), "140/bestaudio");
+    }
+
+    #[test]
+    fn playlist_degrades() {
+        let i = PlanIn { kind: "video".into(), format_id: "137".into(), height: 1080, playlist: true, ..Default::default() };
+        assert!(selector(&i).contains("height<=1080"));
+    }
+
+    #[test]
+    fn info_plan_is_compact_and_bounded() {
+        let i = PlanIn { mode: "info".into(), ..Default::default() };
+        let p = plan(&i);
+        let keys: Vec<&str> = p.args.iter().map(|a| a[0].as_str()).collect();
+        assert!(keys.contains(&"--print"));
+        assert!(!keys.contains(&"-J"));
+        assert!(p.args.iter().any(|a| a[0] == "--socket-timeout" && a[1] == "6"));
+        assert!(p.args.iter().any(|a| a[0] == "--retries" && a[1] == "0"));
+        assert!(keys.contains(&"--no-js-runtimes"));
+        assert!(p.args.iter().any(|a| a[0] == "--no-cache-dir"));
+    }
+
+    #[test]
+    fn info_plan_playlist_limits_items() {
+        let i = PlanIn { mode: "info".into(), playlist: true, ..Default::default() };
+        let p = plan(&i);
+        assert!(p.args.iter().any(|a| a[0] == "--playlist-items" && a[1] == "1"));
+        assert!(!p.args.iter().any(|a| a[0] == "--no-playlist"));
+    }
+
+    #[test]
+    fn aria2_flags_have_clean_spacing_and_1m_split() {
+        let p = plan(&PlanIn {
+            kind: "video".into(),
+            aria2: true,
+            aria2_path: "/data/app/bin/aria2c".into(),
+            parallel: 1,
+            ..Default::default()
+        });
+        let dargs = p.args.iter().find(|a| a[0] == "--downloader-args").unwrap();
+        assert!(dargs[1].contains("-x 16 -s 16"), "{}", dargs[1]);
+        assert!(dargs[1].contains("--min-split-size=1M"), "{}", dargs[1]);
+        assert!(dargs[1].contains("--stream-piece-selector=geom"), "{}", dargs[1]);
+        assert!(dargs[1].contains("--enable-http-pipelining=true --http-accept-gzip=true"), "{}", dargs[1]);
+    }
+
+    #[test]
+    fn batched_downloads_scale_connection_budget() {
+        let p = plan(&PlanIn {
+            kind: "video".into(), aria2: true, aria2_path: "/bin/aria2c".into(),
+            parallel: 4, ..Default::default()
+        });
+        let dargs = p.args.iter().find(|a| a[0] == "--downloader-args").unwrap();
+        assert!(dargs[1].contains("-x 6"), "4 jobs -> 6 conns each: {}", dargs[1]);
+    }
+}

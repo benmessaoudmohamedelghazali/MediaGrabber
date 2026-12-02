@@ -1,0 +1,438 @@
+package com.mediahub.grabber
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * Foreground download service: pulls queued jobs, executes yt-dlp + aria2c
+ * with Rust-planned parallel-connection arguments, throttles notification
+ * updates for smooth UI/binder performance, and publishes finished files to
+ * MediaStore or user-selected SAF folders.
+ */
+class DownloadService : Service() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var working = false
+    private var latestStartId = 0
+    @Volatile private var lastNotifAt = 0L
+
+    companion object {
+        const val CHANNEL = "downloads"
+        const val NOTIF_ID = 42
+        const val ACTION_ENQUEUE = "com.mediahub.grabber.ENQUEUE"
+        const val ACTION_CANCEL = "com.mediahub.grabber.CANCEL"
+        private const val NOTIF_THROTTLE_MS = 450L
+
+        fun start(ctx: Context) {
+            val i = Intent(ctx, DownloadService::class.java)
+            runCatching { ctx.startForegroundService(i) }
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        createChannel()
+        startForegroundCompat("Preparing…")
+        JobQueue.load(this)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStartId = startId
+        if (intent?.action == ACTION_CANCEL) {
+            val ids = intent.getStringArrayListExtra("jobIds")
+                ?: listOfNotNull(intent.getStringExtra("jobId"))
+            for (id in ids) cancelJob(id)
+            return START_STICKY
+        }
+        if (!working) {
+            working = true
+            scope.launch { drainQueue() }
+        }
+        return START_STICKY
+    }
+
+    private fun cancelJob(id: String) {
+        JobQueue.update(id) {
+            if (it.status == JobStatus.QUEUED || it.status == JobStatus.RUNNING)
+                it.copy(status = JobStatus.CANCELED, eta = "", speed = "", finishedAt = System.currentTimeMillis())
+            else it
+        }
+        JobQueue.saveAsync(this)
+        runCatching { YoutubeDL.getInstance().destroyProcessById("job-$id") }
+    }
+
+    private suspend fun drainQueue() {
+        try {
+            runCatching { Ytdlp.initMedia(this) { msg -> notify("Preparing…", msg, 0, true) } }
+            val parallel = Prefs.parallelDownloads(this).coerceIn(1, 10)
+            Diag.add("queue", "starting $parallel parallel worker(s)")
+            while (true) {
+                val workers = (1..parallel).map { n ->
+                    scope.launch {
+                        while (true) {
+                            val job = JobQueue.claimNext(parallel) ?: break
+                            runCatching { runJob(job) }.onFailure { e ->
+                                Diag.add("queue", "worker $n: ${Failures.headline(e)}")
+                                JobQueue.update(job.id) {
+                                    if (it.status != JobStatus.RUNNING) it else it.copy(
+                                        status = JobStatus.FAILED, error = Failures.headline(e),
+                                        finishedAt = System.currentTimeMillis()
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                workers.forEach { it.join() }
+                val done = withContext(Dispatchers.Main) {
+                    if (JobQueue.queued().isNotEmpty()) false else {
+                        working = false
+                        JobQueue.saveAsync(this@DownloadService)
+                        if (stopSelfResult(latestStartId)) stopForegroundCompat()
+                        true
+                    }
+                }
+                if (done) break
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Diag.add("queue", "service error: ${Failures.headline(e)}")
+            withContext(Dispatchers.Main) {
+                working = false
+                JobQueue.saveAsync(this@DownloadService)
+                if (stopSelfResult(latestStartId)) stopForegroundCompat()
+            }
+        }
+    }
+
+    private fun dropAria2(args: List<Pair<String, String>>): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>(args.size)
+        for (a in args) {
+            if (a.first == "--downloader" || a.first == "--downloader-args" ||
+                a.first == "--max-downloads"
+            ) continue
+            out += a
+        }
+        out += "-N" to "32"
+        out += "--concurrent-fragments" to "32"
+        return out
+    }
+
+    private fun runJob(job: Job) {
+        if (JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status != JobStatus.RUNNING) return
+        notifyActive(force = true)
+
+        val dir = JobFiles.directory(Ytdlp.downloadDir(this), job.id)
+        check(dir.exists() || dir.mkdirs()) { "Could not create download workspace" }
+        val before = snapshot(dir)
+
+        var attempt = 0
+        var success = false
+        while (attempt < 2 && !success) {
+            attempt++
+            if (JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status == JobStatus.CANCELED) return
+            success = tryDownload(job, dir)
+            if (JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status == JobStatus.CANCELED) return
+            if (!success && attempt == 1) {
+                notify("Retrying", "${job.title} — clearing partial files", 0, true)
+                cleanPartials(dir)
+            }
+        }
+
+        if (!success) {
+            JobQueue.update(job.id) {
+                if (it.status != JobStatus.RUNNING) it else it.copy(
+                    status = JobStatus.FAILED,
+                    error = it.error ?: "download failed",
+                    finishedAt = System.currentTimeMillis()
+                )
+            }
+            notifyDone(job.title, "Download failed", false)
+            return
+        }
+
+        val produced = newFiles(dir, before)
+        if (produced.isEmpty()) {
+            JobQueue.update(job.id) {
+                if (it.status != JobStatus.RUNNING) it else it.copy(
+                    status = JobStatus.FAILED,
+                    error = "no output file produced",
+                    finishedAt = System.currentTimeMillis()
+                )
+            }
+            notifyDone(job.title, "No file produced", false)
+            return
+        }
+
+        val tree = Prefs.treeUri(this)
+        notify("Saving", produced.first().name, 100, true)
+        var lastUri: String? = null
+        var totalBytes = 0L
+        var saved = 0
+        for (f in produced) {
+            if (JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status != JobStatus.RUNNING) return
+            val uri = if (tree.isNotEmpty()) copyToTree(tree, f) else MediaSaver.publish(this, f, job.kind)
+            if (uri != null) {
+                lastUri = uri.toString()
+                totalBytes += f.length()
+                saved++
+                runCatching { f.delete() }
+            }
+        }
+        val allSaved = saved == produced.size
+        JobQueue.update(job.id) {
+            if (it.status != JobStatus.RUNNING) it else it.copy(
+                status = if (allSaved) JobStatus.DONE else JobStatus.FAILED,
+                progress = if (allSaved) 100f else it.progress,
+                mediaUri = lastUri,
+                bytes = totalBytes,
+                finishedAt = System.currentTimeMillis(),
+                eta = "", speed = "",
+                error = if (allSaved) null else "Saved $saved of ${produced.size} files; unsaved files remain in app storage",
+                displayName = if (tree.isNotEmpty()) Prefs.destinationLabel(this@DownloadService) else "Gallery / MediaGrabber"
+            )
+        }
+        if (allSaved) dir.deleteRecursively()
+        notifyDone(job.title, if (allSaved) "Download saved" else "Could not save every file", allSaved)
+        JobQueue.saveAsync(this)
+    }
+
+    private fun notifyActive(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastNotifAt < NOTIF_THROTTLE_MS) return
+        lastNotifAt = now
+
+        val running = JobQueue.running()
+        val avg = running.map { it.progress }.average().takeIf { !it.isNaN() }?.toInt() ?: 0
+        val speed = running.mapNotNull { it.speed.ifEmpty { null } }.maxOrNull() ?: ""
+        val text = when {
+            running.isEmpty() -> "Preparing…"
+            running.size == 1 -> running.first().title
+            else -> "${running.size} files · ${avg}%"
+        }
+        notify(
+            if (running.size > 1) "Downloading ${running.size} files" else "Downloading",
+            if (speed.isNotEmpty()) "$text · $speed" else text,
+            avg, true
+        )
+    }
+
+    private fun tryDownload(job: Job, dir: File): Boolean {
+        val req = YoutubeDLRequest(job.url)
+        val plan = Native.buildPlan(
+            kind = job.kind,
+            formatId = "",
+            height = 0,
+            progressive = false,
+            playlist = job.playlist,
+            audioFormat = job.audioFormat,
+            ffmpeg = Ytdlp.ffmpegReady,
+            aria2 = Ytdlp.ariaReady,
+            jsRuntime = "",
+            parallel = Prefs.parallelDownloads(this).coerceIn(1, 10),
+            selectorOverride = job.selector,
+            aria2Path = Ytdlp.aria2Path,
+            concurrentDownloads = if (job.url.contains("youtu")) 1 else 0,
+            limitRate = Prefs.speedLimitBps(this),
+            avoidThrottling = Prefs.avoidThrottling(this)
+        )
+        if (Ytdlp.aria2Path.isEmpty() && Ytdlp.ariaReady) {
+            Diag.add("download", "aria2c binary not found -> single-connection fallback")
+        }
+        val args = if (SpeedTest.chosen(this) == SpeedTest.Engine.NATIVE)
+            dropAria2(plan.args)
+        else plan.args
+        val args2 = args.ifEmpty { job.extraArgs }
+        val ca = File(noBackupFilesDir, "youtubedl-android/packages/python/usr/etc/tls/cert.pem")
+        for ((k, v) in args2) {
+            val normalized = if (k == "--downloader-args") Native.normalizeAriaArgs(v) else v
+            val value = if (k == "--downloader-args" && normalized.startsWith("aria2c:") && ca.isFile)
+                "$normalized --ca-certificate=${ca.absolutePath}" else normalized
+            if (value.isEmpty()) req.addOption(k) else req.addOption(k, value)
+        }
+        req.addOption("-f", job.selector)
+        req.addOption("--windows-filenames")
+        req.addOption("-o", File(dir, outputTemplate(job)).absolutePath)
+        if (job.mergeOutput) req.addOption("--merge-output-format", "mp4")
+
+        val startedAt = System.currentTimeMillis()
+        Diag.add("download", "job ${job.id.take(8)} starting; aria2=${args.any { it.first == "--downloader" }}")
+        return try {
+            YoutubeDL.getInstance().execute(req, "job-${job.id}") { progress, eta, line ->
+                val speed = DownloadTelemetry.speed(line.orEmpty())
+                JobQueue.updateProgress(
+                    job.id,
+                    progress,
+                    if (eta > 0) "${eta}s" else "",
+                    speed
+                )
+                notifyActive()
+                kotlin.Unit
+            }
+            Diag.add("download", "job ${job.id.take(8)} completed in ${System.currentTimeMillis() - startedAt}ms")
+            true
+        } catch (e: Exception) {
+            val detail = (e.message ?: e.javaClass.simpleName)
+                .replace(Regex("https?://\\S+"), "[link]")
+                .replace('\n', ' ').take(350)
+            Diag.add("download", "job ${job.id.take(8)} failed after ${System.currentTimeMillis() - startedAt}ms: $detail")
+            JobQueue.update(job.id) { it.copy(error = detail) }
+            false
+        }
+    }
+
+    private fun copyToTree(treeUri: String, file: File): android.net.Uri? {
+        val root = runCatching {
+            android.provider.DocumentsContract.buildDocumentUriUsingTree(
+                android.net.Uri.parse(treeUri),
+                android.provider.DocumentsContract.getTreeDocumentId(android.net.Uri.parse(treeUri))
+            )
+        }.getOrNull() ?: return null
+        val mime = MediaSaver.guessMime(file) ?: "application/octet-stream"
+        val doc = runCatching {
+            android.provider.DocumentsContract.createDocument(contentResolver, root, mime, file.name)
+        }.getOrNull() ?: return null
+        val wrote = runCatching {
+            val out = contentResolver.openOutputStream(doc) ?: error("Unable to open destination")
+            out.use { stream -> file.inputStream().use { it.copyTo(stream) } }
+        }.isSuccess
+        if (!wrote) {
+            runCatching { android.provider.DocumentsContract.deleteDocument(contentResolver, doc) }
+            return null
+        }
+        return doc
+    }
+
+    private fun outputTemplate(job: Job): String = if (job.playlist)
+        "%(playlist_title,playlist_id|Collection)s/%(playlist_index)02d - %(title).120B.%(ext)s"
+    else "%(title).120B.%(ext)s"
+
+    private fun snapshot(dir: File): Map<String, Long> =
+        dir.walkTopDown().filter { it.isFile }.associate { it.absolutePath to it.lastModified() }
+
+    private fun newFiles(dir: File, before: Map<String, Long>): List<File> {
+        val fresh = dir.walkTopDown()
+            .filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") && !it.name.endsWith(".aria2") }
+            .filter { before[it.absolutePath] != it.lastModified() || before[it.absolutePath] == null }
+            .sortedBy { it.absolutePath }
+            .toList()
+        if (fresh.isNotEmpty()) return fresh
+        return dir.walkTopDown()
+            .filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") && !it.name.endsWith(".aria2") }
+            .maxByOrNull { it.lastModified() }
+            ?.let { listOf(it) } ?: emptyList()
+    }
+
+    private fun cleanPartials(dir: File) {
+        runCatching {
+            dir.walkTopDown().forEach { f ->
+                if (f.isFile && (f.name.endsWith(".part") || f.name.endsWith(".ytdl") || f.name.endsWith(".aria2"))) {
+                    runCatching { f.delete() }
+                }
+            }
+        }
+    }
+
+    private fun createChannel() {
+        val mgr = getSystemService(NotificationManager::class.java)
+        if (mgr.getNotificationChannel(CHANNEL) == null) {
+            mgr.createNotificationChannel(
+                NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "Shows download progress"
+                    setShowBadge(false)
+                }
+            )
+        }
+    }
+
+    private fun buildNotification(title: String, text: String, pct: Int, ongoing: Boolean): Notification {
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val b = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_download)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(open)
+            .setOngoing(ongoing)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        if (ongoing) {
+            b.setProgress(100, pct.coerceIn(0, 100), pct <= 0)
+            val ids = JobQueue.running().map { it.id }
+            if (ids.isNotEmpty()) {
+                val cancel = PendingIntent.getService(
+                    this, 1,
+                    Intent(this, DownloadService::class.java).apply {
+                        action = ACTION_CANCEL
+                        putStringArrayListExtra("jobIds", ArrayList(ids))
+                    },
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                )
+                b.addAction(0, if (ids.size > 1) "Cancel all" else "Cancel", cancel)
+            }
+        }
+        return b.build()
+    }
+
+    private fun notify(title: String, text: String, pct: Int, ongoing: Boolean) {
+        runCatching {
+            getSystemService(NotificationManager::class.java)
+                .notify(NOTIF_ID, buildNotification(title, text, pct, ongoing))
+        }
+    }
+
+    private fun notifyDone(title: String, text: String, ok: Boolean) {
+        runCatching {
+            val n = NotificationCompat.Builder(this, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_download)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .build()
+            getSystemService(NotificationManager::class.java).notify(NOTIF_ID + 1, n)
+        }
+    }
+
+    private fun startForegroundCompat(text: String) {
+        val n = buildNotification("Media Grabber", text, 0, true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            startForeground(NOTIF_ID, n)
+        }
+    }
+
+    private fun stopForegroundCompat() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_DETACH)
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+}

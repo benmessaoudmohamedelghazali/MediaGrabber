@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Deep obsidian-indigo canvas -->
+    <color name="bg">#060913</color>
+    <color name="surface">#121826</color>
+
+    <!-- Liquid Glass translucent layers -->
+    <color name="glass_fill">#14FFFFFF</color>
+    <color name="glass_fill_elevated">#1FFFFFFF</color>
+    <color name="glass_fill_active">#2B38BDF8</color>
+    <color name="glass_stroke_bright">#44FFFFFF</color>
+    <color name="glass_stroke_dim">#14FFFFFF</color>
+    <color name="glass_stroke_active">#8038BDF8</color>
+
+    <!-- Luminous accents -->
+    <color name="accent">#38BDF8</color>
+    <color name="accent_deep">#4F8CFF</color>
+    <color name="accent2">#34D399</color>
+    <color name="danger">#FB7185</color>
+
+    <!-- Typography -->
+    <color name="text">#F1F5F9</color>
+    <color name="muted">#94A3B8</color>
+    <color name="ic_launcher_background">#090D18</color>
+</resources>

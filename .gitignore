@@ -1,0 +1,18 @@
+# Build & IDE
+.gradle/
+build/
+app/build/
+dist/
+local.properties
+.idea/
+*.iml
+
+# Rust
+rustlib/target/
+rustlib/.cargo/
+
+# Private signing & maintainer config (NEVER commit)
+*.jks
+*.keystore
+keystore.properties
+support.properties

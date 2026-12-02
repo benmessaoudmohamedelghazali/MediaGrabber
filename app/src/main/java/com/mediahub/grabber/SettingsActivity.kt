@@ -1,0 +1,207 @@
+package com.mediahub.grabber
+
+import android.content.Intent
+import android.os.Bundle
+import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.documentfile.provider.DocumentFile
+import androidx.lifecycle.lifecycleScope
+import com.mediahub.grabber.databinding.ActivitySettingsBinding
+import com.mediahub.grabber.ui.LiquidGlass
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class SettingsActivity : AppCompatActivity() {
+
+    private lateinit var b: ActivitySettingsBinding
+    @Volatile private var testingSpeed = false
+
+    private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        runCatching {
+            contentResolver.takePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        }
+        val name = DocumentFile.fromTreeUri(this, uri)?.name ?: "Chosen folder"
+        Prefs.setTree(this, uri.toString(), name)
+        render()
+        toast("Downloads will be saved to $name")
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        b = ActivitySettingsBinding.inflate(layoutInflater)
+        setContentView(b.root)
+
+        LiquidGlass.enableEdgeToEdge(this, b.root)
+        LiquidGlass.attachPressSpring(
+            b.back, b.rowFolder, b.rowFolderReset, b.rowAsk, b.rowClip,
+            b.rowHistory, b.rowMp3, b.rowCache, b.rowEngine, b.rowSpeedTest, b.btnDonate
+        )
+
+        b.back.setOnClickListener { finish() }
+        b.rowFolder.setOnClickListener { pickFolder.launch(null) }
+        b.rowFolderReset.setOnClickListener {
+            Prefs.setTree(this, null, "")
+            render()
+            toast("Back to Gallery")
+        }
+        b.rowAsk.setOnClickListener {
+            Prefs.setAskOnLink(this, !Prefs.askOnLink(this)); render()
+        }
+        b.rowClip.setOnClickListener {
+            Prefs.setWatchClipboard(this, !Prefs.watchClipboard(this)).also {
+                if (!Prefs.watchClipboard(this)) ClipWatch.stop(this)
+            }
+            render()
+        }
+        b.rowHistory.setOnClickListener {
+            Prefs.setKeepHistory(this, !Prefs.keepHistory(this)); render()
+        }
+        b.rowMp3.setOnClickListener {
+            Prefs.setMp3Default(this, !Prefs.mp3Default(this)); render()
+        }
+        b.rowCache.setOnClickListener {
+            InfoCache.clear(this)
+            toast("Cached link data cleared")
+            render()
+        }
+        b.rowEngine.setOnClickListener { showEngineInfo() }
+        b.btnDonate.setOnClickListener { openDonation() }
+        b.btnCopyRip.setOnClickListener { copy("RIP", Support.RIP) }
+        b.btnCopyCcp.setOnClickListener { copy("CCP + clé", Support.ccpPretty) }
+        b.btnCopyRedot.setOnClickListener { copy("RedotPay UID", Support.REDOTPAY_ID) }
+        buildParallelChips()
+        b.rowSpeedTest.setOnClickListener { runSpeedTest() }
+        renderSpeedTest()
+        renderDonation()
+        render()
+    }
+
+    private fun render() {
+        b.folderValue.text = Prefs.destinationLabel(this)
+        switch(b.askIcon, b.askLabel, Prefs.askOnLink(this))
+        switch(b.clipIcon, b.clipLabel, Prefs.watchClipboard(this))
+        switch(b.historyIcon, b.historyLabel, Prefs.keepHistory(this))
+        switch(b.mp3Icon, b.mp3Label, Prefs.mp3Default(this))
+        b.version.text = "Media Grabber ${BuildInfo.version} · vc${BuildInfo.code} · " +
+            "yt-dlp ${Ytdlp.version.ifEmpty { "?" }}"
+    }
+
+    private fun switch(icon: ImageView, label: TextView, on: Boolean) {
+        icon.setImageResource(if (on) R.drawable.ic_radio_on else R.drawable.ic_radio_off)
+        label.text = if (on) "On" else "Off"
+        label.setTextColor(getColor(if (on) R.color.accent2 else R.color.muted))
+    }
+
+    private fun buildParallelChips() {
+        b.parallelChips.removeAllViews()
+        val current = Prefs.parallelDownloads(this)
+        for (n in 1..10) {
+            val chip = TextView(this)
+            chip.text = n.toString()
+            chip.gravity = android.view.Gravity.CENTER
+            chip.textSize = 13f
+            chip.setTextColor(getColor(if (n == current) R.color.accent2 else R.color.muted))
+            chip.setBackgroundResource(if (n == current) R.drawable.bg_pill_active else R.drawable.bg_pill)
+            val lp = LinearLayout.LayoutParams(0, (34 * resources.displayMetrics.density).toInt(), 1f)
+            lp.marginEnd = (4 * resources.displayMetrics.density).toInt()
+            chip.layoutParams = lp
+            LiquidGlass.attachPressSpring(chip)
+            chip.setOnClickListener {
+                Prefs.setParallelDownloads(this, n)
+                buildParallelChips()
+            }
+            b.parallelChips.addView(chip)
+        }
+        b.parallelSub.text = when (current) {
+            1 -> "One at a time · gentlest on battery"
+            in 2..4 -> "$current at once · recommended"
+            else -> "$current at once · maximum throughput"
+        }
+    }
+
+    private fun renderDonation() {
+        b.donateSub.text = Support.BLURB
+        if (Support.hasKoFi) {
+            b.btnDonate.visibility = View.VISIBLE
+            b.btnDonate.text = "Open ${Support.PROVIDER}"
+        } else {
+            b.btnDonate.visibility = View.GONE
+        }
+
+        val hasTransfer = Support.hasTransfer
+        b.transferHeader.visibility = if (hasTransfer) View.VISIBLE else View.GONE
+        b.transferHint.visibility = if (hasTransfer) View.VISIBLE else View.GONE
+        b.transferHint.text = Support.TRANSFER_HINT
+        b.ripValue.text = Support.ripPretty
+        b.ccpValue.text = Support.ccpPretty
+
+        b.redotRow.visibility = if (Support.hasRedot) View.VISIBLE else View.GONE
+        b.redotValue.text = Support.REDOTPAY_ID
+    }
+
+    private fun copy(label: String, value: String) {
+        if (value.isBlank()) { toast("Nothing to copy"); return }
+        val cm = getSystemService(android.content.ClipboardManager::class.java)
+        cm.setPrimaryClip(android.content.ClipData.newPlainText(label, value))
+        toast("$label copied")
+    }
+
+    private fun openDonation() {
+        if (!Support.hasKoFi) {
+            toast("No donation link configured in support.properties")
+            return
+        }
+        val ok = runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Support.KOFI_URL)))
+        }.isSuccess
+        if (!ok) copy("Support link", Support.KOFI_URL)
+    }
+
+    private fun renderSpeedTest() {
+        val engine = SpeedTest.chosen(this)
+        val bps = SpeedTest.lastBps(this)
+        b.speedTestResult.text = when {
+            engine == null -> "Tap to benchmark aria2c vs built-in engine"
+            else -> "Engine: " + (if (engine == SpeedTest.Engine.ARIA2) "aria2c" else "built-in") +
+                " · measured ${human(bps)}/s · tap to re-test"
+        }
+    }
+
+    private fun runSpeedTest() {
+        if (testingSpeed) return
+        testingSpeed = true
+        b.speedTestResult.text = "Benchmarking aria2c vs built-in…"
+        lifecycleScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                runCatching { SpeedTest.run(applicationContext) }
+            }
+            testingSpeed = false
+            res.onSuccess {
+                b.speedTestResult.text = it.note
+                toast("Selected ${if (it.winner == SpeedTest.Engine.ARIA2) "aria2c" else "built-in"}")
+            }.onFailure {
+                b.speedTestResult.text = "Benchmark failed — using aria2c by default"
+            }
+        }
+    }
+
+    private fun showEngineInfo() {
+        val text = Diag.dump(this)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("Engine")
+            .setMessage(text)
+            .setPositiveButton("Close", null)
+            .show()
+    }
+
+    private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+}

@@ -1,0 +1,7 @@
+# Copy to `support.properties` (gitignored) to configure optional support links in Settings.
+SUPPORT_URL=
+SUPPORT_PROVIDER=Ko-fi
+SUPPORT_CCP_NUMBER=
+SUPPORT_CCP_KEY=
+SUPPORT_RIP=
+SUPPORT_REDOTPAY_ID=
