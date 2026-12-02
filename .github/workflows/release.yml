@@ -29,6 +29,10 @@ jobs:
           targets: aarch64-linux-android
       - name: Build native Rust core
         run: ./build.sh --rust-only
+      # Tests run before secrets are written: DonationTest asserts the
+      # open-source defaults contain no personal credentials.
+      - name: Run JVM unit tests
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
       - name: Decode keystore & write properties
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > grabber-release.jks
@@ -39,8 +43,6 @@ jobs:
           keyPassword=${{ secrets.KEY_PASSWORD }}
           PROPS
           printf '%s\n' "${{ secrets.SUPPORT_PROPERTIES }}" > support.properties
-      - name: Run JVM unit tests
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
       - name: Build signed release APK
         run: ./gradlew :app:assembleRelease --no-daemon
       - name: Verify APK signature
