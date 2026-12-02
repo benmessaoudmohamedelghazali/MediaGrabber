@@ -1,10 +1,6 @@
 <resources>
     <string name="app_name">Media Grabber</string>
     <string name="hint_url">الصق رابط فيديو أو ريلز أو قائمة تشغيل…</string>
-    <string name="tab_active">قيد التحميل</string>
-    <string name="tab_downloaded">المكتملة</string>
-    <string name="tab_active_count">قيد التحميل (%d)</string>
-    <string name="tab_downloaded_count">المكتملة (%d)</string>
     <string name="tab_video">فيديو</string>
     <string name="tab_audio">صوت فقط</string>
     <string name="nav_grab">التحميل</string>
