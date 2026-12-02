@@ -31,6 +31,10 @@ jobs:
           PROPS
       - name: Build signed release APK
         run: gradle :app:assembleRelease --no-daemon
+      - name: Verify APK signature
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          "$BT/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
