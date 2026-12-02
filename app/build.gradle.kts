@@ -35,7 +35,7 @@ android {
 
     defaultConfig {
         applicationId = "com.mediahub.grabber"
-        minSdk = 30            // Android 11+
+        minSdk = 29            // Android 10+ (MediaStore RELATIVE_PATH/IS_PENDING floor)
         targetSdk = 34
         versionCode = 30
         versionName = "3.0.0"

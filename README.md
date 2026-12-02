@@ -7,7 +7,7 @@ An open-source, ad-free, zero-tracking Android media downloader powered by **yt-
 - **1,800+ Supported Platforms**: YouTube, TikTok, Instagram, X (Twitter), Facebook, Reddit, Vimeo, SoundCloud, Twitch, and direct media URLs.
 - **Liquid Glass UI & UX**:
   - Edge-to-edge translucent system bars over a subtle ambient aurora backdrop.
-  - GPU `RenderEffect` backdrop blur on Android 12+ (API 31+) with graceful frosted glass fallback on Android 11 (API 30).
+  - GPU `RenderEffect` backdrop blur on Android 12+ (API 31+) with graceful frosted glass fallback on Android 10/11 (API 29/30).
   - Tactile spring press physics (`OvershootInterpolator`) and haptic feedback on all interactive pills and cards.
   - Smart clipboard detection banner ("Link detected on clipboard · Grab →") and one-tap Share Sheet / "Open with" integration.
 - **Turbo Download Engine (Rust + aria2c)**:
