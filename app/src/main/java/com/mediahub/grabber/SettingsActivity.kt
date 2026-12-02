@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
 import com.mediahub.grabber.databinding.ActivitySettingsBinding
+import com.mediahub.grabber.engine.AppUpdater
 import com.mediahub.grabber.ui.LiquidGlass
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -74,6 +75,14 @@ class SettingsActivity : AppCompatActivity() {
             render()
         }
         b.rowEngine.setOnClickListener { showEngineInfo() }
+        b.version.setOnClickListener {
+            toast("Checking for updates…")
+            lifecycleScope.launch {
+                val rel = AppUpdater.checkForUpdate(this@SettingsActivity, force = true)
+                if (rel != null) AppUpdater.showUpdateDialog(this@SettingsActivity, rel)
+                else toast("You're on the latest version (v${BuildInfo.version})")
+            }
+        }
         b.btnDonate.setOnClickListener { openDonation() }
         b.btnCopyRip.setOnClickListener { copy("RIP", Support.RIP) }
         b.btnCopyCcp.setOnClickListener { copy("CCP + clé", Support.ccpPretty) }
@@ -92,7 +101,7 @@ class SettingsActivity : AppCompatActivity() {
         switch(b.historyIcon, b.historyLabel, Prefs.keepHistory(this))
         switch(b.mp3Icon, b.mp3Label, Prefs.mp3Default(this))
         b.version.text = "Media Grabber ${BuildInfo.version} · vc${BuildInfo.code} · " +
-            "yt-dlp ${Ytdlp.version.ifEmpty { "?" }}"
+            "yt-dlp ${Ytdlp.version.ifEmpty { "?" }} · Tap to check for updates"
     }
 
     private fun switch(icon: ImageView, label: TextView, on: Boolean) {

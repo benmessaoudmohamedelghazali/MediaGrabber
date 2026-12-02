@@ -32,7 +32,7 @@ object AppUpdater {
     private const val PREFS = "grabber_updater"
     private const val KEY_LAST_CHECK = "last_check_ms"
     private const val KEY_SKIPPED_VER = "skipped_version"
-    private const val CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000 // 6 hours
+    private const val CHECK_INTERVAL_MS = 60_000L // 1 minute (live)
 
     suspend fun checkForUpdate(
         activity: Activity,
