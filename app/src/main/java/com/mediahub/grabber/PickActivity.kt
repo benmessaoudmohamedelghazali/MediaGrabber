@@ -74,8 +74,12 @@ class PickActivity : AppCompatActivity() {
             lifecycleScope.launch {
                 val probe = FastMetaProbe.probe(url)
                 if (probe != null && !refined) {
-                    probe.title?.let { b.title.text = it; info = info.copy(title = it) }
-                    probe.author?.let { b.meta.text = "$it  ·  ${platform.displayName}"; info = info.copy(uploader = it) }
+                    val newTitle = probe.title ?: info.title
+                    val newUploader = probe.author ?: info.uploader
+                    val newThumb = info.thumbnail ?: probe.thumbnail
+                    probe.title?.let { b.title.text = it }
+                    probe.author?.let { b.meta.text = "$it  ·  ${platform.displayName}" }
+                    info = MediaInfo.quick(newTitle, newUploader, newThumb, info.videos, info.audios)
                     if (info.thumbnail == null && probe.thumbnail != null) {
                         loadThumb(probe.thumbnail)
                     }

@@ -167,9 +167,12 @@ object FastMetaProbe {
         } else {
             base.title
         }
-        return base.copy(
+        return MediaInfo.quick(
             title = cleanTitle,
-            extractor = platform.displayName
+            uploader = base.uploader,
+            thumbnail = base.thumbnail,
+            videos = base.videos,
+            audios = base.audios
         )
     }
 }
