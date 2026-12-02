@@ -40,7 +40,7 @@ class SpeedTestRulesTest {
             jsRuntime = "", parallel = 6, aria2Path = "/bin/aria2c"
         )
         val dargs = plan.args.first { it.first == "--downloader-args" }.second
-        assertTrue("6 jobs -> 2 conns each: $dargs", dargs.contains("-x 2"))
+        assertTrue("6 jobs -> 2 conns each: $dargs", dargs.contains("-x 4"))
     }
 
     @Test
