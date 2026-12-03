@@ -171,7 +171,7 @@ class DownloadService : Service() {
         }
     }
 
-    private data class DownloadAttempt(val success: Boolean, val usedAria2: Boolean, val ariaExitCode: Int? = null)
+    private data class DownloadAttempt(val success: Boolean, val usedAria2: Boolean, val ariaExitCode: Int? = null, val usedSnapshot: Boolean = false)
 
     private fun runJob(job: Job) {
         if (JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status != JobStatus.RUNNING) return
@@ -188,10 +188,14 @@ class DownloadService : Service() {
             attempt++
             val st = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status
             if (st != JobStatus.RUNNING) return
-            val result = tryDownload(job, dir, forceBuiltin)
+            val result = tryDownload(job, dir, forceBuiltin, allowSnapshot = attempt == 1)
             success = result.success
             val stAfter = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status
             if (stAfter != JobStatus.RUNNING) return
+            if (!success && result.usedSnapshot) {
+                ExtractionSnapshots.store.invalidate(job.url)
+                Diag.add("download", "fresh handoff failed; next attempt re-extracts from the original link")
+            }
             if (!success && attempt == 1) {
                 forceBuiltin = DownloadRecovery.shouldUseBuiltin(result.usedAria2, result.ariaExitCode)
                 if (forceBuiltin) {
@@ -283,11 +287,12 @@ class DownloadService : Service() {
         )
     }
 
-    private fun tryDownload(job: Job, dir: File, forceBuiltin: Boolean): DownloadAttempt {
+    private fun tryDownload(job: Job, dir: File, forceBuiltin: Boolean, allowSnapshot: Boolean): DownloadAttempt {
         check(job.audioFormat != "mp3" || Ytdlp.ffmpegReady) {
             "MP3 conversion needs FFmpeg. Restart the app and retry after engine setup completes."
         }
-        val req = YoutubeDLRequest(job.url)
+        val handoff = if (allowSnapshot && !job.playlist) ExtractionSnapshots.store.get(job.url, Ytdlp.version) else null
+        val req = if (handoff != null) YoutubeDLRequest(emptyList<String>()) else YoutubeDLRequest(job.url)
         val plan = Native.buildPlan(
             kind = job.kind,
             formatId = "",
@@ -341,7 +346,14 @@ class DownloadService : Service() {
         val usedAria2 = args2.any { it.first == "--downloader" && it.second == Ytdlp.aria2Path && it.second.isNotEmpty() }
         val startedAt = System.currentTimeMillis()
         Diag.add("download", "job ${job.id.take(8)} starting; engine=${if (usedAria2) "aria2" else "built-in"}")
+        var infoFile: File? = null
         return try {
+            if (handoff != null) {
+                val folder = File(cacheDir, "extraction-handoff").apply { mkdirs(); check(isDirectory) }
+                infoFile = File.createTempFile("extract-", ".info.json", folder).apply { writeText(handoff) }
+                req.addOption("--load-info-json", infoFile!!.absolutePath)
+                Diag.add("download", "job ${job.id.take(8)} reusing fresh extraction; no page extraction requested")
+            }
             YoutubeDL.getInstance().execute(req, "job-${job.id}") { progress, eta, line ->
                 val speed = DownloadTelemetry.speed(line.orEmpty())
                 JobQueue.updateProgress(
@@ -355,14 +367,16 @@ class DownloadService : Service() {
             }
             Diag.add("download", "job ${job.id.take(8)} completed in ${System.currentTimeMillis() - startedAt}ms")
             JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = null) else it }
-            DownloadAttempt(true, usedAria2)
+            DownloadAttempt(true, usedAria2, usedSnapshot = handoff != null)
         } catch (e: Exception) {
             val exitCode = DownloadRecovery.ariaExitCode(e.message)
             val detail = DiagnosticRedaction.redact(e.message ?: e.javaClass.simpleName)
                 .replace('\n', ' ').take(350)
             Diag.add("download", "job ${job.id.take(8)} failed after ${System.currentTimeMillis() - startedAt}ms: $detail")
             JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = detail) else it }
-            DownloadAttempt(false, usedAria2, exitCode)
+            DownloadAttempt(false, usedAria2, exitCode, usedSnapshot = handoff != null)
+        } finally {
+            infoFile?.let { file -> runCatching { file.delete() } }
         }
     }
 

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="design_tagline">Vos médias, prêts à emporter.</string>
+    <string name="appearance_heading">APPARENCE ET PERFORMANCES</string>
+    <string name="theme_title">Thème de l’application</string>
+    <string name="theme_system">Suivre le système</string>
+    <string name="theme_light">Clair</string>
+    <string name="theme_dark">Sombre</string>
+    <string name="transfer_title">Transfert parallèle</string>
+    <string name="transfer_subtitle">Connexions adaptatives · détails du téléchargement en parties</string>
+    <string name="transfer_details">Les fichiers HTTP peuvent utiliser jusqu’à %1$d connexions par fichier, avec des parties d’au moins 1 Mio. Le réglage de %2$d tâches partage un budget de connexions adaptatif. Les flux HLS/DASH peuvent utiliser des fragments simultanés.\n\nLe serveur doit prendre en charge les requêtes par plages ou les médias fragmentés. Les petits fichiers et certaines sources utilisent moins de connexions. Ce sont des limites configurées, pas un compteur en direct ni une garantie de débit.\n\nLes résultats d’extraction récents peuvent être réutilisés pendant deux minutes. Un résultat expiré ou en échec déclenche une nouvelle extraction.</string>
+</resources>

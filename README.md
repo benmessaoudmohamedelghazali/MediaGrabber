@@ -194,6 +194,11 @@ On the Grab screen, tap **Import CSV / M3U playlist**, then choose a document fr
 - Import HTTP(S) media/page URLs. Local filesystem paths and HLS segment manifests are not downloadable batch lists. A playlist may contain an HTTP(S) `.m3u8` stream URL as an individual entry.
 - Example file structures: [CSV](docs/examples/playlist.csv) and [M3U](docs/examples/playlist.m3u). Replace their reserved example URLs with media you have permission to download.
 
+### Appearance and fresh extraction reuse
+Choose **Settings → App theme → Follow system / Light / Dark** for the blue/slate design. A newly inspected, eligible single-media result can be reused for up to two minutes to avoid another page extraction; expired or failed handoffs fall back to the original link. Signed stream URLs are not saved in queue/history or the persistent quality cache. Preset-only imports still need their initial extraction.
+
+**Settings → Parallel transfer** explains adaptive HTTP range splitting and concurrent stream fragments. A controlled 32 MiB host test observed 10 simultaneous HTTP responses and matching hashes, including interrupted/resumed transfers; real-source phone throughput is not implied. Details and test scope: [v3.1.0 design and extraction update](docs/v3.1.0-design-extraction.md).
+
 ## 🤝 Contributing
 
 Contributions are welcome — bug fixes, translations, UI polish, and new features. Please read [CONTRIBUTING.md](CONTRIBUTING.md), keep PRs focused, and make sure `./gradlew :app:testDebugUnitTest` and `cargo test` pass.

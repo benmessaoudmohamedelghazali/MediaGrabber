@@ -81,7 +81,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
         refined = cached != null
 
         b.platformBadge.text = platform.displayName
-        b.platformBadge.setTextColor(platform.badgeHex.toInt())
+        b.platformBadge.setTextColor(requireContext().getColor(com.mediahub.grabber.R.color.accent))
         b.title.text = initial.title
         b.urlText.text = url
 

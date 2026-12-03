@@ -39,7 +39,6 @@ class PickActivity : AppCompatActivity() {
         setContentView(b.root)
 
         LiquidGlass.enableEdgeToEdge(this, b.rootContainer)
-        LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 48f)
         LiquidGlass.attachPressSpring(b.back, b.tabVideo, b.tabAudio, b.mp3Row, b.btnDownload, b.refineCancel)
 
         val media = Selection.media
@@ -50,7 +49,7 @@ class PickActivity : AppCompatActivity() {
 
         val platform = FastMetaProbe.detectPlatform(url)
         b.platformBadge.text = platform.displayName
-        b.platformBadge.setTextColor(platform.badgeHex.toInt())
+        b.platformBadge.setTextColor(getColor(R.color.accent))
 
         b.back.setOnClickListener { finish() }
         b.title.text = info.title
@@ -180,6 +179,7 @@ class PickActivity : AppCompatActivity() {
 
     private fun applyRefined(full: MediaInfo) {
         info = full
+        Selection.media = full
         refined = true
         Selection.refined = true
 

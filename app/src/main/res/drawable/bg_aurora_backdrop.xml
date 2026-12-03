@@ -1,45 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <solid android:color="#060913" />
-        </shape>
-    </item>
-    <!-- Top-left cyan aurora glow -->
-    <item>
-        <shape android:shape="rectangle">
-            <gradient
-                android:type="radial"
-                android:gradientRadius="420dp"
-                android:centerX="0.12"
-                android:centerY="0.08"
-                android:startColor="#2638BDF8"
-                android:centerColor="#104F8CFF"
-                android:endColor="#00060913" />
-        </shape>
-    </item>
-    <!-- Mid-right indigo-violet glow -->
-    <item>
-        <shape android:shape="rectangle">
-            <gradient
-                android:type="radial"
-                android:gradientRadius="380dp"
-                android:centerX="0.90"
-                android:centerY="0.38"
-                android:startColor="#226366F1"
-                android:endColor="#00060913" />
-        </shape>
-    </item>
-    <!-- Bottom-left mint glow -->
-    <item>
-        <shape android:shape="rectangle">
-            <gradient
-                android:type="radial"
-                android:gradientRadius="360dp"
-                android:centerX="0.18"
-                android:centerY="0.88"
-                android:startColor="#1A34D399"
-                android:endColor="#00060913" />
-        </shape>
-    </item>
-</layer-list>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/bg" />
+    <corners android:radius="0dp" />
+</shape>

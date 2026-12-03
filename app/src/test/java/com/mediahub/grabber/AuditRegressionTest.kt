@@ -188,9 +188,10 @@ class AuditRegressionTest {
 
     @Test fun fallback_info_requests_compact_payload_not_a_download() {
         val args = Native.buildInfoPlan(false).args
-        assertEquals(2, args.count { it.first == "--print" })
+        assertTrue(args.contains("--dump-single-json" to ""))
+        assertTrue(args.contains("--skip-download" to ""))
         assertTrue(args.contains("--no-playlist" to ""))
-        assertTrue(args.any { it.second.contains("formats.:") })
+        assertFalse(args.any { it.first == "--print" })
     }
 
     @Test fun updater_requires_same_package_and_signer_with_newer_version() {

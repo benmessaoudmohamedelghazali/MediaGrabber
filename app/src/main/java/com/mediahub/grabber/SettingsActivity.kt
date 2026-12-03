@@ -49,6 +49,15 @@ class SettingsActivity : AppCompatActivity() {
             b.rowSponsorBlock, b.rowCache, b.rowEngine, b.rowSpeedTest, b.rowCheckUpdates, b.btnDonate
         )
 
+        b.rowTheme.setOnClickListener { showThemePicker() }
+        b.rowTransferInfo.setOnClickListener {
+            val parallel = Prefs.parallelDownloads(this)
+            val connections = if (parallel == 1) 16 else (40 / parallel).coerceIn(4, 16)
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.transfer_title)
+                .setMessage(getString(R.string.transfer_details, connections, parallel))
+                .setPositiveButton(android.R.string.ok, null).show()
+        }
         b.back.setOnClickListener { finish() }
         b.rowFolder.setOnClickListener { pickFolder.launch(null) }
         b.rowFolderReset.setOnClickListener {
@@ -75,6 +84,7 @@ class SettingsActivity : AppCompatActivity() {
 
         b.rowCache.setOnClickListener {
             InfoCache.clear(this)
+            ExtractionSnapshots.store.clear()
             toast("Cached link data cleared")
             render()
         }
@@ -102,7 +112,21 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun themeLabels() = arrayOf(getString(R.string.theme_system), getString(R.string.theme_light), getString(R.string.theme_dark))
+
+    private fun showThemePicker() {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.theme_title)
+            .setSingleChoiceItems(themeLabels(), ThemeChoice.values.indexOf(AppTheme.selected(this))) { dialog, index ->
+                dialog.dismiss()
+                AppTheme.choose(this, ThemeChoice.values[index])
+                render()
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
     private fun render() {
+        b.themeValue.text = themeLabels()[ThemeChoice.values.indexOf(AppTheme.selected(this))]
         b.folderValue.text = Prefs.destinationLabel(this)
         switch(b.askIcon, b.askLabel, Prefs.askOnLink(this))
         switch(b.clipIcon, b.clipLabel, Prefs.watchClipboard(this))

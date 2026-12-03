@@ -97,8 +97,7 @@ object Native {
             }
         }
         val args = mutableListOf(
-            "--print" to "%(.{id,title,uploader,channel,duration,thumbnail,extractor,is_live,playlist_title,playlist_count,playlist_index})j",
-            "--print" to "%(formats.:.{format_id,ext,height,fps,vcodec,acodec,abr,tbr,filesize,filesize_approx,format_note})j",
+            "--dump-single-json" to "", "--skip-download" to "",
             "--no-mtime" to "", "--no-write-thumbnail" to "",
             "--no-check-formats" to "", "--socket-timeout" to "6",
             "--retries" to "0", "--no-warnings" to ""

@@ -122,16 +122,8 @@ fn info_plan(i: &PlanIn) -> PlanOut {
         args.push(vec![k.to_string(), v.to_string()]);
     };
 
-    push(
-        &mut args,
-        "--print",
-        "%(.{id,title,uploader,channel,duration,thumbnail,extractor,is_live,playlist_title,playlist_count,playlist_index})j",
-    );
-    push(
-        &mut args,
-        "--print",
-        "%(formats.:.{format_id,ext,height,fps,vcodec,acodec,abr,tbr,filesize,filesize_approx,format_note})j",
-    );
+    push(&mut args, "--dump-single-json", "");
+    push(&mut args, "--skip-download", "");
 
     push(&mut args, "--socket-timeout", "6");
     push(&mut args, "--retries", "0");
@@ -153,7 +145,7 @@ fn info_plan(i: &PlanIn) -> PlanOut {
         args,
         notes: vec![
             "mode: info-compact".to_string(),
-            "print: meta+formats".to_string(),
+            "json: reusable full extraction".to_string(),
             if i.playlist { "playlist-items: 1".to_string() } else { "single item".to_string() },
         ],
         worker_threads: 1,
@@ -403,7 +395,8 @@ mod tests {
         let i = PlanIn { mode: "info".into(), ..Default::default() };
         let p = plan(&i);
         let keys: Vec<&str> = p.args.iter().map(|a| a[0].as_str()).collect();
-        assert!(keys.contains(&"--print"));
+        assert!(keys.contains(&"--dump-single-json"));
+        assert!(keys.contains(&"--skip-download"));
         assert!(!keys.contains(&"-J"));
         assert!(p.args.iter().any(|a| a[0] == "--socket-timeout" && a[1] == "6"));
         assert!(p.args.iter().any(|a| a[0] == "--retries" && a[1] == "0"));

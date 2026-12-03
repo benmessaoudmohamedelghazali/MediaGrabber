@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#0B1220</color>
+    <color name="surface">#131F33</color>
+    <color name="glass_fill">#131F33</color>
+    <color name="glass_fill_elevated">#1C2B43</color>
+    <color name="glass_fill_active">#183A60</color>
+    <color name="glass_stroke_bright">#33445E</color>
+    <color name="glass_stroke_dim">#24354D</color>
+    <color name="glass_stroke_active">#60A5FA</color>
+    <color name="accent">#93C5FD</color>
+    <color name="accent_deep">#2563EB</color>
+    <color name="accent2">#93C5FD</color>
+    <color name="danger">#FDA4AF</color>
+    <color name="text">#F1F5F9</color>
+    <color name="muted">#A8B5CA</color>
+    <color name="ic_launcher_background">#102544</color>
+    <color name="pill">#1C2B43</color>
+    <color name="cta_text">#FFFFFF</color>
+    <color name="on_accent">#0B1220</color>
+</resources>

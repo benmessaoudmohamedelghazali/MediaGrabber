@@ -297,16 +297,22 @@ object Ytdlp {
         pauseWarmUp()      // never let the two fight over the CPU
         // One JS-capable extraction. Disabled-JS probe + JS retry used to repeat
         // the same network work, and the picker could then repeat both again.
-        val payload = fetchCompact(ctx, url, playlist, request, allowJs = true)
+        val payload = fetchFullInfo(ctx, url, playlist, request, allowJs = true)
         check(payload.isNotEmpty()) { "The site returned an empty response." }
+        check(payload.length <= 8 * 1024 * 1024) { "Metadata response is too large" }
         val info = MediaInfo.parseCompact(payload)
-        if (info.hasFormats) InfoCache.put(ctx, url, payload)
+        if (info.hasFormats) {
+            val compact = ExtractionSnapshots.compactForCache(payload)
+            if (MediaInfo.parseCompact(compact).hasFormats) InfoCache.put(ctx, url, compact)
+            val reusable = ExtractionSnapshots.store.put(url, payload, version, playlist)
+            Diag.add("inspect", "fresh extraction handoff available=$reusable")
+        }
         Diag.add("inspect", "one pass: ${info.videos.size}v/${info.audios.size}a")
         info
     }
 
     /** One yt-dlp run, compact output, with a real kill switch. */
-    private suspend fun fetchCompact(
+    private suspend fun fetchFullInfo(
         ctx: Context,
         url: String,
         playlist: Boolean,

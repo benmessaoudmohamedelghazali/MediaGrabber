@@ -74,7 +74,6 @@ class MainActivity : AppCompatActivity() {
         setContentView(b.root)
 
         LiquidGlass.enableEdgeToEdge(this, b.rootContainer)
-        LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 48f)
         LiquidGlass.attachPressSpring(
             b.btnPaste, b.btnBatchImport, b.btnFetch, b.btnSettings,
             b.destChip, b.btnMp3Quick, b.tabActive, b.tabDone,
@@ -165,7 +164,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        handleShareIntent(intent)
+        if (savedInstanceState == null) handleShareIntent(intent)
+        else {
+            showActive = savedInstanceState.getBoolean("showActive", true)
+            switchNav(savedInstanceState.getInt("currentNav", 0))
+            renderDownloadTabs()
+        }
         maybeStartClipWatcher()
         lifecycleScope.launch {
             AppUpdater.checkForUpdate(this@MainActivity)?.let {
@@ -521,6 +525,12 @@ class MainActivity : AppCompatActivity() {
             LiquidGlass.attachPressSpring(chip)
             b.recentRow.addView(chip)
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt("currentNav", currentNav)
+        outState.putBoolean("showActive", showActive)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onNewIntent(intent: Intent) {
