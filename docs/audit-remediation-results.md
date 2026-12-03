@@ -52,3 +52,7 @@ Machine-readable evidence and build logs are retained outside source in `/home/u
 No emulator or physical-device acceptance run, real network benchmark, production update installation, MediaStore/SAF lifecycle test, or signed production release was performed here. Compilation and unit tests are not substitutes. Follow the pending matrix before publishing. Existing `v3.0.0` and its signed APK are left untouched; no tag is moved. Optional audit features (batch-quality import expansion, thumbnails, UI rewrite, reboot scheduler) are not included in this correctness/security batch.
 
 GitHub CI status must be checked separately after pushing; local results above are not presented as remote CI results. Keep the previous signed release as rollback and preserve history/recovery files.
+
+## First remote CI correction
+
+The first remote run stopped during dependency verification, before JVM tests: Maven Central exposed JUnit BOM 5.9.2/5.9.3 `.module` variants not present in the local cached graph. Their actual upstream HTTPS files were fetched, parsed, SHA-256 hashed and added explicitly; verification was not disabled or regenerated blindly. Remote CI is rerun on the follow-up commit.
