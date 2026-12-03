@@ -134,7 +134,7 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.4.1")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20260719")
+    testImplementation("org.json:json:20260814")
 
     // yt-dlp + bundled CPython + QuickJS + FFmpeg + aria2c
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
