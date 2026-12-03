@@ -58,7 +58,10 @@ class SettingsActivity : AppCompatActivity() {
         b.rowAsk.setOnClickListener { Prefs.setAskOnLink(this, !Prefs.askOnLink(this)); render() }
         b.rowClip.setOnClickListener {
             Prefs.setWatchClipboard(this, !Prefs.watchClipboard(this)).also {
-                if (!Prefs.watchClipboard(this)) ClipWatch.stop(this)
+                if (!Prefs.watchClipboard(this)) {
+                    ClipWatch.stop(this)
+                    ClipWatch.dismiss(this)
+                }
             }
             render()
         }
@@ -199,9 +202,9 @@ class SettingsActivity : AppCompatActivity() {
             testingSpeed = false
             res.onSuccess {
                 b.speedTestResult.text = it.note
-                toast("Selected ${if (it.winner == SpeedTest.Engine.ARIA2) "aria2c" else "built-in"}")
+                if (it.winner != null) toast("Selected ${if (it.winner == SpeedTest.Engine.ARIA2) "aria2c" else "built-in"}")
             }.onFailure {
-                b.speedTestResult.text = "Benchmark failed — using aria2c by default"
+                b.speedTestResult.text = "Benchmark failed — previous engine choice unchanged"
             }
         }
     }

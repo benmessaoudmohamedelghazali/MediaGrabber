@@ -64,12 +64,15 @@ object Native {
                 )
             }
         }
-        return Plan(
-            "", listOf("--flat-playlist" to "", "--no-warnings" to "",
-                       "--socket-timeout" to "8", "--retries" to "1",
-                       "--print" to "%(.{id,url,title,duration,playlist_index})j"),
-            listOf("kotlin fallback list plan"), false, 1, false
-        )
+        val args = mutableListOf("--flat-playlist" to "", "--no-warnings" to "",
+            "--no-cache-dir" to "", "--no-js-runtimes" to "",
+            "--socket-timeout" to "8", "--retries" to "1")
+        if (limit > 0) {
+            val first = start.coerceAtLeast(1).toLong()
+            args += "--playlist-items" to "$first-${first + limit.toLong() - 1}"
+        }
+        args += "--print" to "%(.{id,url,title,duration,thumbnails,playlist_index})j"
+        return Plan("", args, listOf("kotlin fallback list plan"), false, 1, false)
     }
 
     /** Rust-planned argument list for a metadata-only read (mode="info"). */
@@ -93,12 +96,15 @@ object Native {
             }
         }
         val args = mutableListOf(
+            "--print" to "%(.{id,title,uploader,channel,duration,thumbnail,extractor,is_live,playlist_title,playlist_count,playlist_index})j",
+            "--print" to "%(formats.:.{format_id,ext,height,fps,vcodec,acodec,abr,tbr,filesize,filesize_approx,format_note})j",
+            "--no-mtime" to "", "--no-write-thumbnail" to "",
             "--no-check-formats" to "", "--socket-timeout" to "6",
             "--retries" to "0", "--no-cache-dir" to "", "--no-warnings" to ""
         )
         if (!allowJs) args += "--no-js-runtimes" to ""
-        if (playlist) args += "--playlist-items" to "1"
-        return Plan("bv*+ba/b", args, listOf("kotlin fallback info plan"), false, 1, false)
+        if (playlist) args += "--playlist-items" to "1" else args += "--no-playlist" to ""
+        return Plan("", args, listOf("kotlin fallback info plan"), false, 1, false)
     }
 
     private fun parseArgs(out: JSONObject): List<Pair<String, String>> {
@@ -172,12 +178,13 @@ object Native {
             }
         }
         // ---- Kotlin fallback (identical tuned rules) ----
+        val maxHeight = if (height > 0) height else 99999
         val sel = when {
             kind == Kind.AUDIO && formatId.isEmpty() -> "bestaudio/best"
             kind == Kind.AUDIO -> "$formatId/bestaudio"
             formatId.isEmpty() -> "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best"
             progressive -> "$formatId/best"
-            playlist -> "bestvideo[height<=$height][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=$height]+bestaudio/best[height<=$height]/best"
+            playlist -> "bestvideo[height<=$maxHeight][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=$maxHeight]+bestaudio/best[height<=$maxHeight]/best"
             else -> "$formatId+bestaudio[ext=m4a]/$formatId+bestaudio"
         }
         val args = ArrayList<Pair<String, String>>()
@@ -208,6 +215,15 @@ object Native {
         if (limitRate > 0) add("--limit-rate", limitRate.toString())
         if (avoidThrottling) add("--extractor-args", "youtube:formats=missing_pot")
         val sel2 = if (selectorOverride.isNotEmpty()) selectorOverride else sel
-        return Plan(sel2, args, listOf("kotlin fallback plan (turbo)"), merge = false, workerThreads = frags, native = false)
+        if (kind == Kind.AUDIO) {
+            add("--add-metadata")
+            if (ffmpeg) {
+                if (audioFormat.equals("mp3", ignoreCase = true)) {
+                    add("-x"); add("--audio-format", "mp3"); add("--audio-quality", "0")
+                } else add("--audio-format", "best")
+            }
+        }
+        return Plan(sel2, args, listOf("kotlin fallback plan (turbo)"),
+            merge = kind == Kind.VIDEO && ffmpeg, workerThreads = frags, native = false)
     }
 }

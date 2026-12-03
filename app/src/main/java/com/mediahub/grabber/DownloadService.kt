@@ -200,10 +200,10 @@ class DownloadService : Service() {
         while (attempt < 2 && !success) {
             attempt++
             val st = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status
-            if (st == JobStatus.CANCELED || st == JobStatus.PAUSED) return
+            if (st != JobStatus.RUNNING) return
             success = tryDownload(job, dir)
             val stAfter = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status
-            if (stAfter == JobStatus.CANCELED || stAfter == JobStatus.PAUSED) return
+            if (stAfter != JobStatus.RUNNING) return
             if (!success && attempt == 1) {
                 notify("Retrying", "${job.title} — clearing partial files", 0, true)
                 cleanPartials(dir)
@@ -289,6 +289,9 @@ class DownloadService : Service() {
     }
 
     private fun tryDownload(job: Job, dir: File): Boolean {
+        check(job.audioFormat != "mp3" || Ytdlp.ffmpegReady) {
+            "MP3 conversion needs FFmpeg. Restart the app and retry after engine setup completes."
+        }
         val req = YoutubeDLRequest(job.url)
         val plan = Native.buildPlan(
             kind = job.kind,
@@ -321,7 +324,7 @@ class DownloadService : Service() {
         req.addOption("-f", job.selector)
         req.addOption("--windows-filenames")
         req.addOption("-o", File(dir, outputTemplate(job)).absolutePath)
-        if (job.mergeOutput) req.addOption("--merge-output-format", "mp4")
+        if (plan.merge) req.addOption("--merge-output-format", "mp4")
 
         // FFmpeg power tools
         if (job.clipRange.isNotBlank()) {
@@ -494,10 +497,11 @@ class DownloadService : Service() {
     }
 
     private fun stopForegroundCompat() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_DETACH)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
     override fun onDestroy() {
+        stopForegroundCompat()
         scope.cancel()
         super.onDestroy()
     }

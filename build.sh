@@ -38,13 +38,13 @@ linker = "$TOOLCHAIN/bin/aarch64-linux-android${ANDROID_API}-clang"
 rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
 EOF
 if [ "$RUST_ONLY" = 1 ]; then
-  ( cd rustlib && cargo build --release --target "$ABI_TARGET" )
+  ( cd rustlib && cargo build --locked --release --target "$ABI_TARGET" )
 else
-  ( cd rustlib && cargo test --release && cargo build --release --target "$ABI_TARGET" )
+  ( cd rustlib && cargo test --locked --release && cargo build --locked --release --target "$ABI_TARGET" )
 fi
 
 mkdir -p app/src/main/jniLibs/arm64-v8a
-cp rustlib/target/$ABI_TARGET/release/libgrabber_core.so app/src/main/jniLibs/arm64-v8a/
+cp "${CARGO_TARGET_DIR:-rustlib/target}/$ABI_TARGET/release/libgrabber_core.so" app/src/main/jniLibs/arm64-v8a/
 echo "    libgrabber_core.so $(du -h app/src/main/jniLibs/arm64-v8a/libgrabber_core.so | cut -f1)"
 
 if [ "$RUST_ONLY" = 1 ]; then

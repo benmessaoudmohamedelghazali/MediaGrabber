@@ -20,7 +20,7 @@ object Diag {
     @Synchronized
     fun add(tag: String, msg: String) {
         val t = System.currentTimeMillis() - started
-        lines.addLast("${fmt.format(Date())}  +${t}ms  $tag: $msg")
+        lines.addLast("${fmt.format(Date())}  +${t}ms  ${DiagnosticRedaction.redact(tag)}: ${DiagnosticRedaction.redact(msg)}")
         while (lines.size > 300) lines.removeFirst()
     }
 

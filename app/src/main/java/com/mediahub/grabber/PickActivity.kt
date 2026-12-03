@@ -30,6 +30,7 @@ class PickActivity : AppCompatActivity() {
     private var refineJob: Job? = null
     private var refined = false
     private var toMp3 = false
+    private var metadataRequest = MetadataRequest()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,7 +100,7 @@ class PickActivity : AppCompatActivity() {
         toMp3 = Prefs.mp3Default(this)
         renderMp3()
         switchTab(if (info.videos.isNotEmpty()) Kind.VIDEO else Kind.AUDIO)
-        b.refineCancel.setOnClickListener { stopRefine(Ytdlp.abortInfo()) }
+        b.refineCancel.setOnClickListener { stopRefine() }
         startRefine()
     }
 
@@ -121,7 +122,17 @@ class PickActivity : AppCompatActivity() {
             b.refineRow.visibility = View.GONE
             return
         }
-        refine(0)
+        if (Ytdlp.youtubeId(Selection.url) != null) {
+            b.refineSpinner.visibility = View.GONE
+            b.refineLabel.text = "Using presets · tap to load exact qualities"
+            b.refineCancel.visibility = View.GONE
+            b.refineRow.setOnClickListener {
+                b.refineRow.setOnClickListener(null)
+                b.refineSpinner.visibility = View.VISIBLE
+                b.refineCancel.visibility = View.VISIBLE
+                refine(0)
+            }
+        } else refine(0)
     }
 
     private fun refine(attempt: Int) {
@@ -135,7 +146,7 @@ class PickActivity : AppCompatActivity() {
                 }
             }
             val result = withContext(Dispatchers.IO) {
-                runCatching { Ytdlp.inspect(applicationContext, Selection.url, Selection.collectionMode) }
+                runCatching { Ytdlp.inspect(applicationContext, Selection.url, Selection.collectionMode, request = metadataRequest) }
             }
             ticker.cancel()
             result.onSuccess { full ->
@@ -162,7 +173,6 @@ class PickActivity : AppCompatActivity() {
     }
 
     private fun applyRefined(full: MediaInfo) {
-        val keep = adapter.selectedRow()?.label
         info = full
         refined = true
         Selection.refined = true
@@ -175,19 +185,19 @@ class PickActivity : AppCompatActivity() {
         }
         b.refineRow.visibility = View.GONE
         switchTab(tab)
-        keep?.let { adapter.selectByLabel(it) }
         updateDownloadLabel()
     }
 
-    private fun stopRefine(abort: Unit) {
+    private fun stopRefine() {
+        metadataRequest.cancel()
         refineJob?.cancel()
-        abort
         b.refineRow.visibility = View.GONE
         b.refineLabel.text = "Using preset qualities"
         b.refineSpinner.visibility = View.INVISIBLE
     }
 
     private fun switchTab(kind: Kind) {
+        val preserve = tab == kind
         tab = kind
         val isVideo = kind == Kind.VIDEO
         b.tabVideo.setTextColor(getColor(if (isVideo) R.color.text else R.color.muted))
@@ -198,9 +208,9 @@ class PickActivity : AppCompatActivity() {
         b.mp3Row.visibility = if (isVideo) View.GONE else View.VISIBLE
 
         val rows = if (isVideo) info.videos else info.audios
-        adapter.submit(rows)
-        b.empty.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
-        b.recycler.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
+        adapter.submit(rows, preserveSelection = preserve)
+        b.empty.visibility = if (adapter.itemCount == 0) View.VISIBLE else View.GONE
+        b.recycler.visibility = if (adapter.itemCount == 0) View.GONE else View.VISIBLE
         updateDownloadLabel()
     }
 
@@ -218,7 +228,7 @@ class PickActivity : AppCompatActivity() {
     private fun updateDownloadLabel() {
         val row = adapter.selectedRow()
         val what = when {
-            row != null -> row.label + if (tab == Kind.AUDIO && toMp3) "  ·  MP3" else ""
+            row != null -> row.label + if (tab == Kind.AUDIO && (row.audioFormat == "mp3" || toMp3)) "  ·  MP3" else ""
             tab == Kind.VIDEO -> "best quality"
             else -> "best audio" + if (toMp3) "  ·  MP3" else ""
         }
@@ -262,6 +272,11 @@ class PickActivity : AppCompatActivity() {
         val s = sec.coerceAtLeast(0)
         val h = s / 3600; val m = (s % 3600) / 60; val r = s % 60
         return if (h > 0) "%d:%02d:%02d".format(h, m, r) else "%d:%02d".format(m, r)
+    }
+
+    override fun onDestroy() {
+        metadataRequest.cancel()
+        super.onDestroy()
     }
 
     @Deprecated("kept for API < 33 compatibility")

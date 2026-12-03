@@ -83,6 +83,7 @@ class MainActivity : AppCompatActivity() {
 
         askNotifications()
         JobQueue.load(this)
+        if (JobQueue.queued().isNotEmpty()) DownloadService.start(this)
 
         activeAdapter = makeAdapter()
         completedAdapter = makeAdapter()
@@ -268,7 +269,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun maybeStartClipWatcher() {
-        if (!Prefs.watchClipboard(this)) return
+        if (!Prefs.watchClipboard(this)) {
+            ClipWatch.stop(applicationContext)
+            ClipWatch.dismiss(this)
+            return
+        }
         if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return
         ClipWatch.start(applicationContext)
     }
@@ -312,12 +317,14 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         if (::b.isInitialized) {
             b.destLabel.text = Prefs.destinationLabel(this)
+            maybeStartClipWatcher()
             maybeShowClipboardPopup()
         }
     }
 
     /** Auto-detects copied links and shows the resizable Liquid Glass pop-up sheet. */
     private fun maybeShowClipboardPopup() {
+        if (!Prefs.watchClipboard(this)) return
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val text = runCatching {
             cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
@@ -436,7 +443,9 @@ class MainActivity : AppCompatActivity() {
         b.urlInput.setText(url)
         if (url == lastHandled) return
         lastHandled = url
-        openUrlInPicker(url)
+        if (Prefs.askOnLink(this)) {
+            startActivity(Intent(this, AskActivity::class.java).putExtra(AskActivity.EXTRA_URL, url))
+        } else openUrlInPicker(url)
     }
 
     private fun askNotifications() {

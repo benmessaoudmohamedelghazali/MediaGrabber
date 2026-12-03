@@ -57,7 +57,7 @@ No servers, no ads, no analytics, no tracking SDKs. Everything runs on your devi
 ## 📥 Downloading, without limits
 
 - **1,800+ sites** — YouTube, TikTok, Instagram, X, Facebook, Reddit, Vimeo, SoundCloud, Twitch, direct URLs, and anything else yt-dlp supports.
-- **Instant quality picker** — `FastMetaProbe` shows title and thumbnail in ~200–350 ms while the full format ladder loads in the background.
+- **Instant quality picker** — `FastMetaProbe` shows title and thumbnail in ~200–350 ms while supported links load their format ladder; YouTube keeps instant presets with a tap-to-load exact qualities action.
 - **Your format, your rules** — video or audio-only, MP3 extraction, clip trimming, embedded subtitles, cover art, and SponsorBlock.
 - **Playlists & batch files** — flat playlist listing, bulk selection, per-item quality, and `.m3u` / `.m3u8` / `.csv` / `.txt` import parsed by Rust.
 - **A queue that behaves** — pause/resume from the exact byte, parallel downloads, Wi-Fi-only mode, speed limits, and clear-finished.

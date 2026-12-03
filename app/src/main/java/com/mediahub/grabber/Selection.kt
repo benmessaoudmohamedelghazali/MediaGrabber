@@ -38,6 +38,7 @@ object Enqueuer {
         playlistIndex: Int = 0,
         clipRange: String = ""
     ): Job {
+        val outputAudioFormat = if (kind == Kind.AUDIO) row?.audioFormat ?: audioFormat else null
         JobQueue.load(ctx.applicationContext)
         val trimmedTitle = if (playlistIndex > 0 && !title.startsWith("$playlistIndex.")) {
             "%02d - %s".format(playlistIndex, title)
@@ -50,7 +51,7 @@ object Enqueuer {
                 else "bestvideo+bestaudio/best"
             val plan = Native.buildPlan(
                 kind = kind, formatId = "", height = row?.height ?: 0,
-                progressive = false, playlist = playlist, audioFormat = audioFormat,
+                progressive = false, playlist = playlist, audioFormat = outputAudioFormat,
                 ffmpeg = Ytdlp.ffmpegReady, aria2 = Ytdlp.ariaReady,
                 jsRuntime = "", parallel = parallel, selectorOverride = sel
             )
@@ -60,9 +61,9 @@ object Enqueuer {
                 uploader = uploader,
                 thumbnail = null,
                 kind = kind,
-                qualityLabel = if (kind == Kind.AUDIO && audioFormat == "mp3") "$label · MP3" else label,
+                qualityLabel = if (kind == Kind.AUDIO && outputAudioFormat == "mp3") "$label · MP3" else label,
                 selector = sel,
-                audioFormat = audioFormat,
+                audioFormat = outputAudioFormat,
                 extraArgs = plan.args,
                 mergeOutput = plan.merge,
                 playlist = playlist,
@@ -80,7 +81,7 @@ object Enqueuer {
             height = row?.height ?: 0,
             progressive = row?.progressive ?: false,
             playlist = playlist,
-            audioFormat = audioFormat,
+            audioFormat = outputAudioFormat,
             ffmpeg = Ytdlp.ffmpegReady,
             aria2 = Ytdlp.ariaReady,
             jsRuntime = "",
@@ -94,9 +95,9 @@ object Enqueuer {
             uploader = uploader,
             thumbnail = null,
             kind = kind,
-            qualityLabel = if (kind == Kind.AUDIO && audioFormat == "mp3") "$label · MP3" else label,
+            qualityLabel = if (kind == Kind.AUDIO && outputAudioFormat == "mp3") "$label · MP3" else label,
             selector = plan.selector,
-            audioFormat = audioFormat,
+            audioFormat = outputAudioFormat,
             extraArgs = plan.args,
             mergeOutput = plan.merge,
             playlist = playlist,

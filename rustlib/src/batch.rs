@@ -160,3 +160,30 @@ mod tests {
     #[test] fn invalid_line() { let p = parse("not a url\nhttps://a.example\nfile:///tmp/x", "a.txt"); assert_eq!(p.skipped_items.len(),2); assert_eq!(p.skipped_items[1].line,3); }
     #[test] fn hls_not_a_batch() { let p = parse("#EXTM3U\n#EXT-X-TARGETDURATION:10\nhttps://a.example/segment.mp4", "a.m3u8"); assert!(p.entries.is_empty()); assert_eq!(p.skipped_items.len(),1); }
 }
+
+#[cfg(test)]
+mod security_regression_tests {
+    use super::parse_url;
+
+    #[test]
+    fn url_update_preserves_http_and_unicode_hosts() {
+        assert!(parse_url("https://example.org/video?id=1").is_some());
+        let idn = parse_url("https://bücher.example/video").unwrap();
+        assert_eq!(idn.host_str(), Some("xn--bcher-kva.example"));
+    }
+
+    #[test]
+    fn embedded_credentials_and_non_web_schemes_stay_rejected() {
+        for input in ["https://user:password@example.org/video", "https://user@example.org/",
+                      "file:///etc/passwd", "javascript:alert(1)", "blob:https://example.org/id"] {
+            assert!(parse_url(input).is_none(), "accepted {input}");
+        }
+    }
+
+    #[test]
+    fn malformed_batch_urls_do_not_become_hosts() {
+        for input in ["https://", "not a url", "https://exa mple.org/", "https://[::invalid]/"] {
+            assert!(parse_url(input).is_none(), "accepted {input}");
+        }
+    }
+}

@@ -1,6 +1,7 @@
 package com.mediahub.grabber.engine
 
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -104,15 +105,20 @@ object AppUpdater {
         Thread {
             val result = runCatching {
                 val dir = File(activity.cacheDir, "updates").apply { mkdirs() }
-                val outFile = File(dir, "MediaGrabber-v${release.version}.apk")
-                val conn = (URI(release.apkUrl).toURL().openConnection() as HttpURLConnection).apply {
+                val apkUri = URI(release.apkUrl)
+                require(apkUri.scheme.equals("https", true) && !apkUri.host.isNullOrBlank()) { "HTTPS required" }
+                val conn = (apkUri.toURL().openConnection() as HttpURLConnection).apply {
                     connectTimeout = 10_000
                     readTimeout = 20_000
                     instanceFollowRedirects = true
                     setRequestProperty("User-Agent", "MediaGrabber/${BuildInfo.version}")
                 }
+                val outFile = File.createTempFile("MediaGrabber-update-", ".apk", dir)
                 try {
+                    require(conn.responseCode in 200..299) { "Update download failed" }
+                    require(conn.url.protocol.equals("https", true)) { "Insecure redirect rejected" }
                     val total = conn.contentLengthLong
+                    require(total <= MAX_APK_BYTES) { "Update too large" }
                     var downloaded = 0L
                     conn.inputStream.use { input ->
                         outFile.outputStream().use { output ->
@@ -122,6 +128,7 @@ object AppUpdater {
                                 if (read <= 0) break
                                 output.write(buf, 0, read)
                                 downloaded += read
+                                require(downloaded <= MAX_APK_BYTES) { "Update too large" }
                                 if (total > 0) {
                                     val pct = (downloaded * 100 / total).toInt().coerceIn(0, 100)
                                     activity.runOnUiThread {
@@ -131,6 +138,11 @@ object AppUpdater {
                             }
                         }
                     }
+                    require(total <= 0 || downloaded == total) { "Incomplete update" }
+                    verifyApk(activity, outFile)
+                } catch (e: Exception) {
+                    outFile.delete()
+                    throw e
                 } finally {
                     conn.disconnect()
                 }
@@ -158,8 +170,25 @@ object AppUpdater {
         }.start()
     }
 
+    private const val MAX_APK_BYTES = 250L * 1024 * 1024
+
+    /** Fail closed before exposing an APK to the installer. Android still verifies it again. */
+    private fun verifyApk(activity: Activity, file: File) {
+        val pm = activity.packageManager
+        @Suppress("DEPRECATION")
+        val candidate = pm.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
+            ?: error("Invalid APK")
+        @Suppress("DEPRECATION")
+        val installed = pm.getPackageInfo(activity.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        val expected = installed.signingInfo?.apkContentsSigners.orEmpty().map { it.toByteArray() }
+        val actual = candidate.signingInfo?.apkContentsSigners.orEmpty().map { it.toByteArray() }
+        // Deliberately reject signing-key rotation until lineage policy is explicitly supported.
+        require(UpdatePolicy.accepts(activity.packageName, installed.longVersionCode, expected,
+            candidate.packageName, candidate.longVersionCode, actual)) { "Update identity/version rejected" }
+    }
+
     private fun openBrowser(activity: Activity, url: String) {
-        if (url.isNotEmpty()) {
+        if (runCatching { URI(url).scheme.equals("https", true) }.getOrDefault(false)) {
             runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
         }
     }

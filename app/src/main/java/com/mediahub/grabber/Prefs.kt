@@ -44,8 +44,12 @@ object Prefs {
         sp(ctx).edit().putBoolean(K_WATCH_CLIP, on).apply()
 
     fun keepHistory(ctx: Context): Boolean = sp(ctx).getBoolean(K_HISTORY, true)
-    fun setKeepHistory(ctx: Context, on: Boolean) =
+    fun setKeepHistory(ctx: Context, on: Boolean) {
         sp(ctx).edit().putBoolean(K_HISTORY, on).apply()
+        JobQueue.load(ctx.applicationContext)
+        if (!on) JobQueue.clearFinished()
+        JobQueue.saveAsync(ctx)
+    }
 
     fun mp3Default(ctx: Context): Boolean = sp(ctx).getBoolean(K_MP3_DEFAULT, false)
     fun setMp3Default(ctx: Context, on: Boolean) =
