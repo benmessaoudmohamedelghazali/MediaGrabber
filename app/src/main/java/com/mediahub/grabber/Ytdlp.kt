@@ -292,6 +292,15 @@ object Ytdlp {
             Diag.add("inspect", "cache hit")
             return@withContext it
         }
+        if (!playlist && youtubeId(url) != null) {
+            val fastYt = Diag.timed("native-yt") {
+                com.mediahub.grabber.engine.NativeYouTubeExtractor.extract(url)
+            }
+            if (fastYt != null && fastYt.hasFormats) {
+                Diag.add("inspect", "native-yt ok: ${fastYt.videos.size}v/${fastYt.audios.size}a")
+                return@withContext fastYt
+            }
+        }
         Diag.add("inspect", "url=$url playlist=$playlist")
 
         pauseWarmUp()      // never let the two fight over the CPU

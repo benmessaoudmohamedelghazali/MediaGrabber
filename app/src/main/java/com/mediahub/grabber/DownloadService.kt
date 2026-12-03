@@ -312,7 +312,9 @@ class DownloadService : Service() {
             limitRate = Prefs.speedLimitBps(this),
             avoidThrottling = Prefs.avoidThrottling(this)
         )
-        val args = if (forceBuiltin || SpeedTest.chosen(this) == SpeedTest.Engine.NATIVE)
+        val mode = Prefs.engineMode(this)
+        val preferNative = mode == "native" || (mode == "auto" && SpeedTest.chosen(this) == SpeedTest.Engine.NATIVE)
+        val args = if (forceBuiltin || preferNative)
             DownloadRecovery.builtinArgs(plan.args, (32 / activeParallel).coerceAtLeast(4))
         else plan.args
         val args2 = args.ifEmpty { job.extraArgs }

@@ -47,4 +47,8 @@
     <string name="push_logs_sending">Sending diagnostic log…</string>
     <string name="push_logs_ok">Diagnostic log sent — thank you!</string>
     <string name="push_logs_fail">Could not send log — check your connection</string>
+    <string name="pref_engine_mode">Download engine</string>
+    <string name="engine_aria2">aria2c (16x parallel · fastest)</string>
+    <string name="engine_builtin">Built-in (compatibility mode)</string>
+    <string name="engine_auto">Auto (use Speed test result)</string>
 </resources>

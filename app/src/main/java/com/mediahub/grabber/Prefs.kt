@@ -21,6 +21,7 @@ object Prefs {
     private const val K_EMBED_THUMB = "embed_thumb"
     private const val K_SPONSORBLOCK = "sponsor_block"
     private const val K_ENGINE_CHECK = "last_engine_check_ms"
+    private const val K_ENGINE_MODE = "engine_mode"
 
     private fun sp(ctx: Context): SharedPreferences =
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -86,6 +87,9 @@ object Prefs {
 
     fun sponsorBlock(ctx: Context): Boolean = sp(ctx).getBoolean(K_SPONSORBLOCK, false)
     fun setSponsorBlock(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean(K_SPONSORBLOCK, on).apply()
+
+    fun engineMode(ctx: Context): String = sp(ctx).getString(K_ENGINE_MODE, "aria2") ?: "aria2"
+    fun setEngineMode(ctx: Context, mode: String) = sp(ctx).edit().putString(K_ENGINE_MODE, mode).apply()
 
     fun lastEngineCheckMs(ctx: Context): Long = sp(ctx).getLong(K_ENGINE_CHECK, 0L)
     fun setLastEngineCheckMs(ctx: Context, ms: Long) = sp(ctx).edit().putLong(K_ENGINE_CHECK, ms).apply()

@@ -47,7 +47,7 @@ class SettingsActivity : AppCompatActivity() {
         LiquidGlass.attachPressSpring(
             b.back, b.rowFolder, b.rowFolderReset, b.rowAsk, b.rowClip,
             b.rowHistory, b.rowMp3, b.rowWifiOnly, b.rowEmbedSubs, b.rowEmbedThumb,
-            b.rowSponsorBlock, b.rowCache, b.rowEngine, b.rowSpeedTest, b.rowPushLogs, b.rowCheckUpdates, b.btnDonate
+            b.rowSponsorBlock, b.rowCache, b.rowEngine, b.rowEngineMode, b.rowSpeedTest, b.rowPushLogs, b.rowCheckUpdates, b.btnDonate
         )
 
         b.rowTheme.setOnClickListener { showThemePicker() }
@@ -100,7 +100,9 @@ class SettingsActivity : AppCompatActivity() {
         b.btnCopyCcp.setOnClickListener { copy("CCP + clé", Support.ccpPretty) }
         b.btnCopyRedot.setOnClickListener { copy("RedotPay UID", Support.REDOTPAY_ID) }
         buildParallelChips()
+        b.rowEngineMode.setOnClickListener { showEngineModePicker() }
         b.rowSpeedTest.setOnClickListener { runSpeedTest() }
+        renderEngineMode()
         renderSpeedTest()
         renderDonation()
         render()
@@ -225,6 +227,34 @@ class SettingsActivity : AppCompatActivity() {
             startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Support.KOFI_URL)))
         }.isSuccess
         if (!ok) copy("Support link", Support.KOFI_URL)
+    }
+
+    private fun renderEngineMode() {
+        b.engineModeValue.text = when (Prefs.engineMode(this)) {
+            "aria2" -> getString(R.string.engine_aria2)
+            "native" -> getString(R.string.engine_builtin)
+            else -> getString(R.string.engine_auto)
+        }
+    }
+
+    private fun showEngineModePicker() {
+        val modes = arrayOf("aria2", "native", "auto")
+        val labels = arrayOf(
+            getString(R.string.engine_aria2),
+            getString(R.string.engine_builtin),
+            getString(R.string.engine_auto)
+        )
+        val cur = modes.indexOf(Prefs.engineMode(this)).coerceAtLeast(0)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.pref_engine_mode)
+            .setSingleChoiceItems(labels, cur) { dialog, idx ->
+                Prefs.setEngineMode(this, modes[idx])
+                dialog.dismiss()
+                renderEngineMode()
+                toast(labels[idx])
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun renderSpeedTest() {

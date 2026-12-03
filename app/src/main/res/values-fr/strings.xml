@@ -47,4 +47,8 @@
     <string name="push_logs_sending">Envoi du journal…</string>
     <string name="push_logs_ok">Journal envoyé — merci !</string>
     <string name="push_logs_fail">Échec de l\'envoi — vérifiez votre connexion</string>
+    <string name="pref_engine_mode">Moteur de téléchargement</string>
+    <string name="engine_aria2">aria2c (16x parallèle · le plus rapide)</string>
+    <string name="engine_builtin">Intégré (mode compatibilité)</string>
+    <string name="engine_auto">Auto (selon le test de vitesse)</string>
 </resources>

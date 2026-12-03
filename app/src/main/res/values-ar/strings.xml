@@ -47,4 +47,8 @@
     <string name="push_logs_sending">جاري إرسال السجل…</string>
     <string name="push_logs_ok">تم إرسال السجل — شكراً لك!</string>
     <string name="push_logs_fail">تعذر إرسال السجل — تحقق من الاتصال</string>
+    <string name="pref_engine_mode">محرك التنزيل</string>
+    <string name="engine_aria2">aria2c (16 اتصالاً متوازياً · الأسرع)</string>
+    <string name="engine_builtin">المدمج (وضع التوافق)</string>
+    <string name="engine_auto">تلقائي (حسب اختبار السرعة)</string>
 </resources>
