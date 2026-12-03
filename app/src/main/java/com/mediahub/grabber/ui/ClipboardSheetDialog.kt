@@ -169,7 +169,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
         val ctx = requireContext()
         val cur = info ?: return
         val row = adapter.selectedRow()
-        val mp3 = tab == Kind.AUDIO && Prefs.mp3Default(ctx)
+        val mp3 = tab == Kind.AUDIO && (Prefs.mp3Default(ctx) || row?.audioFormat == "mp3")
         val job = Enqueuer.enqueue(
             ctx = ctx,
             url = url,

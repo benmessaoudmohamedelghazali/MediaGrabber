@@ -295,12 +295,17 @@ object Ytdlp {
         Diag.add("inspect", "url=$url playlist=$playlist")
 
         pauseWarmUp()      // never let the two fight over the CPU
-        // One JS-capable extraction. Disabled-JS probe + JS retry used to repeat
-        // the same network work, and the picker could then repeat both again.
-        val payload = fetchFullInfo(ctx, url, playlist, request, allowJs = true)
-        check(payload.isNotEmpty()) { "The site returned an empty response." }
-        check(payload.length <= 8 * 1024 * 1024) { "Metadata response is too large" }
-        val info = MediaInfo.parseCompact(payload)
+        // Fast path without QuickJS first; retry with QuickJS only if formats are missing.
+        var payload = runCatching { fetchFullInfo(ctx, url, playlist, request, allowJs = false) }.getOrDefault("")
+        var info = if (payload.isNotEmpty()) runCatching { MediaInfo.parseCompact(payload) }.getOrNull() else null
+        if (info == null || !info.hasFormats) {
+            payload = fetchFullInfo(ctx, url, playlist, request, allowJs = true)
+            check(payload.isNotEmpty()) { "The site returned an empty response." }
+            check(payload.length <= 8 * 1024 * 1024) { "Metadata response is too large" }
+            info = MediaInfo.parseCompact(payload)
+        } else {
+            check(payload.length <= 8 * 1024 * 1024) { "Metadata response is too large" }
+        }
         if (info.hasFormats) {
             val compact = ExtractionSnapshots.compactForCache(payload)
             if (MediaInfo.parseCompact(compact).hasFormats) InfoCache.put(ctx, url, compact)

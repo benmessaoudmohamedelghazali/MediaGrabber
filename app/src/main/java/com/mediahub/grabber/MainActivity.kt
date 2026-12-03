@@ -153,9 +153,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Silent background engine init + auto-update (once every 24h, zero UI clutter)
+        // Defer background engine auto-update so startup/first paste stays instant.
         lifecycleScope.launch(Dispatchers.IO) {
             val ctx = applicationContext
+            kotlinx.coroutines.delay(8_000L)
             runCatching { Ytdlp.initCore(ctx) }
             val now = System.currentTimeMillis()
             if (now - Prefs.lastEngineCheckMs(ctx) > 24L * 60 * 60 * 1000) {
@@ -167,6 +168,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) handleShareIntent(intent)
         else {
             showActive = savedInstanceState.getBoolean("showActive", true)
+            lastClipboardPrompted = savedInstanceState.getString("lastClip", "")
             switchNav(savedInstanceState.getInt("currentNav", 0))
             renderDownloadTabs()
         }
@@ -530,6 +532,7 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt("currentNav", currentNav)
         outState.putBoolean("showActive", showActive)
+        outState.putString("lastClip", lastClipboardPrompted)
         super.onSaveInstanceState(outState)
     }
 
@@ -634,6 +637,17 @@ class MainActivity : AppCompatActivity() {
             (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
                 .hideSoftInputFromWindow(b.urlInput.windowToken, 0)
         }
+    }
+
+    override fun onDestroy() {
+        if (webInitialized) {
+            runCatching {
+                b.webView.stopLoading()
+                b.webView.removeAllViews()
+                b.webView.destroy()
+            }
+        }
+        super.onDestroy()
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()

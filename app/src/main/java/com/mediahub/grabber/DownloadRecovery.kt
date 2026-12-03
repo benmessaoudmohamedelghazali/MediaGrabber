@@ -1,15 +1,38 @@
 package com.mediahub.grabber
 
-/** A job-local recovery policy, not a permanent change to the user's engine preference. */
+import java.net.URI
+import java.util.concurrent.ConcurrentHashMap
+
+/** A job-local and short-lived host recovery policy. */
 object DownloadRecovery {
     private val ariaExit = Regex("aria2c?\\s+exited\\s+with\\s+code\\s+(\\d+)\\b", RegexOption.IGNORE_CASE)
+    private val builtinHosts = ConcurrentHashMap<String, Long>()
+    private const val HOST_TTL_MS = 30L * 60 * 1000
+
     fun ariaExitCode(message: String?): Int? =
         message?.let { ariaExit.find(it)?.groupValues?.get(1)?.toIntOrNull() }
 
-    // Network/remote/resume failures can benefit from a different HTTP stack.
-    // Do not mask local disk/permission/integrity failures by switching engines.
     fun shouldUseBuiltin(usedAria2: Boolean, exitCode: Int?): Boolean =
         usedAria2 && exitCode in setOf(1, 2, 5, 6, 7, 8, 19, 22, 23, 24, 29)
+
+    fun hostOf(url: String): String =
+        runCatching { URI(url).host.orEmpty().lowercase() }.getOrDefault("")
+
+    fun rememberBuiltinHost(url: String) {
+        val h = hostOf(url)
+        if (h.isNotEmpty()) builtinHosts[h] = System.currentTimeMillis()
+    }
+
+    fun prefersBuiltinHost(url: String): Boolean {
+        val h = hostOf(url)
+        if (h.isEmpty()) return false
+        val at = builtinHosts[h] ?: return false
+        if (System.currentTimeMillis() - at > HOST_TTL_MS) {
+            builtinHosts.remove(h)
+            return false
+        }
+        return true
+    }
 
     fun builtinArgs(args: List<Pair<String, String>>, fragments: Int): List<Pair<String, String>> =
         args.filterNot { it.first in setOf("--downloader", "--downloader-args", "--max-downloads", "-N", "--concurrent-fragments") } +

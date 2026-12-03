@@ -98,9 +98,13 @@ class PickActivity : AppCompatActivity() {
             b.clipInputs.visibility = if (open) View.VISIBLE else View.GONE
         }
 
-        toMp3 = Prefs.mp3Default(this)
+        toMp3 = savedInstanceState?.getBoolean("toMp3") ?: Prefs.mp3Default(this)
+        val restoredTab = savedInstanceState?.getString("tab")?.let { runCatching { Kind.valueOf(it) }.getOrNull() }
+        if (savedInstanceState?.getBoolean("clipOpen") == true) {
+            b.clipInputs.visibility = View.VISIBLE
+        }
         renderMp3()
-        switchTab(if (info.videos.isNotEmpty()) Kind.VIDEO else Kind.AUDIO)
+        switchTab(restoredTab ?: if (info.videos.isNotEmpty()) Kind.VIDEO else Kind.AUDIO)
         b.refineCancel.setOnClickListener { stopRefine() }
         startRefine()
     }
@@ -255,7 +259,7 @@ class PickActivity : AppCompatActivity() {
             kind = tab,
             row = row,
             label = row?.label ?: if (tab == Kind.VIDEO) "best available" else "best audio",
-            audioFormat = if (tab == Kind.AUDIO && toMp3) "mp3" else null,
+            audioFormat = if (tab == Kind.AUDIO && (toMp3 || row?.audioFormat == "mp3")) "mp3" else null,
             playlist = playlist,
             preset = row != null && (row.isPreset || !refined),
             clipRange = buildClipRange()
@@ -280,6 +284,13 @@ class PickActivity : AppCompatActivity() {
         val s = sec.coerceAtLeast(0)
         val h = s / 3600; val m = (s % 3600) / 60; val r = s % 60
         return if (h > 0) "%d:%02d:%02d".format(h, m, r) else "%d:%02d".format(m, r)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("tab", tab.name)
+        outState.putBoolean("toMp3", toMp3)
+        outState.putBoolean("clipOpen", b.clipInputs.visibility == View.VISIBLE)
     }
 
     override fun onDestroy() {

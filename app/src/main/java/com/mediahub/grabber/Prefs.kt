@@ -81,7 +81,7 @@ object Prefs {
     fun embedSubs(ctx: Context): Boolean = sp(ctx).getBoolean(K_EMBED_SUBS, false)
     fun setEmbedSubs(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean(K_EMBED_SUBS, on).apply()
 
-    fun embedThumbnail(ctx: Context): Boolean = sp(ctx).getBoolean(K_EMBED_THUMB, true)
+    fun embedThumbnail(ctx: Context): Boolean = sp(ctx).getBoolean(K_EMBED_THUMB, false)
     fun setEmbedThumbnail(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean(K_EMBED_THUMB, on).apply()
 
     fun sponsorBlock(ctx: Context): Boolean = sp(ctx).getBoolean(K_SPONSORBLOCK, false)

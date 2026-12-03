@@ -183,7 +183,7 @@ class DownloadService : Service() {
 
         var attempt = 0
         var success = false
-        var forceBuiltin = false
+        var forceBuiltin = DownloadRecovery.prefersBuiltinHost(job.url)
         while (attempt < 2 && !success) {
             attempt++
             val st = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status
@@ -199,6 +199,7 @@ class DownloadService : Service() {
             if (!success && attempt == 1) {
                 forceBuiltin = DownloadRecovery.shouldUseBuiltin(result.usedAria2, result.ariaExitCode)
                 if (forceBuiltin) {
+                    DownloadRecovery.rememberBuiltinHost(job.url)
                     Diag.add("download", "aria2 code ${result.ariaExitCode}; retrying this job with built-in downloader")
                     notify("Retrying with built-in downloader", job.title, 0, true)
                 } else notify("Retrying", "${job.title} — clearing partial files", 0, true)
