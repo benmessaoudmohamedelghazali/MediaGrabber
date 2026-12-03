@@ -135,18 +135,6 @@
                             android:textSize="14sp" />
 
                         <TextView
-                            android:id="@+id/btnBatchImport"
-                            android:layout_width="0dp"
-                            android:layout_height="48dp"
-                            android:layout_marginStart="8dp"
-                            android:layout_weight="1"
-                            android:background="@drawable/bg_pill"
-                            android:gravity="center"
-                            android:text="@string/action_batch"
-                            android:textColor="@color/muted"
-                            android:textSize="13sp" />
-
-                        <TextView
                             android:id="@+id/btnFetch"
                             android:layout_width="0dp"
                             android:layout_height="48dp"
@@ -159,6 +147,18 @@
                             android:textSize="15sp"
                             android:textStyle="bold" />
                     </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/btnBatchImport"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_pill"
+                        android:gravity="center"
+                        android:text="@string/action_import_playlist"
+                        android:textColor="@color/accent2"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
                 </LinearLayout>
 
                 <!-- Destination & MP3 quick pills -->

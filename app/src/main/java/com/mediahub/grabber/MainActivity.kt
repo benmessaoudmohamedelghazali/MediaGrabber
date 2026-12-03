@@ -54,6 +54,7 @@ class MainActivity : AppCompatActivity() {
     private var webInitialized = false
     private var lastClipboardPrompted: String = ""
     private var lastHandled: String = ""
+    private var importingBatch = false
 
     private val adHosts = setOf(
         "doubleclick.net", "googlesyndication.com", "googleadservices.com",
@@ -99,7 +100,7 @@ class MainActivity : AppCompatActivity() {
 
         b.btnPaste.setOnClickListener { pasteFromClipboard() }
         b.btnBatchImport.setOnClickListener {
-            pickBatchFile.launch(arrayOf("text/*", "application/vnd.apple.mpegurl", "audio/x-mpegurl", "*/*"))
+            if (!importingBatch) pickBatchFile.launch(arrayOf("*/*"))
         }
         b.btnFetch.setOnClickListener { fetch() }
         b.btnClear.setOnClickListener {
@@ -339,54 +340,151 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun importBatchUri(uri: Uri) {
+        if (importingBatch) return
+        importingBatch = true
+        b.btnBatchImport.isEnabled = false
+        b.btnBatchImport.setText(R.string.import_reading)
         lifecycleScope.launch {
-            val res = withContext(Dispatchers.IO) {
-                runCatching {
-                    val content = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                        ?: error("Could not read file")
-                    val name = uri.lastPathSegment ?: "batch.txt"
-                    val jsonStr = if (Native.isNative()) Native.parseBatchFile(content, name)
-                    else error("Batch parser requires native core")
-                    JSONObject(jsonStr)
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val name = runCatching {
+                            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                                if (cursor.moveToFirst()) cursor.getString(0) else null
+                            }
+                        }.getOrNull()?.takeIf { it.isNotBlank() } ?: (uri.lastPathSegment ?: "playlist")
+                        val content = contentResolver.openInputStream(uri)?.use { BatchImport.readText(it) }
+                            ?: error("Could not read the selected document")
+                        check(Native.isNative()) { "Playlist import needs the native core. Reinstall the ARM64 app build." }
+                        name to BatchImport.preview(Native.parseBatchFile(content, name))
+                    }
+                }
+                result.onSuccess { (name, preview) ->
+                    if (preview.entries.isEmpty()) {
+                        MaterialAlertDialogBuilder(this@MainActivity)
+                            .setTitle(R.string.import_failed)
+                            .setMessage(getString(R.string.import_empty) +
+                                preview.reasons.joinToString(separator = "\n", prefix = if (preview.reasons.isEmpty()) "" else "\n"))
+                            .setPositiveButton(android.R.string.ok, null).show()
+                    } else showBatchPreview(name, preview)
+                }.onFailure { error ->
+                    MaterialAlertDialogBuilder(this@MainActivity)
+                        .setTitle(R.string.import_failed)
+                        .setMessage(DiagnosticRedaction.redact(error.message ?: error.javaClass.simpleName))
+                        .setPositiveButton(android.R.string.ok, null).show()
+                }
+            } finally {
+                importingBatch = false
+                b.btnBatchImport.isEnabled = true
+                b.btnBatchImport.setText(R.string.action_import_playlist)
+            }
+        }
+    }
+
+    private fun showBatchPreview(name: String, preview: BatchImport.Preview) {
+        val flags = BooleanArray(preview.entries.size) { true }
+        val modes = BatchImport.Mode.values()
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, 0)
+        }
+        fun label(text: String, size: Float = 13f) = TextView(this).apply {
+            this.text = text
+            textSize = size
+            setTextColor(getColor(R.color.text))
+            setPadding(0, 4, 0, 6)
+        }.also { header.addView(it) }
+        label(getString(R.string.import_preview_title), 20f)
+        label(name.filterNot { it.isISOControl() }.take(100))
+        label(getString(R.string.import_summary, preview.format, preview.entries.size, preview.duplicates, preview.skipped))
+        label(getString(R.string.import_choose_mode))
+        val output = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf(getString(R.string.import_best_video), getString(R.string.import_1080), getString(R.string.import_720),
+                    getString(R.string.import_audio), getString(R.string.import_mp3)))
+        }
+        header.addView(output)
+        label(getString(R.string.import_mode_override), 12f)
+        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val all = com.google.android.material.button.MaterialButton(this).apply { setText(R.string.import_select_all) }
+        val none = com.google.android.material.button.MaterialButton(this).apply { setText(R.string.import_clear_selection) }
+        buttons.addView(all, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        buttons.addView(none, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(buttons)
+        val labels = preview.entries.map { entry ->
+            "${entry.sourceIndex}. ${entry.title.take(100)}" + if (entry.group.isBlank()) "" else " · ${entry.group.take(50)}"
+        }.toTypedArray()
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setCustomTitle(header)
+            .setMultiChoiceItems(labels, flags) { dialog, position, checked ->
+                flags[position] = checked
+                (dialog as androidx.appcompat.app.AlertDialog).getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).apply {
+                    text = getString(R.string.import_queue_count, flags.count { it })
+                    isEnabled = flags.any { it }
                 }
             }
-            res.onSuccess { obj ->
-                if (obj.has("error")) { toast(obj.optString("error", "Parse failed")); return@onSuccess }
-                val entries = obj.optJSONArray("entries")
-                val count = entries?.length() ?: 0
-                if (count == 0) { toast("No downloadable links found in file"); return@onSuccess }
-                val skipped = obj.optJSONArray("skipped_items")?.length() ?: 0
-                val dupes = obj.optInt("duplicate_count", 0)
-                val fmt = obj.optString("format", "TXT")
-                MaterialAlertDialogBuilder(this@MainActivity)
-                    .setTitle("Import $count $fmt links?")
-                    .setMessage("Found $count valid media links ($dupes duplicates, $skipped skipped). Queue all with Best quality?")
-                    .setPositiveButton("Queue $count") { _, _ ->
-                        val parallel = Prefs.parallelDownloads(this@MainActivity).coerceIn(1, 10)
-                        val row = FormatRow(Kind.VIDEO, "bv*+ba/b", "Best", "", 0, 0, 0, false, 100)
-                        for (i in 0 until count) {
-                            val e = entries!!.getJSONObject(i)
-                            Enqueuer.enqueue(
-                                ctx = this@MainActivity,
-                                url = e.getString("url"),
-                                title = e.optString("title").ifBlank { e.getString("url") },
-                                uploader = e.optString("group"),
-                                kind = Kind.VIDEO,
-                                row = row,
-                                label = "Best",
-                                audioFormat = if (Prefs.mp3Default(this@MainActivity)) "mp3" else null,
-                                playlist = false,
-                                preset = true,
-                                parallel = parallel,
-                                playlistIndex = i + 1
-                            )
-                        }
-                        toast("Queued $count downloads ($parallel parallel)")
+            .setPositiveButton(getString(R.string.import_queue_count, flags.size), null)
+            .setNegativeButton(R.string.import_cancel, null)
+            .create()
+        dialog.setOnShowListener {
+            fun updateSelection(select: Boolean) {
+                flags.fill(select)
+                flags.indices.forEach { dialog.listView.setItemChecked(it, select) }
+                dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).apply {
+                    text = getString(R.string.import_queue_count, flags.count { it })
+                    isEnabled = select
+                }
+            }
+            all.setOnClickListener { updateSelection(true) }
+            none.setOnClickListener { updateSelection(false) }
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val selected = BatchImport.selected(preview, flags)
+                if (selected.isEmpty()) { toast(getString(R.string.import_nothing_selected)); return@setOnClickListener }
+                val mode = modes[output.selectedItemPosition]
+                dialog.dismiss()
+                queueImportedBatch(selected, mode)
+            }
+        }
+        dialog.show()
+    }
+
+    private fun queueImportedBatch(entries: List<BatchImport.Entry>, mode: BatchImport.Mode) {
+        if (importingBatch) return
+        importingBatch = true
+        b.btnBatchImport.isEnabled = false
+        b.btnBatchImport.setText(R.string.import_queueing)
+        val ctx = applicationContext
+        val parallel = Prefs.parallelDownloads(this)
+        lifecycleScope.launch {
+            try {
+                // Build the full plan first. The live queue sees one append/write, not one per row.
+                val jobs = withContext(Dispatchers.IO) {
+                    val row = BatchImport.row(mode)
+                    entries.map { entry ->
+                        Enqueuer.buildJob(url = entry.url, title = entry.title, uploader = entry.group,
+                            kind = row.kind, row = row, label = row.label, audioFormat = row.audioFormat,
+                            preset = true, parallel = parallel, playlistIndex = entry.sourceIndex)
                     }
-                    .setNegativeButton("Cancel", null)
-                    .show()
-            }.onFailure {
-                toast("Batch import failed: ${it.message?.take(60)}")
+                }
+                // Cancellation before this point leaves the queue untouched. Once committed,
+                // finish append + service wake-up even if the Activity is recreated meanwhile.
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+                    JobQueue.load(ctx)
+                    JobQueue.addAll(jobs)
+                    DownloadService.start(ctx)
+                }
+                toast(getString(R.string.import_queued, jobs.size, parallel))
+                showActive = true
+                switchNav(2)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast(getString(R.string.import_failed) + ": " + DiagnosticRedaction.redact(e.message ?: e.javaClass.simpleName))
+            } finally {
+                importingBatch = false
+                b.btnBatchImport.isEnabled = true
+                b.btnBatchImport.setText(R.string.action_import_playlist)
             }
         }
     }

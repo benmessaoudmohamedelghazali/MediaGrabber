@@ -29,7 +29,14 @@ object JobQueue {
 
     @Synchronized fun set(list: List<Job>) { _jobs.value = list; persistTransition() }
 
-    @Synchronized fun add(job: Job) { _jobs.value = _jobs.value + job; persistTransition() }
+    @Synchronized fun add(job: Job) { addAll(listOf(job)) }
+
+    /** Append an imported batch with one state emission and one atomic persistence write. */
+    @Synchronized fun addAll(jobs: List<Job>) {
+        if (jobs.isEmpty()) return
+        _jobs.value = _jobs.value + jobs
+        persistTransition()
+    }
 
     @Synchronized fun update(id: String, block: (Job) -> Job) {
         _jobs.value = _jobs.value.map { if (it.id == id) block(it) else it }

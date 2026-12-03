@@ -24,7 +24,20 @@ object Selection {
 object Enqueuer {
 
     fun enqueue(
-        ctx: Context,
+        ctx: Context, url: String, title: String, uploader: String, kind: Kind,
+        row: FormatRow?, label: String, audioFormat: String? = null,
+        playlist: Boolean = false, preset: Boolean = false, parallel: Int = 1,
+        playlistIndex: Int = 0, clipRange: String = ""
+    ): Job {
+        JobQueue.load(ctx.applicationContext)
+        val job = buildJob(url, title, uploader, kind, row, label, audioFormat,
+            playlist, preset, parallel, playlistIndex, clipRange)
+        JobQueue.add(job)
+        DownloadService.start(ctx)
+        return job
+    }
+
+    fun buildJob(
         url: String,
         title: String,
         uploader: String,
@@ -39,7 +52,6 @@ object Enqueuer {
         clipRange: String = ""
     ): Job {
         val outputAudioFormat = if (kind == Kind.AUDIO) row?.audioFormat ?: audioFormat else null
-        JobQueue.load(ctx.applicationContext)
         val trimmedTitle = if (playlistIndex > 0 && !title.startsWith("$playlistIndex.")) {
             "%02d - %s".format(playlistIndex, title)
         } else {
@@ -71,8 +83,6 @@ object Enqueuer {
                 playlistIndex = playlistIndex,
                 clipRange = clipRange
             )
-            JobQueue.add(job)
-            DownloadService.start(ctx)
             return job
         }
         val plan = Native.buildPlan(
@@ -103,8 +113,6 @@ object Enqueuer {
             playlist = playlist,
             clipRange = clipRange
         )
-        JobQueue.add(job)
-        DownloadService.start(ctx)
         return job
     }
 }

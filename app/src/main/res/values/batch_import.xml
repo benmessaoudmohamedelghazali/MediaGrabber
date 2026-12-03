@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_import_playlist">Import CSV / M3U playlist</string>
+    <string name="import_reading">Reading playlist…</string>
+    <string name="import_summary">%1$s · %2$d links · %3$d duplicates removed · %4$d skipped</string>
+    <string name="import_choose_mode">Choose output for the selected links</string>
+    <string name="import_mode_override">This output choice applies to every selected item (overrides CSV quality fields). Resolution is a maximum; actual quality depends on the source.</string>
+    <string name="import_select_all">Select all</string>
+    <string name="import_clear_selection">Clear selection</string>
+    <string name="import_preview_title">Playlist preview</string>
+    <string name="import_queue_count">Queue %1$d</string>
+    <string name="import_nothing_selected">Select at least one item</string>
+    <string name="import_best_video">Best video</string>
+    <string name="import_1080">Up to 1080p</string>
+    <string name="import_720">Up to 720p</string>
+    <string name="import_audio">Original audio</string>
+    <string name="import_mp3">MP3</string>
+    <string name="import_failed">Could not import playlist</string>
+    <string name="import_empty">No downloadable HTTP(S) links found. Local media paths and HLS segment manifests are not batch lists.</string>
+    <string name="import_queued">Queued %1$d items · up to %2$d downloads at once</string>
+    <string name="import_queueing">Adding selected items…</string>
+    <string name="import_cancel">Cancel</string>
+</resources>

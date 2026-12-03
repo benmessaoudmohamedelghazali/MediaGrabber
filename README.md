@@ -183,6 +183,16 @@ rustlib/src/
 - Release APKs are signed with the maintainer's key and verified with `apksigner` in CI.
 - Found a vulnerability? Open a private security advisory instead of a public issue.
 
+### Import playlists from your phone
+On the Grab screen, tap **Import CSV / M3U playlist**, then choose a document from Android’s file picker. Preview the links, select all or individual items, choose Best video / up to 1080p / up to 720p / original audio / MP3, and tap **Queue**. The app uses your existing parallel-download and destination settings.
+
+- Supported: `.csv`, `.m3u`, `.m3u8` playlist lists, and `.txt`; UTF-8 (optional BOM) or UTF-16 with BOM.
+- CSV header aliases include `url`/`link`/`href`/`source`/`uri`, `title`/`name`, and `folder`/`group`. Comma-separated CSV supports quoted titles and optional headers. Headerless CSV uses the first valid URL column.
+- Duplicate links are removed within the imported file; invalid entries are counted before you confirm. The selected output mode overrides CSV quality fields for this import.
+- Limits: **2 MiB per file**, **1,000 valid unique links per import**. Split larger files. Preview does not start network downloads; only Queue confirms them.
+- Import HTTP(S) media/page URLs. Local filesystem paths and HLS segment manifests are not downloadable batch lists. A playlist may contain an HTTP(S) `.m3u8` stream URL as an individual entry.
+- Example file structures: [CSV](docs/examples/playlist.csv) and [M3U](docs/examples/playlist.m3u). Replace their reserved example URLs with media you have permission to download.
+
 ## 🤝 Contributing
 
 Contributions are welcome — bug fixes, translations, UI polish, and new features. Please read [CONTRIBUTING.md](CONTRIBUTING.md), keep PRs focused, and make sure `./gradlew :app:testDebugUnitTest` and `cargo test` pass.

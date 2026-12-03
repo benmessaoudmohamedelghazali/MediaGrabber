@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_import_playlist">Importer une liste CSV / M3U</string>
+    <string name="import_reading">Lecture de la liste…</string>
+    <string name="import_summary">%1$s · %2$d liens · %3$d doublons supprimés · %4$d ignorés</string>
+    <string name="import_choose_mode">Choisir le format des liens sélectionnés</string>
+    <string name="import_mode_override">Ce choix remplace les champs de qualité CSV pour tous les éléments sélectionnés. La résolution est un maximum selon la source.</string>
+    <string name="import_select_all">Tout sélectionner</string>
+    <string name="import_clear_selection">Tout désélectionner</string>
+    <string name="import_preview_title">Aperçu de la liste</string>
+    <string name="import_queue_count">Ajouter %1$d</string>
+    <string name="import_nothing_selected">Sélectionnez au moins un élément</string>
+    <string name="import_best_video">Meilleure vidéo</string>
+    <string name="import_1080">Jusqu’à 1080p</string>
+    <string name="import_720">Jusqu’à 720p</string>
+    <string name="import_audio">Audio original</string>
+    <string name="import_mp3">MP3</string>
+    <string name="import_failed">Impossible d’importer la liste</string>
+    <string name="import_empty">Aucun lien HTTP(S) téléchargeable. Les chemins locaux et manifestes de segments HLS ne sont pas des listes de téléchargement.</string>
+    <string name="import_queued">%1$d éléments ajoutés · jusqu’à %2$d téléchargements à la fois</string>
+    <string name="import_queueing">Ajout des éléments…</string>
+    <string name="import_cancel">Annuler</string>
+</resources>
