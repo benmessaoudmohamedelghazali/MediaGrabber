@@ -187,6 +187,7 @@ rustlib/src/
 On the Grab screen, tap **Import CSV / M3U playlist**, then choose a document from Android’s file picker. Preview the links, select all or individual items, choose Best video / up to 1080p / up to 720p / original audio / MP3, and tap **Queue**. The app uses your existing parallel-download and destination settings.
 
 - Supported: `.csv`, `.m3u`, `.m3u8` playlist lists, and `.txt`; UTF-8 (optional BOM) or UTF-16 with BOM.
+- Music-export CSVs may use `YouTube Video ID` (also `youtube_video_id`, `youtube_id`, or `video_id`) instead of full URLs. Valid 11-character IDs are converted to YouTube watch links; titles are retained.
 - CSV header aliases include `url`/`link`/`href`/`source`/`uri`, `title`/`name`, and `folder`/`group`. Comma-separated CSV supports quoted titles and optional headers. Headerless CSV uses the first valid URL column.
 - Duplicate links are removed within the imported file; invalid entries are counted before you confirm. The selected output mode overrides CSV quality fields for this import.
 - Limits: **2 MiB per file**, **1,000 valid unique links per import**. Split larger files. Preview does not start network downloads; only Queue confirms them.
