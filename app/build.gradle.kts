@@ -35,10 +35,10 @@ android {
 
     defaultConfig {
         applicationId = "com.mediahub.grabber"
-        minSdk = 30            // Android 11+
+        minSdk = 29            // Android 10+ (MediaStore RELATIVE_PATH/IS_PENDING floor)
         targetSdk = 34
-        versionCode = 30
-        versionName = "3.0.0"
+        versionCode = 37
+        versionName = "3.1.1"
         ndk { abiFilters += listOf("arm64-v8a") }
 
         buildConfigField("String", "SUPPORT_URL", "\"${supportProp("SUPPORT_URL")}\"")
@@ -66,6 +66,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+        }
         release {
             isMinifyEnabled = false
             isShrinkResources = false
@@ -101,6 +105,24 @@ android {
 }
 
 dependencies {
+    // Security overrides for vulnerable transitive libraries from the download engine/Media3.
+    // Same major versions; no additional runtime component unless already required transitively.
+    implementation(platform("com.fasterxml.jackson:jackson-bom:2.18.11"))
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android") {
+            because("GHSA-xxph-c9ww-hj94: deserialization allocation bounds")
+        }
+        implementation("commons-io:commons-io:2.15.1") {
+            because("Fix XML reader DoS and path normalization advisories")
+        }
+        implementation("org.apache.commons:commons-lang3:3.18.0") {
+            because("GHSA-j288-q9x7-2f5v in the patched archive library's transitive dependency")
+        }
+        implementation("org.apache.commons:commons-compress:1.26.0") {
+            because("Fix archive parser infinite-loop and allocation advisories")
+        }
+    }
+
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
@@ -112,10 +134,26 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.4.1")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20240303")
+    testImplementation("org.json:json:20260719")
 
     // yt-dlp + bundled CPython + QuickJS + FFmpeg + aria2c
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
     implementation("io.github.junkfood02.youtubedl-android:aria2c:0.18.1")
+}
+
+// Emit the actual resolved component graph for OSV; no plugin/runtime dependency required.
+tasks.register("securityDependencyInventory") {
+    doLast {
+        val coordinates = sortedSetOf<String>()
+        listOf("debugRuntimeClasspath", "debugUnitTestRuntimeClasspath", "releaseRuntimeClasspath").forEach { name ->
+            configurations.getByName(name).incoming.resolutionResult.allComponents.forEach { component ->
+                val id = component.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier
+                if (id != null) coordinates += "${id.group}:${id.module}:${id.version}"
+            }
+        }
+        val output = layout.buildDirectory.file("reports/security/maven-coordinates.txt").get().asFile
+        output.parentFile.mkdirs()
+        output.writeText(coordinates.joinToString("\n", postfix = "\n"))
+    }
 }

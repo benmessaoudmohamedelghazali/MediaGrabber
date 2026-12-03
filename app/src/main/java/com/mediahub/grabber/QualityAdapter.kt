@@ -18,9 +18,11 @@ class QualityAdapter(
     var selected: Int = 0
         private set
 
-    fun submit(list: List<FormatRow>) {
-        rows = list
-        selected = 0
+    fun submit(list: List<FormatRow>, preserveSelection: Boolean = true) {
+        val previous = if (preserveSelection) selectedRow() else null
+        val restored = QualitySelection.restore(previous, list)
+        rows = restored.first
+        selected = restored.second
         notifyDataSetChanged()
     }
 

@@ -29,7 +29,7 @@ class AskActivity : AppCompatActivity() {
         setContentView(b.root)
 
         // Dismiss whatever notification opened us.
-        getSystemService(NotificationManager::class.java).cancel(NOTIF_ID)
+        ClipWatch.dismiss(this)
 
         val url = intent?.getStringExtra(EXTRA_URL)
             ?: Regex("https?://\\S+").find(intent?.getStringExtra(Intent.EXTRA_TEXT).orEmpty())?.value

@@ -15,7 +15,8 @@ data class FormatRow(
     val height: Int,
     val fps: Int,
     val progressive: Boolean,
-    val score: Long
+    val score: Long,
+    val audioFormat: String? = null
 )
 
 enum class JobStatus { QUEUED, RUNNING, PAUSED, DONE, FAILED, CANCELED }

@@ -27,6 +27,11 @@ object LiquidGlass {
 
     fun enableEdgeToEdge(activity: Activity, rootView: View) {
         WindowCompat.setDecorFitsSystemWindows(activity.window, false)
+        val light = (activity.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val controller = androidx.core.view.WindowInsetsControllerCompat(activity.window, rootView)
+        val videoPlayer = activity is PlayerActivity
+        controller.isAppearanceLightStatusBars = light && !videoPlayer
+        controller.isAppearanceLightNavigationBars = light && !videoPlayer
         val baseLeft = rootView.paddingLeft
         val baseTop = rootView.paddingTop
         val baseRight = rootView.paddingRight

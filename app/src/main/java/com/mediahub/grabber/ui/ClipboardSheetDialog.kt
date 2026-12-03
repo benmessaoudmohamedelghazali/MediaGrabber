@@ -14,6 +14,7 @@ import com.mediahub.grabber.InfoCache
 import com.mediahub.grabber.Kind
 import com.mediahub.grabber.MediaInfo
 import com.mediahub.grabber.Prefs
+import com.mediahub.grabber.MetadataRequest
 import com.mediahub.grabber.QualityAdapter
 import com.mediahub.grabber.R
 import com.mediahub.grabber.Thumbs
@@ -39,6 +40,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
     private var tab: Kind = Kind.VIDEO
     private var info: MediaInfo? = null
     private var refined = false
+    private var metadataRequest = MetadataRequest()
     private var url: String = ""
 
     companion object {
@@ -65,6 +67,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        metadataRequest = MetadataRequest()
         url = arguments?.getString("url").orEmpty()
         if (url.isEmpty()) { dismiss(); return }
 
@@ -78,7 +81,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
         refined = cached != null
 
         b.platformBadge.text = platform.displayName
-        b.platformBadge.setTextColor(platform.badgeHex.toInt())
+        b.platformBadge.setTextColor(requireContext().getColor(com.mediahub.grabber.R.color.accent))
         b.title.text = initial.title
         b.urlText.text = url
 
@@ -110,10 +113,10 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
             }
         }
 
-        if (!refined && !FastMetaProbe.isDirectStream(url)) {
+        if (!refined && Ytdlp.youtubeId(url) == null && !FastMetaProbe.isDirectStream(url)) {
             lifecycleScope.launch {
                 val res = withContext(Dispatchers.IO) {
-                    runCatching { Ytdlp.inspect(ctx.applicationContext, url, false) }
+                    runCatching { Ytdlp.inspect(ctx.applicationContext, url, false, request = metadataRequest) }
                 }
                 res.onSuccess { full ->
                     if (_b != null && full.hasFormats) {
@@ -144,6 +147,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
     }
 
     private fun switchTab(kind: Kind) {
+        val preserve = tab == kind
         tab = kind
         val isVideo = kind == Kind.VIDEO
         b.tabVideo.setBackgroundResource(if (isVideo) R.drawable.bg_pill_active else R.drawable.bg_pill)
@@ -151,7 +155,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
         b.tabVideo.setTextColor(requireContext().getColor(if (isVideo) R.color.text else R.color.muted))
         b.tabAudio.setTextColor(requireContext().getColor(if (!isVideo) R.color.text else R.color.muted))
         val rows = if (isVideo) info?.videos.orEmpty() else info?.audios.orEmpty()
-        adapter.submit(rows)
+        adapter.submit(rows, preserveSelection = preserve)
         updateDownloadText()
     }
 
@@ -165,7 +169,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
         val ctx = requireContext()
         val cur = info ?: return
         val row = adapter.selectedRow()
-        val mp3 = tab == Kind.AUDIO && Prefs.mp3Default(ctx)
+        val mp3 = tab == Kind.AUDIO && (Prefs.mp3Default(ctx) || row?.audioFormat == "mp3")
         val job = Enqueuer.enqueue(
             ctx = ctx,
             url = url,
@@ -184,6 +188,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
     }
 
     override fun onDestroyView() {
+        metadataRequest.cancel()
         _b = null
         super.onDestroyView()
     }

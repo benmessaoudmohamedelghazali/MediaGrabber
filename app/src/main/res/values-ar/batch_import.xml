@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_import_playlist">استيراد قائمة CSV / M3U</string>
+    <string name="import_reading">جارٍ قراءة القائمة…</string>
+    <string name="import_summary">%1$s · %2$d رابط · حُذف %3$d مكرر · تم تخطي %4$d</string>
+    <string name="import_choose_mode">اختر صيغة الروابط المحددة</string>
+    <string name="import_mode_override">يطبق هذا الاختيار على كل العناصر المحددة ويتجاوز حقول الجودة في CSV. الدقة حد أقصى وتتوفر حسب المصدر.</string>
+    <string name="import_select_all">تحديد الكل</string>
+    <string name="import_clear_selection">إلغاء تحديد الكل</string>
+    <string name="import_preview_title">معاينة القائمة</string>
+    <string name="import_queue_count">إضافة %1$d</string>
+    <string name="import_nothing_selected">حدد عنصراً واحداً على الأقل</string>
+    <string name="import_best_video">أفضل فيديو</string>
+    <string name="import_1080">حتى 1080p</string>
+    <string name="import_720">حتى 720p</string>
+    <string name="import_audio">الصوت الأصلي</string>
+    <string name="import_mp3">MP3</string>
+    <string name="import_failed">تعذر استيراد القائمة</string>
+    <string name="import_empty">لا توجد روابط HTTP(S) قابلة للتنزيل. المسارات المحلية وملفات مقاطع HLS ليست قوائم تنزيل دفعي.</string>
+    <string name="import_queued">أُضيف %1$d عنصر · حتى %2$d تنزيلات متزامنة</string>
+    <string name="import_queueing">جارٍ إضافة العناصر…</string>
+    <string name="import_cancel">إلغاء</string>
+</resources>

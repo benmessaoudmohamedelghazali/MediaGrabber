@@ -29,7 +29,9 @@ class PickActivity : AppCompatActivity() {
     private lateinit var info: MediaInfo
     private var refineJob: Job? = null
     private var refined = false
+    private var probeJob: Job? = null
     private var toMp3 = false
+    private var metadataRequest = MetadataRequest()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,17 +39,17 @@ class PickActivity : AppCompatActivity() {
         setContentView(b.root)
 
         LiquidGlass.enableEdgeToEdge(this, b.rootContainer)
-        LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 48f)
         LiquidGlass.attachPressSpring(b.back, b.tabVideo, b.tabAudio, b.mp3Row, b.btnDownload, b.refineCancel)
 
         val media = Selection.media
         val url = Selection.url
         if (media == null || url.isEmpty()) { finish(); return }
         info = media
+        refined = Selection.refined
 
         val platform = FastMetaProbe.detectPlatform(url)
         b.platformBadge.text = platform.displayName
-        b.platformBadge.setTextColor(platform.badgeHex.toInt())
+        b.platformBadge.setTextColor(getColor(R.color.accent))
 
         b.back.setOnClickListener { finish() }
         b.title.text = info.title
@@ -71,7 +73,7 @@ class PickActivity : AppCompatActivity() {
         // Fast oEmbed/OpenGraph probe in parallel so non-YouTube links get real
         // titles & thumbnails in ~250 ms while yt-dlp extracts full formats.
         if (Ytdlp.youtubeId(url) == null && !refined) {
-            lifecycleScope.launch {
+            probeJob = lifecycleScope.launch {
                 val probe = FastMetaProbe.probe(url)
                 if (probe != null && !refined) {
                     val newTitle = probe.title ?: info.title
@@ -96,10 +98,14 @@ class PickActivity : AppCompatActivity() {
             b.clipInputs.visibility = if (open) View.VISIBLE else View.GONE
         }
 
-        toMp3 = Prefs.mp3Default(this)
+        toMp3 = savedInstanceState?.getBoolean("toMp3") ?: Prefs.mp3Default(this)
+        val restoredTab = savedInstanceState?.getString("tab")?.let { runCatching { Kind.valueOf(it) }.getOrNull() }
+        if (savedInstanceState?.getBoolean("clipOpen") == true) {
+            b.clipInputs.visibility = View.VISIBLE
+        }
         renderMp3()
-        switchTab(if (info.videos.isNotEmpty()) Kind.VIDEO else Kind.AUDIO)
-        b.refineCancel.setOnClickListener { stopRefine(Ytdlp.abortInfo()) }
+        switchTab(restoredTab ?: if (info.videos.isNotEmpty()) Kind.VIDEO else Kind.AUDIO)
+        b.refineCancel.setOnClickListener { stopRefine() }
         startRefine()
     }
 
@@ -121,10 +127,23 @@ class PickActivity : AppCompatActivity() {
             b.refineRow.visibility = View.GONE
             return
         }
-        refine(0)
+        if (Ytdlp.youtubeId(Selection.url) != null) {
+            b.refineSpinner.visibility = View.GONE
+            b.refineLabel.text = "Using presets · tap to load exact qualities"
+            b.refineCancel.visibility = View.GONE
+            b.refineRow.setOnClickListener {
+                b.refineRow.setOnClickListener(null)
+                b.refineSpinner.visibility = View.VISIBLE
+                b.refineCancel.visibility = View.VISIBLE
+                refine()
+            }
+        } else refine()
     }
 
-    private fun refine(attempt: Int) {
+    private fun refine() {
+        val url = Selection.url
+        val collection = Selection.collectionMode
+        metadataRequest = MetadataRequest()
         val started = System.currentTimeMillis()
         refineJob = lifecycleScope.launch {
             val ticker = launch(Dispatchers.Main) {
@@ -135,7 +154,7 @@ class PickActivity : AppCompatActivity() {
                 }
             }
             val result = withContext(Dispatchers.IO) {
-                runCatching { Ytdlp.inspect(applicationContext, Selection.url, Selection.collectionMode) }
+                runCatching { Ytdlp.inspect(applicationContext, url, collection, request = metadataRequest) }
             }
             ticker.cancel()
             result.onSuccess { full ->
@@ -147,23 +166,24 @@ class PickActivity : AppCompatActivity() {
                     b.refineCancel.visibility = View.GONE
                 }
             }.onFailure { e ->
-                InfoCache.setFailed(Selection.url)
-                if (attempt < 1 && !Selection.refined) {
-                    b.refineLabel.text = "Retrying…"
-                    delay(1200)
-                    refine(attempt + 1)
-                    return@launch
-                }
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                InfoCache.setFailed(url)
                 b.refineSpinner.visibility = View.INVISIBLE
                 b.refineCancel.visibility = View.GONE
-                b.refineLabel.text = Failures.headline(e) + " — presets still work"
+                b.refineLabel.text = Failures.headline(e) + " — tap to retry; presets still work"
+                b.refineRow.setOnClickListener {
+                    b.refineRow.setOnClickListener(null)
+                    b.refineSpinner.visibility = View.VISIBLE
+                    b.refineCancel.visibility = View.VISIBLE
+                    refine()
+                }
             }
         }
     }
 
     private fun applyRefined(full: MediaInfo) {
-        val keep = adapter.selectedRow()?.label
         info = full
+        Selection.media = full
         refined = true
         Selection.refined = true
 
@@ -175,19 +195,19 @@ class PickActivity : AppCompatActivity() {
         }
         b.refineRow.visibility = View.GONE
         switchTab(tab)
-        keep?.let { adapter.selectByLabel(it) }
         updateDownloadLabel()
     }
 
-    private fun stopRefine(abort: Unit) {
+    private fun stopRefine() {
+        metadataRequest.cancel()
         refineJob?.cancel()
-        abort
         b.refineRow.visibility = View.GONE
         b.refineLabel.text = "Using preset qualities"
         b.refineSpinner.visibility = View.INVISIBLE
     }
 
     private fun switchTab(kind: Kind) {
+        val preserve = tab == kind
         tab = kind
         val isVideo = kind == Kind.VIDEO
         b.tabVideo.setTextColor(getColor(if (isVideo) R.color.text else R.color.muted))
@@ -198,9 +218,9 @@ class PickActivity : AppCompatActivity() {
         b.mp3Row.visibility = if (isVideo) View.GONE else View.VISIBLE
 
         val rows = if (isVideo) info.videos else info.audios
-        adapter.submit(rows)
-        b.empty.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
-        b.recycler.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
+        adapter.submit(rows, preserveSelection = preserve)
+        b.empty.visibility = if (adapter.itemCount == 0) View.VISIBLE else View.GONE
+        b.recycler.visibility = if (adapter.itemCount == 0) View.GONE else View.VISIBLE
         updateDownloadLabel()
     }
 
@@ -218,7 +238,7 @@ class PickActivity : AppCompatActivity() {
     private fun updateDownloadLabel() {
         val row = adapter.selectedRow()
         val what = when {
-            row != null -> row.label + if (tab == Kind.AUDIO && toMp3) "  ·  MP3" else ""
+            row != null -> row.label + if (tab == Kind.AUDIO && (row.audioFormat == "mp3" || toMp3)) "  ·  MP3" else ""
             tab == Kind.VIDEO -> "best quality"
             else -> "best audio" + if (toMp3) "  ·  MP3" else ""
         }
@@ -226,6 +246,8 @@ class PickActivity : AppCompatActivity() {
     }
 
     private fun download() {
+        stopRefine()
+        probeJob?.cancel()
         val row = adapter.selectedRow()
         val url = Selection.url
         val playlist = Selection.collectionMode && tab == Kind.VIDEO && row == null
@@ -237,7 +259,7 @@ class PickActivity : AppCompatActivity() {
             kind = tab,
             row = row,
             label = row?.label ?: if (tab == Kind.VIDEO) "best available" else "best audio",
-            audioFormat = if (tab == Kind.AUDIO && toMp3) "mp3" else null,
+            audioFormat = if (tab == Kind.AUDIO && (toMp3 || row?.audioFormat == "mp3")) "mp3" else null,
             playlist = playlist,
             preset = row != null && (row.isPreset || !refined),
             clipRange = buildClipRange()
@@ -262,6 +284,18 @@ class PickActivity : AppCompatActivity() {
         val s = sec.coerceAtLeast(0)
         val h = s / 3600; val m = (s % 3600) / 60; val r = s % 60
         return if (h > 0) "%d:%02d:%02d".format(h, m, r) else "%d:%02d".format(m, r)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("tab", tab.name)
+        outState.putBoolean("toMp3", toMp3)
+        outState.putBoolean("clipOpen", b.clipInputs.visibility == View.VISIBLE)
+    }
+
+    override fun onDestroy() {
+        metadataRequest.cancel()
+        super.onDestroy()
     }
 
     @Deprecated("kept for API < 33 compatibility")

@@ -17,17 +17,28 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <ImageView
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="18dp"
+        android:background="@drawable/glass_cta"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_launcher_fg"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <!-- Clean Apple-style Top Bar (no engine clutter) -->
     <TextView
         android:id="@+id/brand"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="20dp"
-        android:layout_marginTop="14dp"
+        android:layout_marginStart="66dp"
+        android:layout_marginTop="18dp"
         android:letterSpacing="-0.02"
         android:text="@string/app_name"
         android:textColor="@color/text"
-        android:textSize="26sp"
+        android:textSize="24sp"
         android:textStyle="bold"
         app:layout_constraintEnd_toStartOf="@id/btnSettings"
         app:layout_constraintStart_toStartOf="parent"
@@ -49,6 +60,19 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="@id/brand" />
 
+    <TextView
+        android:id="@+id/brandSubtitle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="20dp"
+        android:layout_marginTop="8dp"
+        android:text="@string/design_tagline"
+        android:textColor="@color/muted"
+        android:textSize="13sp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/brand" />
+
     <!-- Main Content Switcher: 0 = Grab, 1 = Browse, 2 = Downloads -->
     <ViewFlipper
         android:id="@+id/viewFlipper"
@@ -58,7 +82,7 @@
         app:layout_constraintBottom_toTopOf="@id/bottomGlassNav"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/brand">
+        app:layout_constraintTop_toBottomOf="@id/brandSubtitle">
 
         <!-- ==================== TAB 0: GRAB ==================== -->
         <ScrollView
@@ -82,14 +106,14 @@
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_card"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:padding="20dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/grab_card_title"
                         android:textColor="@color/text"
-                        android:textSize="16sp"
+                        android:textSize="20sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -135,18 +159,6 @@
                             android:textSize="14sp" />
 
                         <TextView
-                            android:id="@+id/btnBatchImport"
-                            android:layout_width="0dp"
-                            android:layout_height="48dp"
-                            android:layout_marginStart="8dp"
-                            android:layout_weight="1"
-                            android:background="@drawable/bg_pill"
-                            android:gravity="center"
-                            android:text="@string/action_batch"
-                            android:textColor="@color/muted"
-                            android:textSize="13sp" />
-
-                        <TextView
                             android:id="@+id/btnFetch"
                             android:layout_width="0dp"
                             android:layout_height="48dp"
@@ -155,10 +167,22 @@
                             android:background="@drawable/glass_cta"
                             android:gravity="center"
                             android:text="@string/action_get_formats"
-                            android:textColor="#04101D"
+                            android:textColor="@color/cta_text"
                             android:textSize="15sp"
                             android:textStyle="bold" />
                     </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/btnBatchImport"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_pill"
+                        android:gravity="center"
+                        android:text="@string/action_import_playlist"
+                        android:textColor="@color/accent2"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
                 </LinearLayout>
 
                 <!-- Destination & MP3 quick pills -->
@@ -362,7 +386,7 @@
                 android:paddingStart="22dp"
                 android:paddingEnd="22dp"
                 android:text="@string/action_grab_page"
-                android:textColor="#041510"
+                android:textColor="@color/cta_text"
                 android:textSize="14sp"
                 android:textStyle="bold" />
         </FrameLayout>

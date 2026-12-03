@@ -22,6 +22,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private lateinit var b: ActivitySettingsBinding
     @Volatile private var testingSpeed = false
+    private var runningDiagnostics = false
 
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -48,6 +49,15 @@ class SettingsActivity : AppCompatActivity() {
             b.rowSponsorBlock, b.rowCache, b.rowEngine, b.rowSpeedTest, b.rowCheckUpdates, b.btnDonate
         )
 
+        b.rowTheme.setOnClickListener { showThemePicker() }
+        b.rowTransferInfo.setOnClickListener {
+            val parallel = Prefs.parallelDownloads(this)
+            val connections = if (parallel == 1) 16 else (40 / parallel).coerceIn(4, 16)
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.transfer_title)
+                .setMessage(getString(R.string.transfer_details, connections, parallel))
+                .setPositiveButton(android.R.string.ok, null).show()
+        }
         b.back.setOnClickListener { finish() }
         b.rowFolder.setOnClickListener { pickFolder.launch(null) }
         b.rowFolderReset.setOnClickListener {
@@ -58,7 +68,10 @@ class SettingsActivity : AppCompatActivity() {
         b.rowAsk.setOnClickListener { Prefs.setAskOnLink(this, !Prefs.askOnLink(this)); render() }
         b.rowClip.setOnClickListener {
             Prefs.setWatchClipboard(this, !Prefs.watchClipboard(this)).also {
-                if (!Prefs.watchClipboard(this)) ClipWatch.stop(this)
+                if (!Prefs.watchClipboard(this)) {
+                    ClipWatch.stop(this)
+                    ClipWatch.dismiss(this)
+                }
             }
             render()
         }
@@ -71,6 +84,7 @@ class SettingsActivity : AppCompatActivity() {
 
         b.rowCache.setOnClickListener {
             InfoCache.clear(this)
+            ExtractionSnapshots.store.clear()
             toast("Cached link data cleared")
             render()
         }
@@ -98,7 +112,21 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun themeLabels() = arrayOf(getString(R.string.theme_system), getString(R.string.theme_light), getString(R.string.theme_dark))
+
+    private fun showThemePicker() {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.theme_title)
+            .setSingleChoiceItems(themeLabels(), ThemeChoice.values.indexOf(AppTheme.selected(this))) { dialog, index ->
+                dialog.dismiss()
+                AppTheme.choose(this, ThemeChoice.values[index])
+                render()
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
     private fun render() {
+        b.themeValue.text = themeLabels()[ThemeChoice.values.indexOf(AppTheme.selected(this))]
         b.folderValue.text = Prefs.destinationLabel(this)
         switch(b.askIcon, b.askLabel, Prefs.askOnLink(this))
         switch(b.clipIcon, b.clipLabel, Prefs.watchClipboard(this))
@@ -199,20 +227,62 @@ class SettingsActivity : AppCompatActivity() {
             testingSpeed = false
             res.onSuccess {
                 b.speedTestResult.text = it.note
-                toast("Selected ${if (it.winner == SpeedTest.Engine.ARIA2) "aria2c" else "built-in"}")
+                if (it.winner != null) toast("Selected ${if (it.winner == SpeedTest.Engine.ARIA2) "aria2c" else "built-in"}")
             }.onFailure {
-                b.speedTestResult.text = "Benchmark failed — using aria2c by default"
+                b.speedTestResult.text = "Benchmark failed — previous engine choice unchanged"
             }
         }
     }
 
     private fun showEngineInfo() {
         val text = Diag.dump(this)
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle("Diagnostics")
+        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("Engine details")
             .setMessage(text)
             .setPositiveButton("Close", null)
+            .setNegativeButton("Copy log") { _, _ -> copy("Diagnostic log", text) }
+        if (BuildConfig.DEBUG) {
+            dialog.setNeutralButton("Run diagnostics") { _, _ -> confirmDeveloperDiagnostics() }
+        }
+        dialog.show()
+    }
+
+    private fun confirmDeveloperDiagnostics() {
+        if (!BuildConfig.DEBUG || runningDiagnostics) return
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("Developer self-checks")
+            .setMessage("Runs local engine initialization, executable, planner, queue-codec, storage and security-policy checks. No media is downloaded or published. This is not the full CI test suite and cannot guarantee that downloads work. First engine setup may take a moment.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Run checks") { _, _ -> runDeveloperDiagnostics() }
             .show()
+    }
+
+    private fun runDeveloperDiagnostics() {
+        if (!BuildConfig.DEBUG || runningDiagnostics) return
+        runningDiagnostics = true
+        val progress = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("Developer self-checks")
+            .setMessage("Running local checks…")
+            .setCancelable(false)
+            .show()
+        lifecycleScope.launch {
+            try {
+                val report = withContext(Dispatchers.IO) {
+                    DeveloperDiagnostics.run(applicationContext)
+                }
+                if (!isFinishing && !isDestroyed) {
+                    com.google.android.material.dialog.MaterialAlertDialogBuilder(this@SettingsActivity)
+                        .setTitle("Self-check results")
+                        .setMessage(report)
+                        .setPositiveButton("Close", null)
+                        .setNegativeButton("Copy results") { _, _ -> copy("Developer self-checks", report) }
+                        .show()
+                }
+            } finally {
+                runningDiagnostics = false
+                progress.dismiss()
+            }
+        }
     }
 
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()

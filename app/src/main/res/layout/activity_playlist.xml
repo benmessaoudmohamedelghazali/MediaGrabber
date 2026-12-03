@@ -186,7 +186,7 @@
         android:backgroundTint="@color/accent2"
         android:gravity="center"
         android:text="Select videos to download"
-        android:textColor="#07130F"
+        android:textColor="@color/cta_text"
         android:textSize="14sp"
         android:textStyle="bold"
         app:layout_constraintBottom_toBottomOf="parent"

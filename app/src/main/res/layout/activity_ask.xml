@@ -138,7 +138,7 @@
             android:backgroundTint="@color/accent2"
             android:gravity="center"
             android:text="Download now"
-            android:textColor="#07130F"
+            android:textColor="@color/cta_text"
             android:textSize="14sp"
             android:textStyle="bold" />
     </LinearLayout>

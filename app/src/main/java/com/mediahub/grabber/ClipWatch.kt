@@ -35,9 +35,9 @@ object ClipWatch {
     private var listener: ClipboardManager.OnPrimaryClipChangedListener? = null
 
     fun start(ctx: Context) {
-        if (started) return
-        started = true
+        if (started || !Prefs.watchClipboard(ctx)) return
         val cm = ctx.getSystemService(ClipboardManager::class.java) ?: return
+        started = true
         val l = ClipboardManager.OnPrimaryClipChangedListener {
             val text = runCatching {
                 cm.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString()
@@ -49,13 +49,16 @@ object ClipWatch {
     }
 
     fun stop(ctx: Context) {
-        val l = listener ?: return
+        val l = listener
+        started = false
+        if (l == null) return
         runCatching { ctx.getSystemService(ClipboardManager::class.java)?.removePrimaryClipChangedListener(l) }
         listener = null
         started = false
     }
 
     private fun handle(ctx: Context, text: String) {
+        if (!Prefs.watchClipboard(ctx)) return
         val url = Regex("https?://\\S+").find(text)?.value?.trimEnd('.', ',', ')') ?: return
         if (!isSupported(url) || url == seen) return
         seen = url

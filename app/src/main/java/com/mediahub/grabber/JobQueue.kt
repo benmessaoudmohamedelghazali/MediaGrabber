@@ -8,8 +8,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 
 object JobQueue {
@@ -19,12 +17,30 @@ object JobQueue {
 
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    @Synchronized fun set(list: List<Job>) { _jobs.value = list }
+    private var appContext: Context? = null
 
-    @Synchronized fun add(job: Job) { _jobs.value = _jobs.value + job }
+    // Structural transitions are atomic and durable before returning. Progress ticks stay memory-only.
+    private fun persistTransition() {
+        appContext?.let { ctx ->
+            _jobs.value = JobPersistence.retained(_jobs.value, Prefs.keepHistory(ctx))
+            save(ctx)
+        }
+    }
+
+    @Synchronized fun set(list: List<Job>) { _jobs.value = list; persistTransition() }
+
+    @Synchronized fun add(job: Job) { addAll(listOf(job)) }
+
+    /** Append an imported batch with one state emission and one atomic persistence write. */
+    @Synchronized fun addAll(jobs: List<Job>) {
+        if (jobs.isEmpty()) return
+        _jobs.value = _jobs.value + jobs
+        persistTransition()
+    }
 
     @Synchronized fun update(id: String, block: (Job) -> Job) {
         _jobs.value = _jobs.value.map { if (it.id == id) block(it) else it }
+        persistTransition()
     }
 
     /**
@@ -48,6 +64,7 @@ object JobQueue {
         _jobs.value = _jobs.value.map {
             if (it.id == next.id) it.copy(status = JobStatus.RUNNING) else it
         }
+        persistTransition()
         return next
     }
 
@@ -70,6 +87,7 @@ object JobQueue {
 
     @Synchronized fun clearFinished() {
         _jobs.value = _jobs.value.filter { !it.isFinished }
+        persistTransition()
     }
 
     fun saveAsync(ctx: Context) {
@@ -79,71 +97,39 @@ object JobQueue {
 
     @Synchronized fun save(ctx: Context) {
         runCatching {
-            val arr = JSONArray()
-            _jobs.value.filter { it.isFinished || it.status == JobStatus.PAUSED }.sortedBy { it.finishedAt }.takeLast(200).forEach { j ->
-                arr.put(JSONObject().apply {
-                    put("id", j.id); put("url", j.url); put("title", j.title)
-                    put("uploader", j.uploader); put("kind", j.kind.name)
-                    put("quality", j.qualityLabel); put("selector", j.selector)
-                    put("audioFormat", j.audioFormat ?: "")
-                    put("status", j.status.name); put("file", j.filePath ?: "")
-                    put("uri", j.mediaUri ?: ""); put("error", j.error ?: "")
-                    put("createdAt", j.createdAt); put("finishedAt", j.finishedAt)
-                    put("bytes", j.bytes)
-                    put("displayName", j.displayName)
-                    put("fav", j.favorite)
-                    put("pidx", j.playlistIndex)
-                    put("clip", j.clipRange)
-                })
-            }
+            val text = JobPersistence.encode(JobPersistence.retained(_jobs.value, Prefs.keepHistory(ctx)))
             val target = AtomicFile(File(ctx.filesDir, "history.json"))
             val stream = target.startWrite()
             try {
-                stream.write(arr.toString().toByteArray(Charsets.UTF_8))
+                stream.write(text.toByteArray(Charsets.UTF_8))
                 target.finishWrite(stream)
             } catch (e: Exception) {
                 target.failWrite(stream)
                 throw e
             }
-        }
+        }.onFailure { Diag.add("queue", "Could not save history: ${it.javaClass.simpleName}") }
     }
 
     private var loaded = false
 
     @Synchronized fun load(ctx: Context) {
         if (loaded) return
+        appContext = ctx.applicationContext
         loaded = true
         runCatching {
             val f = File(ctx.filesDir, "history.json")
-            if (!f.exists()) return
-            val arr = JSONArray(AtomicFile(f).openRead().bufferedReader(Charsets.UTF_8).use { it.readText() })
-            val restored = ArrayList<Job>()
-            for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
-                restored += Job(
-                    id = o.optString("id", "h$i"),
-                    url = o.optString("url"),
-                    title = o.optString("title"),
-                    uploader = o.optString("uploader"),
-                    thumbnail = null,
-                    kind = runCatching { Kind.valueOf(o.optString("kind", "VIDEO")) }.getOrDefault(Kind.VIDEO),
-                    qualityLabel = o.optString("quality"),
-                    selector = o.optString("selector"),
-                    audioFormat = o.optString("audioFormat").ifEmpty { null },
-                    status = runCatching { JobStatus.valueOf(o.optString("status", "DONE")) }.getOrDefault(JobStatus.DONE),
-                    filePath = o.optString("file").ifEmpty { null },
-                    mediaUri = o.optString("uri").ifEmpty { null },
-                    error = o.optString("error").ifEmpty { null },
-                    createdAt = o.optLong("createdAt"),
-                    finishedAt = o.optLong("finishedAt"),
-                    bytes = o.optLong("bytes"),
-                    displayName = o.optString("displayName"),
-                    favorite = o.optBoolean("fav", false),
-                    playlistIndex = o.optInt("pidx", 0),
-                    clipRange = o.optString("clip")
-                )
-            }
+            if (!f.exists() && !File(f.path + ".bak").exists()) return
+            val restored = JobPersistence.retained(JobPersistence.decode(
+                AtomicFile(f).openRead().bufferedReader(Charsets.UTF_8).use { it.readText() }
+            ), Prefs.keepHistory(ctx))
             if (restored.isNotEmpty()) _jobs.value = restored
+        }.onFailure {
+            Diag.add("queue", "Could not restore history: ${it.javaClass.simpleName}")
+            // Preserve damaged input for recovery instead of overwriting the only copy.
+            runCatching {
+                val file = File(ctx.filesDir, "history.json")
+                if (file.isFile) file.copyTo(File(ctx.filesDir, "history-recovery-${System.currentTimeMillis()}.json"))
+            }
         }
     }
 }

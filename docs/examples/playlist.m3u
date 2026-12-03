@@ -1,0 +1,6 @@
+#EXTM3U
+#PLAYLIST:My playlist
+#EXTINF:-1,First video
+https://media.example/video-one.mp4
+#EXTINF:-1,Second video
+https://media.example/video-two.mp4

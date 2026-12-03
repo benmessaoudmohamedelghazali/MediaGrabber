@@ -159,7 +159,7 @@
             android:background="@drawable/glass_cta_mint"
             android:gravity="center"
             android:text="@string/action_download"
-            android:textColor="#041510"
+            android:textColor="@color/cta_text"
             android:textSize="15sp"
             android:textStyle="bold" />
     </LinearLayout>

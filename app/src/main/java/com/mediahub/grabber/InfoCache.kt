@@ -8,7 +8,7 @@ import java.io.File
 /**
  * Small on-disk cache of link → metadata, so re-opening the same link (or
  * tapping it twice) is instant instead of a fresh 1–2 s extraction.
- * A YouTube id never changes its formats, so an hour of validity is plenty.
+ * Only the compact format list is cached for one hour, not direct stream URLs.
  */
 object InfoCache {
 
@@ -21,10 +21,7 @@ object InfoCache {
     private val mem = LinkedHashMap<String, Entry>(16, 0.75f, true)
     private var loaded = false
 
-    private fun key(url: String): String = url.trim()
-        .substringBefore('#')
-        .replace(Regex("([?&])(utm_[^&]*|si|pp|feature|t)=[^&]*&?"), "$1")
-        .trimEnd('&', '?')
+    private fun key(url: String): String = ExtractionPolicy.cacheKey(url)
 
     @Synchronized
     fun get(ctx: Context, url: String): MediaInfo? {
@@ -41,6 +38,7 @@ object InfoCache {
 
     @Synchronized
     fun put(ctx: Context, url: String, payload: String) {
+        ensureLoaded(ctx)
         val k = key(url)
         mem[k] = Entry(System.currentTimeMillis(), payload)
         while (mem.size > MAX_ENTRIES) {

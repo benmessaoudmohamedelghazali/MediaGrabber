@@ -149,16 +149,13 @@ object Ytdlp {
     // ---------------------------------------------------------------- quick
 
     /** Pulls the video id out of any YouTube URL shape (watch/shorts/youtu.be/live). */
-    fun youtubeId(url: String): String? {
-        val u = url.trim()
-        val patterns = listOf(
-            Regex("""[?&]v=([A-Za-z0-9_-]{11})"""),
-            Regex("""youtu\.be/([A-Za-z0-9_-]{11})"""),
-            Regex("""/(?:shorts|live|embed|v)/([A-Za-z0-9_-]{11})""")
-        )
-        for (p in patterns) p.find(u)?.let { return it.groupValues[1] }
-        return null
-    }
+    fun youtubeId(url: String): String? = ExtractionPolicy.youtubeId(url)
+
+    /** Private engine cache: signatures/player data, not persisted direct media URLs. */
+    fun extractionCacheDir(ctx: Context): String = File(ctx.cacheDir, "extractor").apply {
+        mkdirs() // Another batch worker may create it concurrently.
+        check(isDirectory) { "Could not prepare extraction cache" }
+    }.absolutePath
 
     /**
      * YouTube thumbnails are a pure function of the id:
@@ -187,10 +184,11 @@ object Ytdlp {
                 host.isNotEmpty() -> "$host link"
                 else -> "Media link"
             },
-            uploader = if (id != null)
-                "Presets are exact heights — the real list is loading"
-            else
-                "Best quality / best audio — exact list is loading",
+            uploader = when {
+                id != null -> "Quality presets — tap Load exact qualities for available streams"
+                com.mediahub.grabber.engine.FastMetaProbe.isDirectStream(url) -> "Direct media — choose video or audio"
+                else -> "Quality presets — checking available streams"
+            },
             thumbnail = thumb,
             videos = if (id != null) YT_VIDEO_PRESETS else GENERIC_VIDEO_PRESETS,
             audios = AUDIO_PRESETS
@@ -218,7 +216,7 @@ object Ytdlp {
 
     private val AUDIO_PRESETS = listOf(
         FormatRow(Kind.AUDIO, "ba/b", "Best audio", "original stream · no loss", 0, 0, 0, false, 100),
-        FormatRow(Kind.AUDIO, "ba/b", "MP3", "converted after download", 0, 0, 0, false, 90)
+        FormatRow(Kind.AUDIO, "ba/b", "MP3", "converted after download", 0, 0, 0, false, 90, audioFormat = "mp3")
     )
 
     // ---------------------------------------------------------------- playlist
@@ -232,7 +230,7 @@ object Ytdlp {
      * Runs in overlapping pages so a 500-item playlist takes a few seconds, not
      * a few minutes, and gives up cleanly if the site never answers.
      */
-    suspend fun listPlaylist(ctx: Context, url: String, pageSize: Int = 100): List<Playlist.Item> =
+    suspend fun listPlaylist(ctx: Context, url: String, pageSize: Int = 100, request: MetadataRequest = MetadataRequest()): List<Playlist.Item> =
         withContext(Dispatchers.IO) {
             pauseWarmUp()
             initCore(ctx)
@@ -240,29 +238,19 @@ object Ytdlp {
             var start = 1
             var page = 0
             while (page < 10) {
-                val id = "list-$start-${System.nanoTime()}"
-                lastProcessId = id
-                killed = false
-                val watchdog = CoroutineScope(Dispatchers.IO).launch {
-                    delay(listTimeoutMs)
-                    killed = true
-                    runCatching { YoutubeDL.getInstance().destroyProcessById(id) }
-                }
                 val chunk = try {
                     val req = YoutubeDLRequest(url)
-                    for ((k, v) in Native.buildListPlan(start, pageSize).args) {
+                    for ((k, v) in ExtractionPolicy.cachedArgs(Native.buildListPlan(start, pageSize).args, extractionCacheDir(ctx))) {
                         if (v.isEmpty()) req.addOption(k) else req.addOption(k, v)
                     }
                     val out = Diag.timed("list($start)") {
-                        YoutubeDL.getInstance().execute(req, id)
+                        request.execute(listTimeoutMs) { pid -> YoutubeDL.getInstance().execute(req, pid) }
                     }.out.orEmpty()
                     Playlist.parse(out)
                 } catch (e: Throwable) {
                     Diag.add("list", "page $start failed: ${e.message}")
                     if (page == 0) throw e
                     emptyList()
-                } finally {
-                    watchdog.cancel()
                 }
 
                 if (chunk.isEmpty()) break
@@ -297,108 +285,53 @@ object Ytdlp {
         ctx: Context,
         url: String,
         playlist: Boolean = false,
-        useCache: Boolean = true
+        useCache: Boolean = true,
+        request: MetadataRequest = MetadataRequest()
     ): MediaInfo = withContext(Dispatchers.IO) {
         if (useCache) InfoCache.get(ctx, url)?.let {
             Diag.add("inspect", "cache hit")
             return@withContext it
         }
-        // A YouTube id needs no network to know its ladder: the presets are
-        // exact selector expressions, and tapping one resolves for real inside
-        // the download worker. Spending 12-20 s here bought nothing but a
-        // spinner, so the picker stays on presets for these links.
-        if (youtubeId(url) != null && !playlist) {
-            Diag.add("inspect", "youtube id -> instant presets, no network")
-            return@withContext quickInfo(url)
-        }
-        // Recently failed? Do not make the user watch it fail again.
-        if (InfoCache.recentlyFailed(ctx, url)) {
-            Diag.add("inspect", "recent failure -> presets")
-            return@withContext quickInfo(url)
-        }
         Diag.add("inspect", "url=$url playlist=$playlist")
 
         pauseWarmUp()      // never let the two fight over the CPU
-        val processId = "info-${System.nanoTime()}"
-        lastProcessId = processId
-        killed = false
-        val watchdog = CoroutineScope(Dispatchers.IO).launch {
-            delay(infoTimeoutMs)
-            killed = true
-            lastProcessId?.let { runCatching { YoutubeDL.getInstance().destroyProcessById(it) } }
+        // Fast path without QuickJS first; retry with QuickJS only if formats are missing.
+        var payload = runCatching { fetchFullInfo(ctx, url, playlist, request, allowJs = false) }.getOrDefault("")
+        var info = if (payload.isNotEmpty()) runCatching { MediaInfo.parseCompact(payload) }.getOrNull() else null
+        if (info == null || !info.hasFormats) {
+            payload = fetchFullInfo(ctx, url, playlist, request, allowJs = true)
+            check(payload.isNotEmpty()) { "The site returned an empty response." }
+            check(payload.length <= 8 * 1024 * 1024) { "Metadata response is too large" }
+            info = MediaInfo.parseCompact(payload)
+        } else {
+            check(payload.length <= 8 * 1024 * 1024) { "Metadata response is too large" }
         }
-
-        try {
-            // Fast path: no JS runtime, one attempt.
-            val t0 = System.currentTimeMillis()
-            val payload = runCatching { fetchCompact(ctx, url, playlist, processId, allowJs = false) }
-                .getOrElse { err ->
-                    val ms = System.currentTimeMillis() - t0
-                    val msg = err.message.orEmpty()
-                    throw when {
-                        killed || msg.contains("Canceled", true) || msg.contains("null") && ms >= infoTimeoutMs - 500 ->
-                            java.util.concurrent.TimeoutException(
-                                "Stopped after ${ms / 1000} s. Your connection could not reach the site in time — try a faster network or a different link."
-                            )
-                        else -> err
-                    }
-                }
-            if (payload.isNotEmpty()) {
-                val fast = MediaInfo.parseCompact(payload)
-                if (fast.hasFormats) {
-                    InfoCache.put(ctx, url, payload)
-                    Diag.add("inspect", "fast path ok: ${fast.videos.size}v/${fast.audios.size}a")
-                    return@withContext fast
-                }
-                Diag.add("inspect", "fast path had no formats -> retry with js")
-                // Parsed, but no usable ladder: retry with the JS runtime enabled.
-                if (!killed) {
-                    val slow = fetchCompact(ctx, url, playlist, "$processId-js", allowJs = true)
-                    val info = MediaInfo.parseCompact(if (slow.isNotEmpty()) slow else payload)
-                    if (info.hasFormats) InfoCache.put(ctx, url, slow)
-                    return@withContext info
-                }
-                return@withContext fast
-            }
-            throw IllegalStateException(
-                if (killed) "Stopped after ${infoTimeoutMs / 1000} s — the site did not answer."
-                else "The site returned an empty response."
-            )
-        } finally {
-            watchdog.cancel()
-            lastProcessId = null
+        if (info.hasFormats) {
+            val compact = ExtractionSnapshots.compactForCache(payload)
+            if (MediaInfo.parseCompact(compact).hasFormats) InfoCache.put(ctx, url, compact)
+            val reusable = ExtractionSnapshots.store.put(url, payload, version, playlist)
+            Diag.add("inspect", "fresh extraction handoff available=$reusable")
         }
+        Diag.add("inspect", "one pass: ${info.videos.size}v/${info.audios.size}a")
+        info
     }
 
-    @Volatile private var killed = false
-
     /** One yt-dlp run, compact output, with a real kill switch. */
-    private fun fetchCompact(
+    private suspend fun fetchFullInfo(
         ctx: Context,
         url: String,
         playlist: Boolean,
-        processId: String,
+        request: MetadataRequest,
         allowJs: Boolean
     ): String {
         initCore(ctx)     // metadata needs python + yt-dlp only
-        lastProcessId = processId
         val req = YoutubeDLRequest(url)
-        for ((k, v) in infoArgs(playlist, allowJs)) {
+        for ((k, v) in ExtractionPolicy.cachedArgs(infoArgs(playlist, allowJs), extractionCacheDir(ctx))) {
             if (v.isEmpty()) req.addOption(k) else req.addOption(k, v)
         }
-        Diag.add("fetch", "start allowJs=$allowJs timeout=${infoTimeoutMs}ms id=$processId")
-        val resp = Daig_Execute(req, processId)
+        Diag.add("fetch", "start allowJs=$allowJs timeout=${infoTimeoutMs}ms request-local")
+        val resp = request.execute(infoTimeoutMs) { pid -> Daig_Execute(req, pid) }
         return resp.out?.trim().orEmpty()
-    }
-
-    @Volatile private var lastProcessId: String? = null
-
-    /** Kills whatever metadata read is in flight (used by the Cancel button). */
-    fun abortInfo() {
-        val id = lastProcessId ?: return
-        killed = true
-        runCatching { YoutubeDL.getInstance().destroyProcessById(id) }
-        lastProcessId = null
     }
 
     private fun Daig_Execute(req: YoutubeDLRequest, processId: String) =

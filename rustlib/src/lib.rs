@@ -122,16 +122,8 @@ fn info_plan(i: &PlanIn) -> PlanOut {
         args.push(vec![k.to_string(), v.to_string()]);
     };
 
-    push(
-        &mut args,
-        "--print",
-        "%(.{id,title,uploader,channel,duration,thumbnail,extractor,is_live,playlist_title,playlist_count,playlist_index})j",
-    );
-    push(
-        &mut args,
-        "--print",
-        "%(formats.:.{format_id,ext,height,fps,vcodec,acodec,abr,tbr,filesize,filesize_approx,format_note})j",
-    );
+    push(&mut args, "--dump-single-json", "");
+    push(&mut args, "--skip-download", "");
 
     push(&mut args, "--socket-timeout", "6");
     push(&mut args, "--retries", "0");
@@ -139,7 +131,6 @@ fn info_plan(i: &PlanIn) -> PlanOut {
         push(&mut args, "--no-js-runtimes", "");
     }
     push(&mut args, "--no-check-formats", "");
-    push(&mut args, "--no-cache-dir", "");
     push(&mut args, "--no-warnings", "");
     push(&mut args, "--no-mtime", "");
     push(&mut args, "--no-write-thumbnail", "");
@@ -154,7 +145,7 @@ fn info_plan(i: &PlanIn) -> PlanOut {
         args,
         notes: vec![
             "mode: info-compact".to_string(),
-            "print: meta+formats".to_string(),
+            "json: reusable full extraction".to_string(),
             if i.playlist { "playlist-items: 1".to_string() } else { "single item".to_string() },
         ],
         worker_threads: 1,
@@ -170,7 +161,6 @@ fn list_plan(i: &PlanIn) -> PlanOut {
     };
     push(&mut args, "--flat-playlist", "");
     push(&mut args, "--no-warnings", "");
-    push(&mut args, "--no-cache-dir", "");
     push(&mut args, "--socket-timeout", "8");
     push(&mut args, "--retries", "1");
     push(&mut args, "--no-js-runtimes", "");
@@ -262,7 +252,7 @@ fn plan(i: &PlanIn) -> PlanOut {
                     "--file-allocation=none --allow-overwrite=true --auto-file-renaming=false ",
                     "--max-tries=10 --retry-wait=1 --console-log-level=warn --summary-interval=1 ",
                     "--connect-timeout=10 --timeout=10 --lowest-speed-limit=1 --enable-http-pipelining=true ",
-                    "--http-accept-gzip=true --async-dns=true --disk-cache=32M"
+                    "--http-accept-gzip=true --async-dns=false --disk-cache=32M"
                 ),
                 c = conn,
                 ms = ARIA_MIN_SPLIT
@@ -285,8 +275,8 @@ fn plan(i: &PlanIn) -> PlanOut {
     }
 
     if i.avoid_throttling {
-        push(&mut args, "--extractor-args", "youtube:formats=missing_pot");
-        notes.push("throttle guard: on".to_string());
+        // missing_pot includes streams requiring an absent PO token, not faster streams.
+        notes.push("source compatibility: extractor defaults (no missing-token override)".to_string());
     }
 
     // --- audio post-processing -----------------------------------------
@@ -405,12 +395,13 @@ mod tests {
         let i = PlanIn { mode: "info".into(), ..Default::default() };
         let p = plan(&i);
         let keys: Vec<&str> = p.args.iter().map(|a| a[0].as_str()).collect();
-        assert!(keys.contains(&"--print"));
+        assert!(keys.contains(&"--dump-single-json"));
+        assert!(keys.contains(&"--skip-download"));
         assert!(!keys.contains(&"-J"));
         assert!(p.args.iter().any(|a| a[0] == "--socket-timeout" && a[1] == "6"));
         assert!(p.args.iter().any(|a| a[0] == "--retries" && a[1] == "0"));
         assert!(keys.contains(&"--no-js-runtimes"));
-        assert!(p.args.iter().any(|a| a[0] == "--no-cache-dir"));
+        assert!(!p.args.iter().any(|a| a[0] == "--no-cache-dir"));
     }
 
     #[test]
@@ -445,5 +436,36 @@ mod tests {
         });
         let dargs = p.args.iter().find(|a| a[0] == "--downloader-args").unwrap();
         assert!(dargs[1].contains("-x 10"), "4 jobs -> 10 conns each: {}", dargs[1]);
+    }
+}
+
+#[cfg(test)]
+mod android_dns_regression {
+    use super::*;
+    #[test]
+    fn aria_uses_system_dns_instead_of_forcing_async_resolver() {
+        let input: PlanIn = serde_json::from_str(r#"{"kind":"video","ffmpeg":true,"aria2":true,"aria2_path":"/data/libaria2c.so"}"#).unwrap();
+        let output = plan(&input);
+        let args = output.args.iter().find(|a| a[0] == "--downloader-args").unwrap();
+        assert!(args[1].contains("--async-dns=false"));
+        assert!(!args[1].contains("--async-dns=true"));
+    }
+}
+
+#[cfg(test)]
+mod performance_regression {
+    use super::*;
+    #[test]
+    fn never_force_missing_token_formats() {
+        for guard in [true, false] {
+            let p = plan(&PlanIn { avoid_throttling: guard, ..Default::default() });
+            assert!(!p.args.iter().flatten().any(|a| a.contains("missing_pot")));
+        }
+    }
+    #[test]
+    fn js_info_path_preserves_engine_cache_and_format_checks_policy() {
+        let p = plan(&PlanIn { mode: "info".into(), allow_js: true, ..Default::default() });
+        assert!(!p.args.iter().any(|a| a[0] == "--no-js-runtimes" || a[0] == "--no-cache-dir"));
+        assert!(p.args.iter().any(|a| a[0] == "--no-check-formats"));
     }
 }

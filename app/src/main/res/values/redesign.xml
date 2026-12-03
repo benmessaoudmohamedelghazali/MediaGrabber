@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="design_tagline">Your media. Ready to go.</string>
+    <string name="appearance_heading">APPEARANCE &amp; PERFORMANCE</string>
+    <string name="theme_title">App theme</string>
+    <string name="theme_system">Follow system</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="transfer_title">Parallel transfer</string>
+    <string name="transfer_subtitle">Adaptive connections · tap to see how splitting works</string>
+    <string name="transfer_details">HTTP files can use up to %1$d connections per file with a 1 MiB minimum split size. Your %2$d-job setting shares an adaptive connection budget. HLS/DASH streams can use concurrent fragments instead.\n\nThe server must support range requests or fragmented media. Small files or unsupported sources may use fewer connections. These are configured limits, not a live count or a guaranteed speed gain.\n\nFresh extraction results can be reused for up to two minutes. Expired or failed results fall back to a fresh extraction.</string>
+</resources>

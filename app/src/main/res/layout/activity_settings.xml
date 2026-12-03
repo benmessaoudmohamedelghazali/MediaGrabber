@@ -50,6 +50,28 @@
             android:paddingEnd="16dp"
             android:paddingBottom="28dp">
 
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp" android:text="@string/appearance_heading"
+                android:textColor="@color/muted" android:textSize="11sp" android:textStyle="bold" />
+            <LinearLayout android:id="@+id/rowTheme" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="64dp" android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_card" android:orientation="vertical" android:padding="18dp"
+                android:clickable="true" android:focusable="true">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/theme_title" android:textColor="@color/text" android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:id="@+id/themeValue" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp" android:textColor="@color/accent" android:textSize="13sp" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/rowTransferInfo" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="64dp" android:layout_marginBottom="20dp"
+                android:background="@drawable/bg_card" android:orientation="vertical" android:padding="18dp"
+                android:clickable="true" android:focusable="true">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/transfer_title" android:textColor="@color/text" android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp" android:text="@string/transfer_subtitle" android:textColor="@color/muted" android:textSize="12sp" />
+            </LinearLayout>
+
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -469,7 +491,7 @@
                     android:backgroundTint="@color/accent2"
                     android:gravity="center"
                     android:text="Open Ko-fi"
-                    android:textColor="#07130F"
+                    android:textColor="@color/cta_text"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 

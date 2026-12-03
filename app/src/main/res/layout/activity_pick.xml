@@ -349,7 +349,7 @@
         android:background="@drawable/glass_cta_mint"
         android:gravity="center"
         android:text="Download"
-        android:textColor="#041510"
+        android:textColor="@color/cta_text"
         android:textSize="15sp"
         android:textStyle="bold"
         app:layout_constraintBottom_toBottomOf="parent"

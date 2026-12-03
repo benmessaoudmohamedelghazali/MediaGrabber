@@ -20,7 +20,7 @@ object Diag {
     @Synchronized
     fun add(tag: String, msg: String) {
         val t = System.currentTimeMillis() - started
-        lines.addLast("${fmt.format(Date())}  +${t}ms  $tag: $msg")
+        lines.addLast("${fmt.format(Date())}  +${t}ms  ${DiagnosticRedaction.redact(tag)}: ${DiagnosticRedaction.redact(msg)}")
         while (lines.size > 300) lines.removeFirst()
     }
 
@@ -29,7 +29,7 @@ object Diag {
         return try {
             block().also { add(tag, "ok in ${System.currentTimeMillis() - t0}ms") }
         } catch (e: Throwable) {
-            add(tag, "FAILED after ${System.currentTimeMillis() - t0}ms: ${e.message?.take(160)}")
+            add(tag, "FAILED after ${System.currentTimeMillis() - t0}ms: ${(e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName).take(160)}")
             throw e
         }
     }

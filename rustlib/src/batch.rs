@@ -67,6 +67,9 @@ fn detect(content: &str, name: &str) -> &'static str {
             let content = content.trim_start();
             if content.starts_with("#EXTM3U") { "M3U" }
             else if content.lines().take(3).any(|line| line.contains(',') && (line.to_ascii_lowercase().contains("url") || line.contains("http://") || line.contains("https://"))) { "CSV" }
+            else if csv::ReaderBuilder::new().has_headers(false).from_reader(content.as_bytes())
+                .records().next().and_then(Result::ok)
+                .is_some_and(|row| column(&row, YOUTUBE_ID_HEADERS).is_some()) { "CSV" }
             else { "TXT" }
         }
     }
@@ -107,6 +110,17 @@ fn parse_txt(content: &str, out: &mut BatchParseResult, seen: &mut HashSet<Strin
         add(out, seen, i as u64 + 1, url, title.trim(), None, None, None);
     }
 }
+const CSV_URL_HEADERS: &[&str] = &["url", "link", "href", "source", "uri"];
+const YOUTUBE_ID_HEADERS: &[&str] = &[
+    "youtube video id", "youtube_video_id", "youtube id", "youtube_id", "video id", "video_id",
+];
+
+fn youtube_url(id: &str) -> Option<String> {
+    let id = id.trim();
+    // IDs are identifiers, never URLs or arbitrary text to interpolate into a URL.
+    (id.len() == 11 && id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-'))
+        .then(|| format!("https://www.youtube.com/watch?v={id}"))
+}
 fn column(headers: &csv::StringRecord, names: &[&str]) -> Option<usize> {
     headers.iter().position(|field| names.iter().any(|name| field.trim().eq_ignore_ascii_case(name)))
 }
@@ -115,20 +129,31 @@ fn parse_csv(content: &str, out: &mut BatchParseResult, seen: &mut HashSet<Strin
     let mut records = reader.records();
     let Some(first) = records.next() else { return; };
     let first = match first { Ok(row) => row, Err(e) => { skip(out, e.position().map_or(1, |p| p.line()), "Malformed CSV record"); return; } };
-    let url_names = ["url", "link", "href", "source", "uri"];
-    let header_url = column(&first, &url_names);
-    let first_url = first.iter().position(|s| parse_url(s).is_some());
-    let url_col = header_url.or(first_url);
-    let Some(url_col) = url_col else { skip(out, 1, "No URL column found in CSV"); return; };
-    let title_col = header_url.and_then(|_| column(&first, &["title", "name", "filename", "label"]));
-    let quality_col = header_url.and_then(|_| column(&first, &["quality", "format", "resolution", "type"]));
-    let group_col = header_url.and_then(|_| column(&first, &["folder", "group", "playlist", "category"]));
+    let header_url = column(&first, CSV_URL_HEADERS);
+    let header_id = column(&first, YOUTUBE_ID_HEADERS);
+    let has_header = header_url.is_some() || header_id.is_some();
+    let url_col = header_url.or_else(|| if has_header { None } else { first.iter().position(|s| parse_url(s).is_some()) });
+    if url_col.is_none() && header_id.is_none() {
+        skip(out, 1, "No URL or YouTube Video ID column found in CSV"); return;
+    }
+    let title_col = has_header.then(|| column(&first, &["title", "name", "filename", "label"])).flatten();
+    let quality_col = has_header.then(|| column(&first, &["quality", "format", "resolution", "type"])).flatten();
+    let group_col = has_header.then(|| column(&first, &["folder", "group", "playlist", "category"])).flatten();
     let mut handle = |row: csv::StringRecord| {
         let line = row.position().map_or(1, |p| p.line());
         let get = |c: Option<usize>| c.and_then(|i| row.get(i)).unwrap_or("");
-        add(out, seen, line, row.get(url_col).unwrap_or(""), get(title_col), group_col.map(|_| get(group_col).to_owned()), quality_col.and_then(|_| quality(get(quality_col))), None);
+        let raw_url = get(url_col).trim();
+        let generated;
+        let url = if raw_url.is_empty() && header_id.is_some() {
+            let Some(url) = youtube_url(get(header_id)) else {
+                skip(out, line, "Expected an 11-character YouTube video ID"); return;
+            };
+            generated = url;
+            generated.as_str()
+        } else { raw_url };
+        add(out, seen, line, url, get(title_col), group_col.map(|_| get(group_col).to_owned()), quality_col.and_then(|_| quality(get(quality_col))), None);
     };
-    if header_url.is_none() { handle(first); }
+    if !has_header { handle(first); }
     let mut error_line = None;
     for record in records {
         match record { Ok(row) => handle(row), Err(e) => { error_line = Some(e.position().map_or(1, |p| p.line())); break; } }
@@ -159,4 +184,86 @@ mod tests {
     #[test] fn duplicate_count() { let p = parse("https://a.example\nhttps://a.example\nhttps://b.example", "a.txt"); assert_eq!(p.duplicate_count,1); assert_eq!(p.entries.len(),2); }
     #[test] fn invalid_line() { let p = parse("not a url\nhttps://a.example\nfile:///tmp/x", "a.txt"); assert_eq!(p.skipped_items.len(),2); assert_eq!(p.skipped_items[1].line,3); }
     #[test] fn hls_not_a_batch() { let p = parse("#EXTM3U\n#EXT-X-TARGETDURATION:10\nhttps://a.example/segment.mp4", "a.m3u8"); assert!(p.entries.is_empty()); assert_eq!(p.skipped_items.len(),1); }
+}
+
+#[cfg(test)]
+mod security_regression_tests {
+    use super::parse_url;
+
+    #[test]
+    fn url_update_preserves_http_and_unicode_hosts() {
+        assert!(parse_url("https://example.org/video?id=1").is_some());
+        let idn = parse_url("https://bücher.example/video").unwrap();
+        assert_eq!(idn.host_str(), Some("xn--bcher-kva.example"));
+    }
+
+    #[test]
+    fn embedded_credentials_and_non_web_schemes_stay_rejected() {
+        for input in ["https://user:password@example.org/video", "https://user@example.org/",
+                      "file:///etc/passwd", "javascript:alert(1)", "blob:https://example.org/id"] {
+            assert!(parse_url(input).is_none(), "accepted {input}");
+        }
+    }
+
+    #[test]
+    fn malformed_batch_urls_do_not_become_hosts() {
+        for input in ["https://", "not a url", "https://exa mple.org/", "https://[::invalid]/"] {
+            assert!(parse_url(input).is_none(), "accepted {input}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod youtube_csv_tests {
+    use super::parse;
+
+    #[test]
+    fn exported_music_csv_with_id_column() {
+        // Synthetic fixture matching the user's schema; no uploaded playlist is committed.
+        let p = parse("Title,Artist,Album,YouTube Video ID\r\n\"A song, live\",Artist,Album,abcdefgh_-1\r\nأغنية,فنان,,ABCDEFGH123\r\n", "songs.csv");
+        assert_eq!(p.entries.len(), 2);
+        assert_eq!(p.entries[0].url, "https://www.youtube.com/watch?v=abcdefgh_-1");
+        assert_eq!(p.entries[0].title, "A song, live");
+        assert_eq!(p.entries[1].title, "أغنية");
+        assert!(p.skipped_items.is_empty());
+    }
+
+    #[test]
+    fn rejects_invalid_ids_without_generating_download_urls() {
+        let p = parse("YouTube Video ID,title\nshort,one\nabcdefghij!,two\nabcdefghijk?x=1,three\nhttps://example.org,four\n,empty", "songs.csv");
+        assert!(p.entries.is_empty());
+        assert_eq!(p.skipped_items.len(), 5);
+        assert_eq!(p.skipped_items[0].line, 2);
+    }
+
+    #[test]
+    fn explicit_urls_win_and_blank_urls_can_use_ids() {
+        let p = parse("url,youtube_video_id,title\nhttps://example.org/a,abcdefghijk,URL\n,ABCDEFGHIJK,ID\nfile:///tmp/media,abcdefghijk,Unsafe URL", "a.csv");
+        assert_eq!(p.entries.len(), 2);
+        assert_eq!(p.entries[0].url, "https://example.org/a");
+        assert_eq!(p.entries[1].url, "https://www.youtube.com/watch?v=ABCDEFGHIJK");
+        assert_eq!(p.skipped_items.len(), 1);
+    }
+
+    #[test]
+    fn duplicate_generated_and_explicit_links_are_removed() {
+        let p = parse("link,video_id\n,abcdefghijk\n,abcdefghijk\nhttps://www.youtube.com/watch?v=abcdefghijk,", "a.csv");
+        assert_eq!(p.entries.len(), 1);
+        assert_eq!(p.duplicate_count, 2);
+    }
+
+    #[test]
+    fn id_headers_are_case_insensitive_and_detected_without_extension() {
+        let p = parse(" Title , YOUTUBE VIDEO ID \nSong,abcdefghijk", "document");
+        assert_eq!(p.format, "CSV");
+        assert_eq!(p.entries.len(), 1);
+        assert_eq!(p.entries[0].title, "Song");
+    }
+
+    #[test]
+    fn arbitrary_id_columns_are_not_assumed_to_be_youtube() {
+        let p = parse("Title,Artist,id\nSong,Artist,abcdefghijk", "a.csv");
+        assert!(p.entries.is_empty());
+        assert_eq!(p.skipped_items.len(), 1);
+    }
 }

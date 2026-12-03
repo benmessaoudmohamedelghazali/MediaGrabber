@@ -1,25 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Deep obsidian-indigo canvas -->
-    <color name="bg">#060913</color>
-    <color name="surface">#121826</color>
-
-    <!-- Liquid Glass translucent layers -->
-    <color name="glass_fill">#14FFFFFF</color>
-    <color name="glass_fill_elevated">#1FFFFFFF</color>
-    <color name="glass_fill_active">#2B38BDF8</color>
-    <color name="glass_stroke_bright">#44FFFFFF</color>
-    <color name="glass_stroke_dim">#14FFFFFF</color>
-    <color name="glass_stroke_active">#8038BDF8</color>
-
-    <!-- Luminous accents -->
-    <color name="accent">#38BDF8</color>
-    <color name="accent_deep">#4F8CFF</color>
-    <color name="accent2">#34D399</color>
-    <color name="danger">#FB7185</color>
-
-    <!-- Typography -->
-    <color name="text">#F1F5F9</color>
-    <color name="muted">#94A3B8</color>
-    <color name="ic_launcher_background">#090D18</color>
+    <color name="bg">#F1F5F9</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="glass_fill">#FFFFFF</color>
+    <color name="glass_fill_elevated">#F8FAFC</color>
+    <color name="glass_fill_active">#DBEAFE</color>
+    <color name="glass_stroke_bright">#CBD5E1</color>
+    <color name="glass_stroke_dim">#E2E8F0</color>
+    <color name="glass_stroke_active">#2563EB</color>
+    <color name="accent">#1D4ED8</color>
+    <color name="accent_deep">#2563EB</color>
+    <color name="accent2">#1D4ED8</color>
+    <color name="danger">#B91C1C</color>
+    <color name="text">#0F172A</color>
+    <color name="muted">#475569</color>
+    <color name="ic_launcher_background">#102544</color>
+    <color name="pill">#E2E8F0</color>
+    <color name="cta_text">#FFFFFF</color>
+    <color name="on_accent">#FFFFFF</color>
 </resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="design_tagline">وسائطك جاهزة للانطلاق.</string>
+    <string name="appearance_heading">المظهر والأداء</string>
+    <string name="theme_title">مظهر التطبيق</string>
+    <string name="theme_system">اتباع النظام</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
+    <string name="transfer_title">النقل المتوازي</string>
+    <string name="transfer_subtitle">اتصالات متكيفة · اضغط لمعرفة طريقة تقسيم التنزيل</string>
+    <string name="transfer_details">قد تستخدم ملفات HTTP حتى %1$d اتصالاً لكل ملف، وبحجم جزء أدنى قدره 1 ميبيبايت. يوزّع إعداد %2$d مهام ميزانية الاتصالات تلقائياً. وقد تستخدم تدفقات HLS/DASH أجزاء متزامنة.\n\nيجب أن يدعم الخادم طلبات النطاق أو الوسائط المجزأة. وقد تستخدم الملفات الصغيرة والمصادر غير المدعومة اتصالات أقل. هذه حدود الإعدادات، وليست عدّاداً مباشراً أو ضماناً لزيادة السرعة.\n\nيمكن إعادة استخدام نتائج الاستخراج الحديثة لمدة دقيقتين. عند انتهاء صلاحيتها أو فشلها، يعود التطبيق إلى استخراج جديد.</string>
+</resources>

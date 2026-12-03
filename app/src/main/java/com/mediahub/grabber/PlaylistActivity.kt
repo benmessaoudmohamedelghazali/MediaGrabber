@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class PlaylistActivity : AppCompatActivity() {
+    private val metadataRequest = MetadataRequest()
 
     private lateinit var b: ActivityPlaylistBinding
     private lateinit var adapter: PlaylistItemsAdapter
@@ -78,7 +79,7 @@ class PlaylistActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val started = System.currentTimeMillis()
             val result = withContext(Dispatchers.IO) {
-                runCatching { Ytdlp.listPlaylist(applicationContext, url) }
+                runCatching { Ytdlp.listPlaylist(applicationContext, url, request = metadataRequest) }
             }
             b.spinner.visibility = View.GONE
             result.onSuccess { list ->
@@ -187,4 +188,9 @@ class PlaylistActivity : AppCompatActivity() {
     }
 
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+    override fun onDestroy() {
+        metadataRequest.cancel()
+        super.onDestroy()
+    }
+
 }

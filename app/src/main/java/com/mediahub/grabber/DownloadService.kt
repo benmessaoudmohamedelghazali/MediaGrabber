@@ -27,6 +27,7 @@ import java.io.File
 class DownloadService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scheduler = DownloadScheduler()
     private var working = false
     private var latestStartId = 0
     @Volatile private var lastNotifAt = 0L
@@ -62,11 +63,13 @@ class DownloadService : Service() {
                 val ids = intent.getStringArrayListExtra("jobIds")
                     ?: listOfNotNull(intent.getStringExtra("jobId"))
                 for (id in ids) cancelJob(id)
+                scheduler.wake()
                 return START_STICKY
             }
             ACTION_PAUSE -> {
                 val id = intent.getStringExtra("jobId")
                 if (id != null) pauseJob(id)
+                scheduler.wake()
                 return START_STICKY
             }
             ACTION_RESUME -> {
@@ -74,6 +77,7 @@ class DownloadService : Service() {
                 if (id != null) resumeJob(id)
             }
         }
+        scheduler.wake()
         if (!working) {
             working = true
             scope.launch { drainQueue() }
@@ -126,31 +130,24 @@ class DownloadService : Service() {
             val parallel = Prefs.parallelDownloads(this).coerceIn(1, 10)
             Diag.add("queue", "starting $parallel parallel worker(s)")
             while (true) {
-                if (Prefs.wifiOnly(this) && !isWifiConnected() && JobQueue.queued().isNotEmpty()) {
-                    notify("Waiting for Wi-Fi", "${JobQueue.queued().size} download(s) queued", 0, true)
-                    delay(4000)
-                    continue
-                }
-                val workers = (1..parallel).map { n ->
-                    scope.launch {
-                        while (true) {
-                            if (Prefs.wifiOnly(this@DownloadService) && !isWifiConnected()) break
-                            val job = JobQueue.claimNext(parallel) ?: break
-                            runCatching { runJob(job) }.onFailure { e ->
-                                Diag.add("queue", "worker $n: ${Failures.headline(e)}")
-                                JobQueue.update(job.id) {
-                                    if (it.status != JobStatus.RUNNING) it else it.copy(
-                                        status = JobStatus.FAILED, error = Failures.headline(e),
-                                        finishedAt = System.currentTimeMillis()
-                                    )
-                                }
-                            }
+                scheduler.drain(
+                    parallel = parallel,
+                    claim = { JobQueue.claimNext(parallel) },
+                    hasQueued = { JobQueue.queued().isNotEmpty() },
+                    ready = { !Prefs.wifiOnly(this) || isWifiConnected() },
+                    onWaiting = { notify("Waiting for Wi-Fi", "${JobQueue.queued().size} download(s) queued", 0, true) }
+                ) { job ->
+                    try { runJob(job) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (e: Exception) {
+                        Diag.add("queue", "worker: ${Failures.headline(e)}")
+                        JobQueue.update(job.id) {
+                            if (it.status != JobStatus.RUNNING) it else it.copy(
+                                status = JobStatus.FAILED, error = Failures.headline(e),
+                                finishedAt = System.currentTimeMillis()
+                            )
                         }
                     }
-                }
-                workers.forEach { it.join() }
-                if (Prefs.wifiOnly(this) && !isWifiConnected() && JobQueue.queued().isNotEmpty()) {
-                    continue
                 }
                 val done = withContext(Dispatchers.Main) {
                     if (JobQueue.queued().isNotEmpty()) false else {
@@ -174,18 +171,7 @@ class DownloadService : Service() {
         }
     }
 
-    private fun dropAria2(args: List<Pair<String, String>>): List<Pair<String, String>> {
-        val out = ArrayList<Pair<String, String>>(args.size)
-        for (a in args) {
-            if (a.first == "--downloader" || a.first == "--downloader-args" ||
-                a.first == "--max-downloads"
-            ) continue
-            out += a
-        }
-        out += "-N" to "32"
-        out += "--concurrent-fragments" to "32"
-        return out
-    }
+    private data class DownloadAttempt(val success: Boolean, val usedAria2: Boolean, val ariaExitCode: Int? = null, val usedSnapshot: Boolean = false)
 
     private fun runJob(job: Job) {
         if (JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status != JobStatus.RUNNING) return
@@ -197,16 +183,30 @@ class DownloadService : Service() {
 
         var attempt = 0
         var success = false
+        var forceBuiltin = DownloadRecovery.prefersBuiltinHost(job.url)
         while (attempt < 2 && !success) {
             attempt++
             val st = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status
-            if (st == JobStatus.CANCELED || st == JobStatus.PAUSED) return
-            success = tryDownload(job, dir)
+            if (st != JobStatus.RUNNING) return
+            val result = tryDownload(job, dir, forceBuiltin, allowSnapshot = attempt == 1)
+            success = result.success
             val stAfter = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status
-            if (stAfter == JobStatus.CANCELED || stAfter == JobStatus.PAUSED) return
+            if (stAfter != JobStatus.RUNNING) return
+            if (!success && result.usedSnapshot) {
+                ExtractionSnapshots.store.invalidate(job.url)
+                Diag.add("download", "fresh handoff failed; next attempt re-extracts from the original link")
+            }
             if (!success && attempt == 1) {
-                notify("Retrying", "${job.title} — clearing partial files", 0, true)
+                forceBuiltin = DownloadRecovery.shouldUseBuiltin(result.usedAria2, result.ariaExitCode)
+                if (forceBuiltin) {
+                    DownloadRecovery.rememberBuiltinHost(job.url)
+                    Diag.add("download", "aria2 code ${result.ariaExitCode}; retrying this job with built-in downloader")
+                    notify("Retrying with built-in downloader", job.title, 0, true)
+                } else notify("Retrying", "${job.title} — clearing partial files", 0, true)
                 cleanPartials(dir)
+                JobQueue.update(job.id) {
+                    if (it.status == JobStatus.RUNNING) it.copy(progress = 0f, eta = "", speed = "") else it
+                }
             }
         }
 
@@ -288,8 +288,12 @@ class DownloadService : Service() {
         )
     }
 
-    private fun tryDownload(job: Job, dir: File): Boolean {
-        val req = YoutubeDLRequest(job.url)
+    private fun tryDownload(job: Job, dir: File, forceBuiltin: Boolean, allowSnapshot: Boolean): DownloadAttempt {
+        check(job.audioFormat != "mp3" || Ytdlp.ffmpegReady) {
+            "MP3 conversion needs FFmpeg. Restart the app and retry after engine setup completes."
+        }
+        val handoff = if (allowSnapshot && !job.playlist) ExtractionSnapshots.store.get(job.url, Ytdlp.version) else null
+        val req = if (handoff != null) YoutubeDLRequest(emptyList<String>()) else YoutubeDLRequest(job.url)
         val plan = Native.buildPlan(
             kind = job.kind,
             formatId = "",
@@ -307,12 +311,12 @@ class DownloadService : Service() {
             limitRate = Prefs.speedLimitBps(this),
             avoidThrottling = Prefs.avoidThrottling(this)
         )
-        val args = if (SpeedTest.chosen(this) == SpeedTest.Engine.NATIVE)
-            dropAria2(plan.args)
+        val args = if (forceBuiltin || SpeedTest.chosen(this) == SpeedTest.Engine.NATIVE)
+            DownloadRecovery.builtinArgs(plan.args, (32 / Prefs.parallelDownloads(this).coerceIn(1, 10)).coerceAtLeast(3))
         else plan.args
         val args2 = args.ifEmpty { job.extraArgs }
         val ca = File(noBackupFilesDir, "youtubedl-android/packages/python/usr/etc/tls/cert.pem")
-        for ((k, v) in args2) {
+        for ((k, v) in ExtractionPolicy.cachedArgs(args2, Ytdlp.extractionCacheDir(this))) {
             val normalized = if (k == "--downloader-args") Native.normalizeAriaArgs(v) else v
             val value = if (k == "--downloader-args" && normalized.startsWith("aria2c:") && ca.isFile)
                 "$normalized --ca-certificate=${ca.absolutePath}" else normalized
@@ -321,7 +325,7 @@ class DownloadService : Service() {
         req.addOption("-f", job.selector)
         req.addOption("--windows-filenames")
         req.addOption("-o", File(dir, outputTemplate(job)).absolutePath)
-        if (job.mergeOutput) req.addOption("--merge-output-format", "mp4")
+        if (plan.merge) req.addOption("--merge-output-format", "mp4")
 
         // FFmpeg power tools
         if (job.clipRange.isNotBlank()) {
@@ -340,9 +344,17 @@ class DownloadService : Service() {
             req.addOption("--sponsorblock-remove", "default")
         }
 
+        val usedAria2 = args2.any { it.first == "--downloader" && it.second == Ytdlp.aria2Path && it.second.isNotEmpty() }
         val startedAt = System.currentTimeMillis()
-        Diag.add("download", "job ${job.id.take(8)} starting; aria2=${args.any { it.first == "--downloader" }}")
+        Diag.add("download", "job ${job.id.take(8)} starting; engine=${if (usedAria2) "aria2" else "built-in"}")
+        var infoFile: File? = null
         return try {
+            if (handoff != null) {
+                val folder = File(cacheDir, "extraction-handoff").apply { mkdirs(); check(isDirectory) }
+                infoFile = File.createTempFile("extract-", ".info.json", folder).apply { writeText(handoff) }
+                req.addOption("--load-info-json", infoFile!!.absolutePath)
+                Diag.add("download", "job ${job.id.take(8)} reusing fresh extraction; no page extraction requested")
+            }
             YoutubeDL.getInstance().execute(req, "job-${job.id}") { progress, eta, line ->
                 val speed = DownloadTelemetry.speed(line.orEmpty())
                 JobQueue.updateProgress(
@@ -355,14 +367,17 @@ class DownloadService : Service() {
                 kotlin.Unit
             }
             Diag.add("download", "job ${job.id.take(8)} completed in ${System.currentTimeMillis() - startedAt}ms")
-            true
+            JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = null) else it }
+            DownloadAttempt(true, usedAria2, usedSnapshot = handoff != null)
         } catch (e: Exception) {
-            val detail = (e.message ?: e.javaClass.simpleName)
-                .replace(Regex("https?://\\S+"), "[link]")
+            val exitCode = DownloadRecovery.ariaExitCode(e.message)
+            val detail = DiagnosticRedaction.redact(e.message ?: e.javaClass.simpleName)
                 .replace('\n', ' ').take(350)
             Diag.add("download", "job ${job.id.take(8)} failed after ${System.currentTimeMillis() - startedAt}ms: $detail")
-            JobQueue.update(job.id) { it.copy(error = detail) }
-            false
+            JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = detail) else it }
+            DownloadAttempt(false, usedAria2, exitCode, usedSnapshot = handoff != null)
+        } finally {
+            infoFile?.let { file -> runCatching { file.delete() } }
         }
     }
 
@@ -494,10 +509,11 @@ class DownloadService : Service() {
     }
 
     private fun stopForegroundCompat() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_DETACH)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
     override fun onDestroy() {
+        stopForegroundCompat()
         scope.cancel()
         super.onDestroy()
     }
