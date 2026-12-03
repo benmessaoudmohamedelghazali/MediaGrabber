@@ -354,16 +354,17 @@ class DownloadService : Service() {
         // Fast path: if direct stream URLs are already cached (or can be resolved natively in <500ms)
         // and no yt-dlp-only post-processing is needed, run libaria2c.so directly without booting CPython.
         val canDirect = usedAria2 && !forceBuiltin && !job.playlist &&
-            job.trimStart == null && job.trimEnd == null &&
-            !job.embedSubs && !job.embedThumbnail && !job.sponsorBlock &&
+            job.clipRange.isBlank() &&
+            !Prefs.embedSubs(this) && !Prefs.embedThumbnail(this) && !Prefs.sponsorBlock(this) &&
             (job.audioFormat != "mp3" || Ytdlp.ffmpegReady)
         if (canDirect) {
-            val directAttempt = tryDirectAria2(job, dir, activeParallel, startedAt)
+            val directAttempt = tryDirectAria2(job, dir, activeParallel, startedAt, ca)
             if (directAttempt != null) return directAttempt
         }
 
         Diag.add("download", "job ${job.id.take(8)} starting; engine=${if (usedAria2) "aria2" else "built-in"}")
         var infoFile: File? = null
+        var lastOutputLine = ""
         return try {
             if (handoff != null) {
                 val folder = File(cacheDir, "extraction-handoff").apply { mkdirs(); check(isDirectory) }
@@ -371,7 +372,6 @@ class DownloadService : Service() {
                 req.addOption("--load-info-json", infoFile!!.absolutePath)
                 Diag.add("download", "job ${job.id.take(8)} reusing fresh extraction; no page extraction requested")
             }
-            var lastOutputLine = ""
             YoutubeDL.getInstance().execute(req, "job-${job.id}") { progress, eta, line ->
                 val cleanLine = line.orEmpty().trim()
                 if (cleanLine.isNotEmpty()) lastOutputLine = cleanLine
@@ -403,8 +403,15 @@ class DownloadService : Service() {
         }
     }
 
-    private fun tryDirectAria2(job: Job, dir: File, activeParallel: Int, startedAt: Long): DownloadAttempt? {
-        var candidate = com.mediahub.grabber.engine.DirectStreamCache.find(job.url, job.formatId, job.kind, job.maxHeight)
+    private fun tryDirectAria2(job: Job, dir: File, activeParallel: Int, startedAt: Long, ca: File): DownloadAttempt? {
+        val firstTok = job.selector.substringBefore('+').substringBefore('/')
+        val formatId = firstTok.takeIf {
+            it.isNotEmpty() && (it.all(Char::isDigit) || it.startsWith("mp4-") || it.startsWith("tiktok-") ||
+                it.startsWith("reddit-") || it.startsWith("og-") || it == "best-mp4")
+        }.orEmpty()
+        val maxHeight = Regex("""height<=(\d+)""").find(job.selector)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+
+        var candidate = com.mediahub.grabber.engine.DirectStreamCache.find(job.url, formatId, job.kind, maxHeight)
         if (candidate == null) {
             // Fast native resolution for playlist/CSV/M3U batch items without booting CPython.
             runCatching {
@@ -416,10 +423,11 @@ class DownloadService : Service() {
                     }
                 }
             }
-            candidate = com.mediahub.grabber.engine.DirectStreamCache.find(job.url, job.formatId, job.kind, job.maxHeight)
+            candidate = com.mediahub.grabber.engine.DirectStreamCache.find(job.url, formatId, job.kind, maxHeight)
         }
         if (candidate == null) return null
-        val needsMux = !candidate.progressive && !candidate.audioUrl.isNullOrBlank()
+        val audioUrl = candidate.audioUrl
+        val needsMux = !candidate.progressive && !audioUrl.isNullOrBlank()
         if (needsMux && !Ytdlp.ffmpegReady) return null
 
         Diag.add("download", "job ${job.id.take(8)} starting; engine=direct-aria2")
@@ -428,15 +436,15 @@ class DownloadService : Service() {
 
         return try {
             val part1Name = if (needsMux) ".part_v.${candidate.ext}" else "$safeBase.${candidate.ext}"
-            val ok1 = runAria2Process(job, dir, candidate.videoUrl, part1Name, candidate.headers, conns)
+            val ok1 = runAria2Process(job, dir, candidate.videoUrl, part1Name, candidate.headers, conns, ca)
             if (!ok1) {
                 Diag.add("download", "job ${job.id.take(8)} direct-aria2 failed; falling back to yt-dlp")
                 cleanPartials(dir)
                 return null
             }
-            if (needsMux && candidate.audioUrl != null) {
+            if (needsMux && audioUrl != null) {
                 val part2Name = ".part_a.m4a"
-                val ok2 = runAria2Process(job, dir, candidate.audioUrl, part2Name, candidate.headers, conns)
+                val ok2 = runAria2Process(job, dir, audioUrl, part2Name, candidate.headers, conns, ca)
                 if (!ok2) {
                     Diag.add("download", "job ${job.id.take(8)} direct-aria2 audio failed; falling back to yt-dlp")
                     cleanPartials(dir)
@@ -483,7 +491,8 @@ class DownloadService : Service() {
         url: String,
         outName: String,
         headers: Map<String, String>,
-        conns: Int
+        conns: Int,
+        ca: File
     ): Boolean {
         val cmd = mutableListOf(
             Ytdlp.aria2Path,
@@ -505,6 +514,7 @@ class DownloadService : Service() {
             "--auto-file-renaming=false",
             "--summary-interval=1"
         )
+        if (ca.isFile) cmd += "--ca-certificate=${ca.absolutePath}"
         for ((k, v) in headers) {
             cmd += "--header=$k: $v"
         }
