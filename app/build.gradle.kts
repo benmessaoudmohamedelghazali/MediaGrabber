@@ -115,7 +115,7 @@ dependencies {
         implementation("commons-io:commons-io:2.15.1") {
             because("Fix XML reader DoS and path normalization advisories")
         }
-        implementation("org.apache.commons:commons-lang3:3.18.0") {
+        implementation("org.apache.commons:commons-lang3:3.22.0") {
             because("GHSA-j288-q9x7-2f5v in the patched archive library's transitive dependency")
         }
         implementation("org.apache.commons:commons-compress:1.26.0") {
