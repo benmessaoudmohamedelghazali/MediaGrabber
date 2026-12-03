@@ -84,7 +84,7 @@ object SpeedTest {
         val req = YoutubeDLRequest(TEST_URL).apply {
             addOption("--no-playlist")
             addOption("--no-warnings")
-            addOption("--no-cache-dir")
+            addOption("--cache-dir", Ytdlp.extractionCacheDir(ctx))
             addOption("--socket-timeout", "10")
             addOption("-f", "18/b[height<=360]/b")
             addOption("--retries", "0")

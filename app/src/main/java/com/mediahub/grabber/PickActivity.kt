@@ -29,6 +29,7 @@ class PickActivity : AppCompatActivity() {
     private lateinit var info: MediaInfo
     private var refineJob: Job? = null
     private var refined = false
+    private var probeJob: Job? = null
     private var toMp3 = false
     private var metadataRequest = MetadataRequest()
 
@@ -45,6 +46,7 @@ class PickActivity : AppCompatActivity() {
         val url = Selection.url
         if (media == null || url.isEmpty()) { finish(); return }
         info = media
+        refined = Selection.refined
 
         val platform = FastMetaProbe.detectPlatform(url)
         b.platformBadge.text = platform.displayName
@@ -72,7 +74,7 @@ class PickActivity : AppCompatActivity() {
         // Fast oEmbed/OpenGraph probe in parallel so non-YouTube links get real
         // titles & thumbnails in ~250 ms while yt-dlp extracts full formats.
         if (Ytdlp.youtubeId(url) == null && !refined) {
-            lifecycleScope.launch {
+            probeJob = lifecycleScope.launch {
                 val probe = FastMetaProbe.probe(url)
                 if (probe != null && !refined) {
                     val newTitle = probe.title ?: info.title
@@ -130,12 +132,15 @@ class PickActivity : AppCompatActivity() {
                 b.refineRow.setOnClickListener(null)
                 b.refineSpinner.visibility = View.VISIBLE
                 b.refineCancel.visibility = View.VISIBLE
-                refine(0)
+                refine()
             }
-        } else refine(0)
+        } else refine()
     }
 
-    private fun refine(attempt: Int) {
+    private fun refine() {
+        val url = Selection.url
+        val collection = Selection.collectionMode
+        metadataRequest = MetadataRequest()
         val started = System.currentTimeMillis()
         refineJob = lifecycleScope.launch {
             val ticker = launch(Dispatchers.Main) {
@@ -146,7 +151,7 @@ class PickActivity : AppCompatActivity() {
                 }
             }
             val result = withContext(Dispatchers.IO) {
-                runCatching { Ytdlp.inspect(applicationContext, Selection.url, Selection.collectionMode, request = metadataRequest) }
+                runCatching { Ytdlp.inspect(applicationContext, url, collection, request = metadataRequest) }
             }
             ticker.cancel()
             result.onSuccess { full ->
@@ -158,16 +163,17 @@ class PickActivity : AppCompatActivity() {
                     b.refineCancel.visibility = View.GONE
                 }
             }.onFailure { e ->
-                InfoCache.setFailed(Selection.url)
-                if (attempt < 1 && !Selection.refined) {
-                    b.refineLabel.text = "Retrying…"
-                    delay(1200)
-                    refine(attempt + 1)
-                    return@launch
-                }
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                InfoCache.setFailed(url)
                 b.refineSpinner.visibility = View.INVISIBLE
                 b.refineCancel.visibility = View.GONE
-                b.refineLabel.text = Failures.headline(e) + " — presets still work"
+                b.refineLabel.text = Failures.headline(e) + " — tap to retry; presets still work"
+                b.refineRow.setOnClickListener {
+                    b.refineRow.setOnClickListener(null)
+                    b.refineSpinner.visibility = View.VISIBLE
+                    b.refineCancel.visibility = View.VISIBLE
+                    refine()
+                }
             }
         }
     }
@@ -236,6 +242,8 @@ class PickActivity : AppCompatActivity() {
     }
 
     private fun download() {
+        stopRefine()
+        probeJob?.cancel()
         val row = adapter.selectedRow()
         val url = Selection.url
         val playlist = Selection.collectionMode && tab == Kind.VIDEO && row == null

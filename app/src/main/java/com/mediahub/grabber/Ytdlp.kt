@@ -149,16 +149,13 @@ object Ytdlp {
     // ---------------------------------------------------------------- quick
 
     /** Pulls the video id out of any YouTube URL shape (watch/shorts/youtu.be/live). */
-    fun youtubeId(url: String): String? {
-        val u = url.trim()
-        val patterns = listOf(
-            Regex("""[?&]v=([A-Za-z0-9_-]{11})"""),
-            Regex("""youtu\.be/([A-Za-z0-9_-]{11})"""),
-            Regex("""/(?:shorts|live|embed|v)/([A-Za-z0-9_-]{11})""")
-        )
-        for (p in patterns) p.find(u)?.let { return it.groupValues[1] }
-        return null
-    }
+    fun youtubeId(url: String): String? = ExtractionPolicy.youtubeId(url)
+
+    /** Private engine cache: signatures/player data, not persisted direct media URLs. */
+    fun extractionCacheDir(ctx: Context): String = File(ctx.cacheDir, "extractor").apply {
+        mkdirs() // Another batch worker may create it concurrently.
+        check(isDirectory) { "Could not prepare extraction cache" }
+    }.absolutePath
 
     /**
      * YouTube thumbnails are a pure function of the id:
@@ -243,7 +240,7 @@ object Ytdlp {
             while (page < 10) {
                 val chunk = try {
                     val req = YoutubeDLRequest(url)
-                    for ((k, v) in Native.buildListPlan(start, pageSize).args) {
+                    for ((k, v) in ExtractionPolicy.cachedArgs(Native.buildListPlan(start, pageSize).args, extractionCacheDir(ctx))) {
                         if (v.isEmpty()) req.addOption(k) else req.addOption(k, v)
                     }
                     val out = Diag.timed("list($start)") {
@@ -298,44 +295,14 @@ object Ytdlp {
         Diag.add("inspect", "url=$url playlist=$playlist")
 
         pauseWarmUp()      // never let the two fight over the CPU
-        run {
-            // Fast path: no JS runtime, one attempt.
-            val t0 = System.currentTimeMillis()
-            val payload = runCatching { fetchCompact(ctx, url, playlist, request, allowJs = false) }
-                .getOrElse { err ->
-                    if (err is kotlinx.coroutines.CancellationException) throw err
-                    val ms = System.currentTimeMillis() - t0
-                    val msg = err.message.orEmpty()
-                    throw when {
-                        request.cancelled || msg.contains("Canceled", true) || msg.contains("null") && ms >= infoTimeoutMs - 500 ->
-                            java.util.concurrent.TimeoutException(
-                                "Stopped after ${ms / 1000} s. Your connection could not reach the site in time — try a faster network or a different link."
-                            )
-                        else -> err
-                    }
-                }
-            if (payload.isNotEmpty()) {
-                val fast = MediaInfo.parseCompact(payload)
-                if (fast.hasFormats) {
-                    InfoCache.put(ctx, url, payload)
-                    Diag.add("inspect", "fast path ok: ${fast.videos.size}v/${fast.audios.size}a")
-                    return@withContext fast
-                }
-                Diag.add("inspect", "fast path had no formats -> retry with js")
-                // Parsed, but no usable ladder: retry with the JS runtime enabled.
-                if (!request.cancelled) {
-                    val slow = fetchCompact(ctx, url, playlist, request, allowJs = true)
-                    val info = MediaInfo.parseCompact(if (slow.isNotEmpty()) slow else payload)
-                    if (info.hasFormats) InfoCache.put(ctx, url, slow)
-                    return@withContext info
-                }
-                return@withContext fast
-            }
-            throw IllegalStateException(
-                if (request.cancelled) "Stopped after ${infoTimeoutMs / 1000} s — the site did not answer."
-                else "The site returned an empty response."
-            )
-        }
+        // One JS-capable extraction. Disabled-JS probe + JS retry used to repeat
+        // the same network work, and the picker could then repeat both again.
+        val payload = fetchCompact(ctx, url, playlist, request, allowJs = true)
+        check(payload.isNotEmpty()) { "The site returned an empty response." }
+        val info = MediaInfo.parseCompact(payload)
+        if (info.hasFormats) InfoCache.put(ctx, url, payload)
+        Diag.add("inspect", "one pass: ${info.videos.size}v/${info.audios.size}a")
+        info
     }
 
     /** One yt-dlp run, compact output, with a real kill switch. */
@@ -348,7 +315,7 @@ object Ytdlp {
     ): String {
         initCore(ctx)     // metadata needs python + yt-dlp only
         val req = YoutubeDLRequest(url)
-        for ((k, v) in infoArgs(playlist, allowJs)) {
+        for ((k, v) in ExtractionPolicy.cachedArgs(infoArgs(playlist, allowJs), extractionCacheDir(ctx))) {
             if (v.isEmpty()) req.addOption(k) else req.addOption(k, v)
         }
         Diag.add("fetch", "start allowJs=$allowJs timeout=${infoTimeoutMs}ms request-local")

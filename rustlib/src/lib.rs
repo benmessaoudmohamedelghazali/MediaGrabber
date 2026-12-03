@@ -139,7 +139,6 @@ fn info_plan(i: &PlanIn) -> PlanOut {
         push(&mut args, "--no-js-runtimes", "");
     }
     push(&mut args, "--no-check-formats", "");
-    push(&mut args, "--no-cache-dir", "");
     push(&mut args, "--no-warnings", "");
     push(&mut args, "--no-mtime", "");
     push(&mut args, "--no-write-thumbnail", "");
@@ -170,7 +169,6 @@ fn list_plan(i: &PlanIn) -> PlanOut {
     };
     push(&mut args, "--flat-playlist", "");
     push(&mut args, "--no-warnings", "");
-    push(&mut args, "--no-cache-dir", "");
     push(&mut args, "--socket-timeout", "8");
     push(&mut args, "--retries", "1");
     push(&mut args, "--no-js-runtimes", "");
@@ -285,8 +283,8 @@ fn plan(i: &PlanIn) -> PlanOut {
     }
 
     if i.avoid_throttling {
-        push(&mut args, "--extractor-args", "youtube:formats=missing_pot");
-        notes.push("throttle guard: on".to_string());
+        // missing_pot includes streams requiring an absent PO token, not faster streams.
+        notes.push("source compatibility: extractor defaults (no missing-token override)".to_string());
     }
 
     // --- audio post-processing -----------------------------------------
@@ -410,7 +408,7 @@ mod tests {
         assert!(p.args.iter().any(|a| a[0] == "--socket-timeout" && a[1] == "6"));
         assert!(p.args.iter().any(|a| a[0] == "--retries" && a[1] == "0"));
         assert!(keys.contains(&"--no-js-runtimes"));
-        assert!(p.args.iter().any(|a| a[0] == "--no-cache-dir"));
+        assert!(!p.args.iter().any(|a| a[0] == "--no-cache-dir"));
     }
 
     #[test]
@@ -458,5 +456,23 @@ mod android_dns_regression {
         let args = output.args.iter().find(|a| a[0] == "--downloader-args").unwrap();
         assert!(args[1].contains("--async-dns=false"));
         assert!(!args[1].contains("--async-dns=true"));
+    }
+}
+
+#[cfg(test)]
+mod performance_regression {
+    use super::*;
+    #[test]
+    fn never_force_missing_token_formats() {
+        for guard in [true, false] {
+            let p = plan(&PlanIn { avoid_throttling: guard, ..Default::default() });
+            assert!(!p.args.iter().flatten().any(|a| a.contains("missing_pot")));
+        }
+    }
+    #[test]
+    fn js_info_path_preserves_engine_cache_and_format_checks_policy() {
+        let p = plan(&PlanIn { mode: "info".into(), allow_js: true, ..Default::default() });
+        assert!(!p.args.iter().any(|a| a[0] == "--no-js-runtimes" || a[0] == "--no-cache-dir"));
+        assert!(p.args.iter().any(|a| a[0] == "--no-check-formats"));
     }
 }

@@ -27,6 +27,7 @@ import java.io.File
 class DownloadService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scheduler = DownloadScheduler()
     private var working = false
     private var latestStartId = 0
     @Volatile private var lastNotifAt = 0L
@@ -62,11 +63,13 @@ class DownloadService : Service() {
                 val ids = intent.getStringArrayListExtra("jobIds")
                     ?: listOfNotNull(intent.getStringExtra("jobId"))
                 for (id in ids) cancelJob(id)
+                scheduler.wake()
                 return START_STICKY
             }
             ACTION_PAUSE -> {
                 val id = intent.getStringExtra("jobId")
                 if (id != null) pauseJob(id)
+                scheduler.wake()
                 return START_STICKY
             }
             ACTION_RESUME -> {
@@ -74,6 +77,7 @@ class DownloadService : Service() {
                 if (id != null) resumeJob(id)
             }
         }
+        scheduler.wake()
         if (!working) {
             working = true
             scope.launch { drainQueue() }
@@ -126,31 +130,24 @@ class DownloadService : Service() {
             val parallel = Prefs.parallelDownloads(this).coerceIn(1, 10)
             Diag.add("queue", "starting $parallel parallel worker(s)")
             while (true) {
-                if (Prefs.wifiOnly(this) && !isWifiConnected() && JobQueue.queued().isNotEmpty()) {
-                    notify("Waiting for Wi-Fi", "${JobQueue.queued().size} download(s) queued", 0, true)
-                    delay(4000)
-                    continue
-                }
-                val workers = (1..parallel).map { n ->
-                    scope.launch {
-                        while (true) {
-                            if (Prefs.wifiOnly(this@DownloadService) && !isWifiConnected()) break
-                            val job = JobQueue.claimNext(parallel) ?: break
-                            runCatching { runJob(job) }.onFailure { e ->
-                                Diag.add("queue", "worker $n: ${Failures.headline(e)}")
-                                JobQueue.update(job.id) {
-                                    if (it.status != JobStatus.RUNNING) it else it.copy(
-                                        status = JobStatus.FAILED, error = Failures.headline(e),
-                                        finishedAt = System.currentTimeMillis()
-                                    )
-                                }
-                            }
+                scheduler.drain(
+                    parallel = parallel,
+                    claim = { JobQueue.claimNext(parallel) },
+                    hasQueued = { JobQueue.queued().isNotEmpty() },
+                    ready = { !Prefs.wifiOnly(this) || isWifiConnected() },
+                    onWaiting = { notify("Waiting for Wi-Fi", "${JobQueue.queued().size} download(s) queued", 0, true) }
+                ) { job ->
+                    try { runJob(job) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (e: Exception) {
+                        Diag.add("queue", "worker: ${Failures.headline(e)}")
+                        JobQueue.update(job.id) {
+                            if (it.status != JobStatus.RUNNING) it else it.copy(
+                                status = JobStatus.FAILED, error = Failures.headline(e),
+                                finishedAt = System.currentTimeMillis()
+                            )
                         }
                     }
-                }
-                workers.forEach { it.join() }
-                if (Prefs.wifiOnly(this) && !isWifiConnected() && JobQueue.queued().isNotEmpty()) {
-                    continue
                 }
                 val done = withContext(Dispatchers.Main) {
                     if (JobQueue.queued().isNotEmpty()) false else {
@@ -313,7 +310,7 @@ class DownloadService : Service() {
         else plan.args
         val args2 = args.ifEmpty { job.extraArgs }
         val ca = File(noBackupFilesDir, "youtubedl-android/packages/python/usr/etc/tls/cert.pem")
-        for ((k, v) in args2) {
+        for ((k, v) in ExtractionPolicy.cachedArgs(args2, Ytdlp.extractionCacheDir(this))) {
             val normalized = if (k == "--downloader-args") Native.normalizeAriaArgs(v) else v
             val value = if (k == "--downloader-args" && normalized.startsWith("aria2c:") && ca.isFile)
                 "$normalized --ca-certificate=${ca.absolutePath}" else normalized

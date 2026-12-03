@@ -66,7 +66,7 @@ object Native {
             }
         }
         val args = mutableListOf("--flat-playlist" to "", "--no-warnings" to "",
-            "--no-cache-dir" to "", "--no-js-runtimes" to "",
+            "--no-js-runtimes" to "",
             "--socket-timeout" to "8", "--retries" to "1")
         if (limit > 0) {
             val first = start.coerceAtLeast(1).toLong()
@@ -101,7 +101,7 @@ object Native {
             "--print" to "%(formats.:.{format_id,ext,height,fps,vcodec,acodec,abr,tbr,filesize,filesize_approx,format_note})j",
             "--no-mtime" to "", "--no-write-thumbnail" to "",
             "--no-check-formats" to "", "--socket-timeout" to "6",
-            "--retries" to "0", "--no-cache-dir" to "", "--no-warnings" to ""
+            "--retries" to "0", "--no-warnings" to ""
         )
         if (!allowJs) args += "--no-js-runtimes" to ""
         if (playlist) args += "--playlist-items" to "1" else args += "--no-playlist" to ""
@@ -214,7 +214,7 @@ object Native {
             add("--concurrent-fragments", tunedFrags.toString())
         }
         if (limitRate > 0) add("--limit-rate", limitRate.toString())
-        if (avoidThrottling) add("--extractor-args", "youtube:formats=missing_pot")
+        // Do not include formats that require a missing PO token: use extractor defaults.
         val sel2 = if (selectorOverride.isNotEmpty()) selectorOverride else sel
         if (kind == Kind.AUDIO) {
             add("--add-metadata")
