@@ -197,7 +197,8 @@ class DownloadService : Service() {
                 Diag.add("download", "fresh handoff failed; next attempt re-extracts from the original link")
             }
             if (!success && attempt == 1) {
-                forceBuiltin = DownloadRecovery.shouldUseBuiltin(result.usedAria2, result.ariaExitCode)
+                forceBuiltin = DownloadRecovery.shouldUseBuiltin(result.usedAria2, result.ariaExitCode) ||
+                    (result.usedAria2 && result.ariaExitCode == null)
                 if (forceBuiltin) {
                     DownloadRecovery.rememberBuiltinHost(job.url)
                     Diag.add("download", "aria2 code ${result.ariaExitCode}; retrying this job with built-in downloader")
@@ -349,6 +350,18 @@ class DownloadService : Service() {
 
         val usedAria2 = args2.any { it.first == "--downloader" && it.second == Ytdlp.aria2Path && it.second.isNotEmpty() }
         val startedAt = System.currentTimeMillis()
+
+        // Fast path: if direct stream URLs are already cached (or can be resolved natively in <500ms)
+        // and no yt-dlp-only post-processing is needed, run libaria2c.so directly without booting CPython.
+        val canDirect = usedAria2 && !forceBuiltin && !job.playlist &&
+            job.trimStart == null && job.trimEnd == null &&
+            !job.embedSubs && !job.embedThumbnail && !job.sponsorBlock &&
+            (job.audioFormat != "mp3" || Ytdlp.ffmpegReady)
+        if (canDirect) {
+            val directAttempt = tryDirectAria2(job, dir, activeParallel, startedAt)
+            if (directAttempt != null) return directAttempt
+        }
+
         Diag.add("download", "job ${job.id.take(8)} starting; engine=${if (usedAria2) "aria2" else "built-in"}")
         var infoFile: File? = null
         return try {
@@ -358,8 +371,11 @@ class DownloadService : Service() {
                 req.addOption("--load-info-json", infoFile!!.absolutePath)
                 Diag.add("download", "job ${job.id.take(8)} reusing fresh extraction; no page extraction requested")
             }
+            var lastOutputLine = ""
             YoutubeDL.getInstance().execute(req, "job-${job.id}") { progress, eta, line ->
-                val speed = DownloadTelemetry.speed(line.orEmpty())
+                val cleanLine = line.orEmpty().trim()
+                if (cleanLine.isNotEmpty()) lastOutputLine = cleanLine
+                val speed = DownloadTelemetry.speed(cleanLine)
                 JobQueue.updateProgress(
                     job.id,
                     progress,
@@ -373,8 +389,11 @@ class DownloadService : Service() {
             JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = null) else it }
             DownloadAttempt(true, usedAria2, usedSnapshot = handoff != null)
         } catch (e: Exception) {
-            val exitCode = DownloadRecovery.ariaExitCode(e.message)
-            val detail = DiagnosticRedaction.redact(e.message ?: e.javaClass.simpleName)
+            val exitCode = DownloadRecovery.ariaExitCode(e.message) ?: DownloadRecovery.ariaExitCode(lastOutputLine)
+            val rawReason = e.message?.trim().orEmpty().ifEmpty {
+                lastOutputLine.ifEmpty { e.javaClass.simpleName }
+            }
+            val detail = DiagnosticRedaction.redact(rawReason)
                 .replace('\n', ' ').take(350)
             Diag.add("download", "job ${job.id.take(8)} failed after ${System.currentTimeMillis() - startedAt}ms: $detail")
             JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = detail) else it }
@@ -383,6 +402,149 @@ class DownloadService : Service() {
             infoFile?.let { file -> runCatching { file.delete() } }
         }
     }
+
+    private fun tryDirectAria2(job: Job, dir: File, activeParallel: Int, startedAt: Long): DownloadAttempt? {
+        var candidate = com.mediahub.grabber.engine.DirectStreamCache.find(job.url, job.formatId, job.kind, job.maxHeight)
+        if (candidate == null) {
+            // Fast native resolution for playlist/CSV/M3U batch items without booting CPython.
+            runCatching {
+                kotlinx.coroutines.runBlocking {
+                    if (Ytdlp.youtubeId(job.url) != null) {
+                        com.mediahub.grabber.engine.NativeYouTubeExtractor.extract(job.url)
+                    } else {
+                        com.mediahub.grabber.engine.SocialExtractors.extract(job.url)
+                    }
+                }
+            }
+            candidate = com.mediahub.grabber.engine.DirectStreamCache.find(job.url, job.formatId, job.kind, job.maxHeight)
+        }
+        if (candidate == null) return null
+        val needsMux = !candidate.progressive && !candidate.audioUrl.isNullOrBlank()
+        if (needsMux && !Ytdlp.ffmpegReady) return null
+
+        Diag.add("download", "job ${job.id.take(8)} starting; engine=direct-aria2")
+        val conns = (16 / activeParallel.coerceIn(1, 10)).coerceIn(2, 16)
+        val safeBase = sanitizeFilename(job.title).ifBlank { "media_${job.id.take(8)}" }
+
+        return try {
+            val part1Name = if (needsMux) ".part_v.${candidate.ext}" else "$safeBase.${candidate.ext}"
+            val ok1 = runAria2Process(job, dir, candidate.videoUrl, part1Name, candidate.headers, conns)
+            if (!ok1) {
+                Diag.add("download", "job ${job.id.take(8)} direct-aria2 failed; falling back to yt-dlp")
+                cleanPartials(dir)
+                return null
+            }
+            if (needsMux && candidate.audioUrl != null) {
+                val part2Name = ".part_a.m4a"
+                val ok2 = runAria2Process(job, dir, candidate.audioUrl, part2Name, candidate.headers, conns)
+                if (!ok2) {
+                    Diag.add("download", "job ${job.id.take(8)} direct-aria2 audio failed; falling back to yt-dlp")
+                    cleanPartials(dir)
+                    return null
+                }
+                val vFile = File(dir, part1Name)
+                val aFile = File(dir, part2Name)
+                val outFile = File(dir, "$safeBase.mp4")
+                val muxOk = runFfmpegProcess(listOf("-y", "-i", vFile.absolutePath, "-i", aFile.absolutePath, "-c", "copy", outFile.absolutePath))
+                runCatching { vFile.delete() }
+                runCatching { aFile.delete() }
+                if (!muxOk || !outFile.exists()) {
+                    Diag.add("download", "job ${job.id.take(8)} direct-ffmpeg mux failed; falling back to yt-dlp")
+                    cleanPartials(dir)
+                    return null
+                }
+            } else if (job.kind == Kind.AUDIO && job.audioFormat == "mp3" && candidate.ext != "mp3") {
+                val rawAudio = File(dir, part1Name)
+                val mp3File = File(dir, "$safeBase.mp3")
+                val mp3Ok = runFfmpegProcess(listOf("-y", "-i", rawAudio.absolutePath, "-vn", "-c:a", "libmp3lame", "-q:a", "2", mp3File.absolutePath))
+                runCatching { rawAudio.delete() }
+                if (!mp3Ok || !mp3File.exists()) {
+                    Diag.add("download", "job ${job.id.take(8)} direct-ffmpeg mp3 failed; falling back to yt-dlp")
+                    cleanPartials(dir)
+                    return null
+                }
+            }
+
+            Diag.add("download", "job ${job.id.take(8)} completed in ${System.currentTimeMillis() - startedAt}ms (direct-aria2)")
+            JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = null) else it }
+            DownloadAttempt(true, usedAria2 = true, usedSnapshot = true)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Diag.add("download", "job ${job.id.take(8)} direct-aria2 error: ${e.message}; falling back to yt-dlp")
+            cleanPartials(dir)
+            null
+        }
+    }
+
+    private fun runAria2Process(
+        job: Job,
+        dir: File,
+        url: String,
+        outName: String,
+        headers: Map<String, String>,
+        conns: Int
+    ): Boolean {
+        val cmd = mutableListOf(
+            Ytdlp.aria2Path,
+            "--dir=${dir.absolutePath}",
+            "--out=$outName",
+            "-x", conns.toString(),
+            "-s", conns.toString(),
+            "-k", "1M",
+            "--min-split-size=1M",
+            "--stream-piece-selector=geom",
+            "--optimize-concurrent-downloads=true",
+            "--continue=true",
+            "--max-tries=5",
+            "--retry-wait=2",
+            "--connect-timeout=15",
+            "--timeout=20",
+            "--async-dns=false",
+            "--allow-overwrite=true",
+            "--auto-file-renaming=false",
+            "--summary-interval=1"
+        )
+        for ((k, v) in headers) {
+            cmd += "--header=$k: $v"
+        }
+        val limit = Prefs.speedLimitBps(this)
+        if (limit > 0) cmd += "--max-download-limit=$limit"
+        cmd += url
+
+        val proc = ProcessBuilder(cmd).redirectErrorStream(true).start()
+        val pctRe = Regex("""\((\d{1,3})%\)""")
+        val dlRe = Regex("""DL:([^\s\]]+)""")
+        val etaRe = Regex("""ETA:([^\s\]]+)""")
+        proc.inputStream.bufferedReader().use { reader ->
+            var line: String?
+            while (reader.readLine().also { line = it } != null) {
+                if (JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status != JobStatus.RUNNING) {
+                    proc.destroyForcibly()
+                    return false
+                }
+                val l = line.orEmpty()
+                val pct = pctRe.find(l)?.groupValues?.get(1)?.toFloatOrNull()
+                if (pct != null) {
+                    val speed = dlRe.find(l)?.groupValues?.get(1).orEmpty()
+                    val eta = etaRe.find(l)?.groupValues?.get(1).orEmpty()
+                    JobQueue.updateProgress(job.id, pct, eta, speed)
+                    notifyActive()
+                }
+            }
+        }
+        return proc.waitFor() == 0
+    }
+
+    private fun runFfmpegProcess(args: List<String>): Boolean {
+        if (Ytdlp.ffmpegPath.isEmpty()) return false
+        val proc = ProcessBuilder(listOf(Ytdlp.ffmpegPath) + args).redirectErrorStream(true).start()
+        proc.inputStream.bufferedReader().use { it.readText() }
+        return proc.waitFor() == 0
+    }
+
+    private fun sanitizeFilename(raw: String): String =
+        raw.replace(Regex("""[\\/:*?"<>|\u0000-\u001F]"""), "_").trim().take(100)
 
     private fun copyToTree(treeUri: String, file: File): android.net.Uri? {
         val root = runCatching {

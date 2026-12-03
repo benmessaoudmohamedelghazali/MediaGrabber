@@ -232,6 +232,15 @@ object Ytdlp {
      */
     suspend fun listPlaylist(ctx: Context, url: String, pageSize: Int = 100, request: MetadataRequest = MetadataRequest()): List<Playlist.Item> =
         withContext(Dispatchers.IO) {
+            if (com.mediahub.grabber.engine.NativeYouTubePlaylist.playlistId(url) != null) {
+                val fastList = Diag.timed("native-list") {
+                    com.mediahub.grabber.engine.NativeYouTubePlaylist.fetch(url)
+                }
+                if (!fastList.isNullOrEmpty()) {
+                    Diag.add("list", "native-list ok: ${fastList.size} item(s)")
+                    return@withContext fastList
+                }
+            }
             pauseWarmUp()
             initCore(ctx)
             val all = LinkedHashMap<String, Playlist.Item>()
@@ -299,6 +308,14 @@ object Ytdlp {
             if (fastYt != null && fastYt.hasFormats) {
                 Diag.add("inspect", "native-yt ok: ${fastYt.videos.size}v/${fastYt.audios.size}a")
                 return@withContext fastYt
+            }
+        } else if (!playlist) {
+            val fastSocial = Diag.timed("native-social") {
+                com.mediahub.grabber.engine.SocialExtractors.extract(url)
+            }
+            if (fastSocial != null && fastSocial.hasFormats) {
+                Diag.add("inspect", "native-social ok: ${fastSocial.videos.size}v/${fastSocial.audios.size}a")
+                return@withContext fastSocial
             }
         }
         Diag.add("inspect", "url=$url playlist=$playlist")
