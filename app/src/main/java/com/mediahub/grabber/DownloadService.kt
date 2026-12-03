@@ -294,6 +294,7 @@ class DownloadService : Service() {
         }
         val handoff = if (allowSnapshot && !job.playlist) ExtractionSnapshots.store.get(job.url, Ytdlp.version) else null
         val req = if (handoff != null) YoutubeDLRequest(emptyList<String>()) else YoutubeDLRequest(job.url)
+        val activeParallel = JobQueue.running().size.coerceIn(1, 10)
         val plan = Native.buildPlan(
             kind = job.kind,
             formatId = "",
@@ -304,7 +305,7 @@ class DownloadService : Service() {
             ffmpeg = Ytdlp.ffmpegReady,
             aria2 = Ytdlp.ariaReady,
             jsRuntime = "",
-            parallel = Prefs.parallelDownloads(this).coerceIn(1, 10),
+            parallel = activeParallel,
             selectorOverride = job.selector,
             aria2Path = Ytdlp.aria2Path,
             concurrentDownloads = if (job.url.contains("youtu")) 1 else 0,
@@ -312,7 +313,7 @@ class DownloadService : Service() {
             avoidThrottling = Prefs.avoidThrottling(this)
         )
         val args = if (forceBuiltin || SpeedTest.chosen(this) == SpeedTest.Engine.NATIVE)
-            DownloadRecovery.builtinArgs(plan.args, (32 / Prefs.parallelDownloads(this).coerceIn(1, 10)).coerceAtLeast(3))
+            DownloadRecovery.builtinArgs(plan.args, (32 / activeParallel).coerceAtLeast(4))
         else plan.args
         val args2 = args.ifEmpty { job.extraArgs }
         val ca = File(noBackupFilesDir, "youtubedl-android/packages/python/usr/etc/tls/cert.pem")

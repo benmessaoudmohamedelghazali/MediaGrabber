@@ -295,8 +295,18 @@ object Ytdlp {
         Diag.add("inspect", "url=$url playlist=$playlist")
 
         pauseWarmUp()      // never let the two fight over the CPU
-        // Fast path without QuickJS first; retry with QuickJS only if formats are missing.
-        var payload = runCatching { fetchFullInfo(ctx, url, playlist, request, allowJs = false) }.getOrDefault("")
+        // Fast path without QuickJS first; retry with QuickJS only if it returned
+        // without usable formats (never double-wait after a timeout or cancellation).
+        var payload = try {
+            fetchFullInfo(ctx, url, playlist, request, allowJs = false)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: java.util.concurrent.TimeoutException) {
+            throw e
+        } catch (e: Throwable) {
+            if (e.message?.contains("Canceled", ignoreCase = true) == true) throw e
+            ""
+        }
         var info = if (payload.isNotEmpty()) runCatching { MediaInfo.parseCompact(payload) }.getOrNull() else null
         if (info == null || !info.hasFormats) {
             payload = fetchFullInfo(ctx, url, playlist, request, allowJs = true)
