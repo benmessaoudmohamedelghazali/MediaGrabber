@@ -37,8 +37,8 @@ android {
         applicationId = "com.mediahub.grabber"
         minSdk = 29            // Android 10+ (MediaStore RELATIVE_PATH/IS_PENDING floor)
         targetSdk = 34
-        versionCode = 37
-        versionName = "3.1.1"
+        versionCode = 38
+        versionName = "3.1.2"
         ndk { abiFilters += listOf("arm64-v8a") }
 
         buildConfigField("String", "SUPPORT_URL", "\"${supportProp("SUPPORT_URL")}\"")
@@ -49,6 +49,7 @@ android {
         buildConfigField("String", "SUPPORT_REDOTPAY_ID", "\"${supportProp("SUPPORT_REDOTPAY_ID")}\"")
         val ghRepo = (System.getenv("GITHUB_REPOSITORY") ?: supportProp("GITHUB_REPO")).replace("\"", "\\\"")
         buildConfigField("String", "GITHUB_REPO", "\"$ghRepo\"")
+        buildConfigField("String", "LOG_WEBHOOK_URL", "\"${supportProp("LOG_WEBHOOK_URL")}\"")
     }
 
     if (hasReleaseSigning) {

@@ -40,4 +40,11 @@
     <string name="pref_check_updates_sub">البحث عن إصدار أحدث على GitHub Releases</string>
     <string name="checking_updates">جاري التحقق من GitHub Releases…</string>
     <string name="up_to_date">أنت تستخدم أحدث إصدار (v%s)</string>
+    <string name="pref_push_logs">إرسال السجلات للمطور</string>
+    <string name="pref_push_logs_sub">إرسال سجل الأخطاء المنقّح ونوع الهاتف عند الإبلاغ عن مشكلة</string>
+    <string name="push_logs_confirm">هل تريد إرسال سجل التشخيص المنقّح وإصدار التطبيق ونوع الهاتف إلى المطور؟ يتم حذف الروابط الشخصية.</string>
+    <string name="action_send">إرسال</string>
+    <string name="push_logs_sending">جاري إرسال السجل…</string>
+    <string name="push_logs_ok">تم إرسال السجل — شكراً لك!</string>
+    <string name="push_logs_fail">تعذر إرسال السجل — تحقق من الاتصال</string>
 </resources>

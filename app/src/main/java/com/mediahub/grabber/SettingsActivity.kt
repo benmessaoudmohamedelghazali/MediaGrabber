@@ -13,6 +13,7 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
 import com.mediahub.grabber.databinding.ActivitySettingsBinding
 import com.mediahub.grabber.engine.AppUpdater
+import com.mediahub.grabber.engine.LogReporter
 import com.mediahub.grabber.ui.LiquidGlass
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -46,7 +47,7 @@ class SettingsActivity : AppCompatActivity() {
         LiquidGlass.attachPressSpring(
             b.back, b.rowFolder, b.rowFolderReset, b.rowAsk, b.rowClip,
             b.rowHistory, b.rowMp3, b.rowWifiOnly, b.rowEmbedSubs, b.rowEmbedThumb,
-            b.rowSponsorBlock, b.rowCache, b.rowEngine, b.rowSpeedTest, b.rowCheckUpdates, b.btnDonate
+            b.rowSponsorBlock, b.rowCache, b.rowEngine, b.rowSpeedTest, b.rowPushLogs, b.rowCheckUpdates, b.btnDonate
         )
 
         b.rowTheme.setOnClickListener { showThemePicker() }
@@ -89,6 +90,8 @@ class SettingsActivity : AppCompatActivity() {
             render()
         }
         b.rowEngine.setOnClickListener { showEngineInfo() }
+        b.rowPushLogs.visibility = if (LogReporter.isConfigured) View.VISIBLE else View.GONE
+        b.rowPushLogs.setOnClickListener { confirmPushLogs() }
         b.rowCheckUpdates.setOnClickListener { checkUpdates() }
         b.version.setOnClickListener { checkUpdates() }
 
@@ -101,6 +104,22 @@ class SettingsActivity : AppCompatActivity() {
         renderSpeedTest()
         renderDonation()
         render()
+    }
+
+    private fun confirmPushLogs() {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.pref_push_logs)
+            .setMessage(R.string.push_logs_confirm)
+            .setPositiveButton(R.string.action_send) { _, _ ->
+                toast(getString(R.string.push_logs_sending))
+                lifecycleScope.launch {
+                    LogReporter.pushLog(applicationContext)
+                        .onSuccess { toast(getString(R.string.push_logs_ok)) }
+                        .onFailure { toast(getString(R.string.push_logs_fail)) }
+                }
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
     }
 
     private fun checkUpdates() {

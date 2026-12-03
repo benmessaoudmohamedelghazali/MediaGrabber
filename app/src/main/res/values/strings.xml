@@ -40,4 +40,11 @@
     <string name="pref_check_updates_sub">Check GitHub Releases for a newer version of Media Grabber</string>
     <string name="checking_updates">Checking GitHub Releases…</string>
     <string name="up_to_date">You are on the latest version (v%s)</string>
+    <string name="pref_push_logs">Push logs to developer</string>
+    <string name="pref_push_logs_sub">Send redacted error logs and device model when reporting a bug</string>
+    <string name="push_logs_confirm">Send your redacted diagnostic log, app version, and phone model to the developer? Personal links and files are stripped.</string>
+    <string name="action_send">Send</string>
+    <string name="push_logs_sending">Sending diagnostic log…</string>
+    <string name="push_logs_ok">Diagnostic log sent — thank you!</string>
+    <string name="push_logs_fail">Could not send log — check your connection</string>
 </resources>

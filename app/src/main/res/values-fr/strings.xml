@@ -40,4 +40,11 @@
     <string name="pref_check_updates_sub">Rechercher une nouvelle version sur GitHub Releases</string>
     <string name="checking_updates">Recherche sur GitHub Releases…</string>
     <string name="up_to_date">Vous utilisez la dernière version (v%s)</string>
+    <string name="pref_push_logs">Envoyer les journaux au développeur</string>
+    <string name="pref_push_logs_sub">Envoyer les erreurs anonymisées et le modèle du téléphone pour un bug</string>
+    <string name="push_logs_confirm">Envoyer le journal anonymisé, la version et le modèle du téléphone ? Aucun lien personnel n'est inclus.</string>
+    <string name="action_send">Envoyer</string>
+    <string name="push_logs_sending">Envoi du journal…</string>
+    <string name="push_logs_ok">Journal envoyé — merci !</string>
+    <string name="push_logs_fail">Échec de l'envoi — vérifiez votre connexion</string>
 </resources>
