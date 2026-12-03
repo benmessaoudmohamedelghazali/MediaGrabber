@@ -262,7 +262,7 @@ fn plan(i: &PlanIn) -> PlanOut {
                     "--file-allocation=none --allow-overwrite=true --auto-file-renaming=false ",
                     "--max-tries=10 --retry-wait=1 --console-log-level=warn --summary-interval=1 ",
                     "--connect-timeout=10 --timeout=10 --lowest-speed-limit=1 --enable-http-pipelining=true ",
-                    "--http-accept-gzip=true --async-dns=true --disk-cache=32M"
+                    "--http-accept-gzip=true --async-dns=false --disk-cache=32M"
                 ),
                 c = conn,
                 ms = ARIA_MIN_SPLIT
@@ -445,5 +445,18 @@ mod tests {
         });
         let dargs = p.args.iter().find(|a| a[0] == "--downloader-args").unwrap();
         assert!(dargs[1].contains("-x 10"), "4 jobs -> 10 conns each: {}", dargs[1]);
+    }
+}
+
+#[cfg(test)]
+mod android_dns_regression {
+    use super::*;
+    #[test]
+    fn aria_uses_system_dns_instead_of_forcing_async_resolver() {
+        let input: PlanIn = serde_json::from_str(r#"{"kind":"video","ffmpeg":true,"aria2":true,"aria2_path":"/data/libaria2c.so"}"#).unwrap();
+        let output = plan(&input);
+        let args = output.args.iter().find(|a| a[0] == "--downloader-args").unwrap();
+        assert!(args[1].contains("--async-dns=false"));
+        assert!(!args[1].contains("--async-dns=true"));
     }
 }

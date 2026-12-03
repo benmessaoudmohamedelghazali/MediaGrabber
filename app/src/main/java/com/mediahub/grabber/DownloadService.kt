@@ -174,18 +174,7 @@ class DownloadService : Service() {
         }
     }
 
-    private fun dropAria2(args: List<Pair<String, String>>): List<Pair<String, String>> {
-        val out = ArrayList<Pair<String, String>>(args.size)
-        for (a in args) {
-            if (a.first == "--downloader" || a.first == "--downloader-args" ||
-                a.first == "--max-downloads"
-            ) continue
-            out += a
-        }
-        out += "-N" to "32"
-        out += "--concurrent-fragments" to "32"
-        return out
-    }
+    private data class DownloadAttempt(val success: Boolean, val usedAria2: Boolean, val ariaExitCode: Int? = null)
 
     private fun runJob(job: Job) {
         if (JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status != JobStatus.RUNNING) return
@@ -197,16 +186,25 @@ class DownloadService : Service() {
 
         var attempt = 0
         var success = false
+        var forceBuiltin = false
         while (attempt < 2 && !success) {
             attempt++
             val st = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status
             if (st != JobStatus.RUNNING) return
-            success = tryDownload(job, dir)
+            val result = tryDownload(job, dir, forceBuiltin)
+            success = result.success
             val stAfter = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status
             if (stAfter != JobStatus.RUNNING) return
             if (!success && attempt == 1) {
-                notify("Retrying", "${job.title} — clearing partial files", 0, true)
+                forceBuiltin = DownloadRecovery.shouldUseBuiltin(result.usedAria2, result.ariaExitCode)
+                if (forceBuiltin) {
+                    Diag.add("download", "aria2 code ${result.ariaExitCode}; retrying this job with built-in downloader")
+                    notify("Retrying with built-in downloader", job.title, 0, true)
+                } else notify("Retrying", "${job.title} — clearing partial files", 0, true)
                 cleanPartials(dir)
+                JobQueue.update(job.id) {
+                    if (it.status == JobStatus.RUNNING) it.copy(progress = 0f, eta = "", speed = "") else it
+                }
             }
         }
 
@@ -288,7 +286,7 @@ class DownloadService : Service() {
         )
     }
 
-    private fun tryDownload(job: Job, dir: File): Boolean {
+    private fun tryDownload(job: Job, dir: File, forceBuiltin: Boolean): DownloadAttempt {
         check(job.audioFormat != "mp3" || Ytdlp.ffmpegReady) {
             "MP3 conversion needs FFmpeg. Restart the app and retry after engine setup completes."
         }
@@ -310,8 +308,8 @@ class DownloadService : Service() {
             limitRate = Prefs.speedLimitBps(this),
             avoidThrottling = Prefs.avoidThrottling(this)
         )
-        val args = if (SpeedTest.chosen(this) == SpeedTest.Engine.NATIVE)
-            dropAria2(plan.args)
+        val args = if (forceBuiltin || SpeedTest.chosen(this) == SpeedTest.Engine.NATIVE)
+            DownloadRecovery.builtinArgs(plan.args, (32 / Prefs.parallelDownloads(this).coerceIn(1, 10)).coerceAtLeast(3))
         else plan.args
         val args2 = args.ifEmpty { job.extraArgs }
         val ca = File(noBackupFilesDir, "youtubedl-android/packages/python/usr/etc/tls/cert.pem")
@@ -343,8 +341,9 @@ class DownloadService : Service() {
             req.addOption("--sponsorblock-remove", "default")
         }
 
+        val usedAria2 = args2.any { it.first == "--downloader" && it.second == Ytdlp.aria2Path && it.second.isNotEmpty() }
         val startedAt = System.currentTimeMillis()
-        Diag.add("download", "job ${job.id.take(8)} starting; aria2=${args.any { it.first == "--downloader" }}")
+        Diag.add("download", "job ${job.id.take(8)} starting; engine=${if (usedAria2) "aria2" else "built-in"}")
         return try {
             YoutubeDL.getInstance().execute(req, "job-${job.id}") { progress, eta, line ->
                 val speed = DownloadTelemetry.speed(line.orEmpty())
@@ -358,14 +357,15 @@ class DownloadService : Service() {
                 kotlin.Unit
             }
             Diag.add("download", "job ${job.id.take(8)} completed in ${System.currentTimeMillis() - startedAt}ms")
-            true
+            JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = null) else it }
+            DownloadAttempt(true, usedAria2)
         } catch (e: Exception) {
-            val detail = (e.message ?: e.javaClass.simpleName)
-                .replace(Regex("https?://\\S+"), "[link]")
+            val exitCode = DownloadRecovery.ariaExitCode(e.message)
+            val detail = DiagnosticRedaction.redact(e.message ?: e.javaClass.simpleName)
                 .replace('\n', ' ').take(350)
             Diag.add("download", "job ${job.id.take(8)} failed after ${System.currentTimeMillis() - startedAt}ms: $detail")
-            JobQueue.update(job.id) { it.copy(error = detail) }
-            false
+            JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = detail) else it }
+            DownloadAttempt(false, usedAria2, exitCode)
         }
     }
 

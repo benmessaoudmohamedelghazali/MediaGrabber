@@ -39,9 +39,10 @@ object Native {
     fun normalizeAriaArgs(raw: String): String {
         if (!raw.startsWith("aria2c:")) return raw
         return raw
+            .replace("--async-dns=true", "--async-dns=false")
             .replace("--max-tries=10", "--max-tries=10")
             .replace("--enable-http-pipelining=true--max-http-request-headers=0",
-                "--enable-http-pipelining=true --http-accept-gzip=true --async-dns=true")
+                "--enable-http-pipelining=true --http-accept-gzip=true --async-dns=false")
             .replace("--max-http-request-headers=0", "")
             .replace("-k 4M --min-split-size=4M", "-k 1M --min-split-size=1M --stream-piece-selector=geom --optimize-concurrent-downloads=true")
             .replace(Regex("""\s+"""), " ")
@@ -204,7 +205,7 @@ object Native {
                     "--file-allocation=none --allow-overwrite=true --auto-file-renaming=false " +
                     "--max-tries=10 --retry-wait=1 --console-log-level=warn --summary-interval=1 " +
                     "--connect-timeout=10 --timeout=10 --lowest-speed-limit=1 --enable-http-pipelining=true " +
-                    "--http-accept-gzip=true --async-dns=true --disk-cache=32M"
+                    "--http-accept-gzip=true --async-dns=false --disk-cache=32M"
             )
             add("--max-downloads", parallel.coerceAtLeast(1).toString())
         } else {

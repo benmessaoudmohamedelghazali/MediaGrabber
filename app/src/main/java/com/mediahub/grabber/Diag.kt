@@ -29,7 +29,7 @@ object Diag {
         return try {
             block().also { add(tag, "ok in ${System.currentTimeMillis() - t0}ms") }
         } catch (e: Throwable) {
-            add(tag, "FAILED after ${System.currentTimeMillis() - t0}ms: ${e.message?.take(160)}")
+            add(tag, "FAILED after ${System.currentTimeMillis() - t0}ms: ${(e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName).take(160)}")
             throw e
         }
     }

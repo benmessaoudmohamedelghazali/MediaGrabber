@@ -99,7 +99,7 @@ object SpeedTest {
             val caArg = if (ca.isFile) " --ca-certificate=${ca.absolutePath}" else ""
             req.addOption(
                 "--downloader-args",
-                "aria2c:-x 16 -s 16 -k 1M --min-split-size=1M --stream-piece-selector=geom --file-allocation=none --console-log-level=error --summary-interval=1 --show-console-readout=true$caArg"
+                "aria2c:-x 16 -s 16 -k 1M --min-split-size=1M --stream-piece-selector=geom --file-allocation=none --async-dns=false --console-log-level=error --summary-interval=1 --show-console-readout=true$caArg"
             )
         } else {
             req.addOption("--concurrent-fragments", "16")

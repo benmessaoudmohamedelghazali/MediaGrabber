@@ -22,6 +22,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private lateinit var b: ActivitySettingsBinding
     @Volatile private var testingSpeed = false
+    private var runningDiagnostics = false
 
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -211,11 +212,53 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun showEngineInfo() {
         val text = Diag.dump(this)
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle("Diagnostics")
+        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("Engine details")
             .setMessage(text)
             .setPositiveButton("Close", null)
+            .setNegativeButton("Copy log") { _, _ -> copy("Diagnostic log", text) }
+        if (BuildConfig.DEBUG) {
+            dialog.setNeutralButton("Run diagnostics") { _, _ -> confirmDeveloperDiagnostics() }
+        }
+        dialog.show()
+    }
+
+    private fun confirmDeveloperDiagnostics() {
+        if (!BuildConfig.DEBUG || runningDiagnostics) return
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("Developer self-checks")
+            .setMessage("Runs local engine initialization, executable, planner, queue-codec, storage and security-policy checks. No media is downloaded or published. This is not the full CI test suite and cannot guarantee that downloads work. First engine setup may take a moment.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Run checks") { _, _ -> runDeveloperDiagnostics() }
             .show()
+    }
+
+    private fun runDeveloperDiagnostics() {
+        if (!BuildConfig.DEBUG || runningDiagnostics) return
+        runningDiagnostics = true
+        val progress = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("Developer self-checks")
+            .setMessage("Running local checks…")
+            .setCancelable(false)
+            .show()
+        lifecycleScope.launch {
+            try {
+                val report = withContext(Dispatchers.IO) {
+                    DeveloperDiagnostics.run(applicationContext)
+                }
+                if (!isFinishing && !isDestroyed) {
+                    com.google.android.material.dialog.MaterialAlertDialogBuilder(this@SettingsActivity)
+                        .setTitle("Self-check results")
+                        .setMessage(report)
+                        .setPositiveButton("Close", null)
+                        .setNegativeButton("Copy results") { _, _ -> copy("Developer self-checks", report) }
+                        .show()
+                }
+            } finally {
+                runningDiagnostics = false
+                progress.dismiss()
+            }
+        }
     }
 
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
