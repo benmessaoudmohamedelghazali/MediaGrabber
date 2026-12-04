@@ -15,9 +15,9 @@ import java.net.URI
 /**
  * Pure-Kotlin multi-client YouTube Innertube extractor (~250-600 ms, zero CPython startup).
  *
- * Cascades through `ANDROID_VR` -> `IOS` -> `TVHTML5_SIMPLY_EMBEDDED_PLAYER` with
- * cached `visitorData` and explicit `X-YouTube-Client-*` headers, and populates
- * `DirectStreamCache` so downloads can run directly on `libaria2c.so`.
+ * Cascades through `ANDROID` -> `MWEB` -> `WEB_EMBEDDED_PLAYER` using cached
+ * `visitorData` plus integrated-browser YouTube cookies (when present) to bypass
+ * bot-check prompts, and populates `DirectStreamCache` for direct `libaria2c.so` downloads.
  */
 object NativeYouTubeExtractor {
 
@@ -40,24 +40,24 @@ object NativeYouTubeExtractor {
 
     private val CLIENTS = listOf(
         ClientSpec(
-            name = "ANDROID_VR",
-            version = "1.60.19",
-            headerId = "28",
-            userAgent = "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
-            extraClientFields = mapOf("androidSdkVersion" to 32)
+            name = "ANDROID",
+            version = "20.10.38",
+            headerId = "3",
+            userAgent = "com.google.android.youtube/20.10.38 (Linux; U; Android 15; en_US) gzip",
+            extraClientFields = mapOf("androidSdkVersion" to 35, "osName" to "Android", "osVersion" to "15")
         ),
         ClientSpec(
-            name = "IOS",
-            version = "19.45.4",
-            headerId = "5",
-            userAgent = "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)",
-            extraClientFields = mapOf("deviceModel" to "iPhone16,2", "osVersion" to "18.1.0.22B83")
+            name = "MWEB",
+            version = "2.20260101.00.00",
+            headerId = "2",
+            userAgent = "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+            extraClientFields = mapOf("platform" to "MOBILE")
         ),
         ClientSpec(
-            name = "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
-            version = "2.0",
-            headerId = "85",
-            userAgent = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version",
+            name = "WEB_EMBEDDED_PLAYER",
+            version = "1.20260101.00.00",
+            headerId = "56",
+            userAgent = "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
             extraClientFields = emptyMap(),
             embedUrl = "https://www.youtube.com/"
         )
@@ -65,9 +65,10 @@ object NativeYouTubeExtractor {
 
     suspend fun extract(url: String): MediaInfo? = withContext(Dispatchers.IO) {
         val videoId = Ytdlp.youtubeId(url) ?: return@withContext null
-        val visitor = getOrFetchVisitorData()
+        val cookie = readBrowserCookie(url)
+        val visitor = getOrFetchVisitorData(cookie)
         for (client in CLIENTS) {
-            val info = runCatching { fetchPlayer(videoId, url, client, visitor) }
+            val info = runCatching { fetchPlayer(videoId, url, client, visitor, cookie) }
                 .onFailure { Diag.add("native-yt", "${client.name} error: ${it.javaClass.simpleName}: ${it.message}") }
                 .getOrNull()
             if (info != null && info.hasFormats) return@withContext info
@@ -75,7 +76,14 @@ object NativeYouTubeExtractor {
         null
     }
 
-    private fun getOrFetchVisitorData(): String? {
+    private fun readBrowserCookie(url: String): String? = runCatching {
+        val cm = android.webkit.CookieManager.getInstance()
+        (cm?.getCookie("https://www.youtube.com") ?: cm?.getCookie(url))
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
+    private fun getOrFetchVisitorData(cookie: String?): String? {
         val now = System.currentTimeMillis()
         cachedVisitorData?.let { if (now - visitorFetchedAt < 30 * 60 * 1000L) return it }
         return runCatching {
@@ -86,6 +94,7 @@ object NativeYouTubeExtractor {
                 connectTimeout = 2000
                 readTimeout = 2500
                 setRequestProperty("Content-Type", "application/json")
+                if (!cookie.isNullOrBlank()) setRequestProperty("Cookie", cookie)
             }
             try {
                 conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
@@ -104,7 +113,13 @@ object NativeYouTubeExtractor {
         }.getOrNull()
     }
 
-    private fun fetchPlayer(videoId: String, sourceUrl: String, client: ClientSpec, visitorData: String?): MediaInfo? {
+    private fun fetchPlayer(
+        videoId: String,
+        sourceUrl: String,
+        client: ClientSpec,
+        visitorData: String?,
+        cookie: String?
+    ): MediaInfo? {
         val clientObj = JSONObject().apply {
             put("clientName", client.name)
             put("clientVersion", client.version)
@@ -140,8 +155,13 @@ object NativeYouTubeExtractor {
             setRequestProperty("User-Agent", client.userAgent)
             setRequestProperty("X-YouTube-Client-Name", client.headerId)
             setRequestProperty("X-YouTube-Client-Version", client.version)
+            setRequestProperty("Origin", "https://www.youtube.com")
+            setRequestProperty("Referer", "https://www.youtube.com/watch?v=$videoId")
             if (!visitorData.isNullOrBlank()) {
                 setRequestProperty("X-Goog-Visitor-Id", visitorData)
+            }
+            if (!cookie.isNullOrBlank()) {
+                setRequestProperty("Cookie", cookie)
             }
         }
         return try {
@@ -159,7 +179,7 @@ object NativeYouTubeExtractor {
                 Diag.add("native-yt", "${client.name} status=$status $reason".trim())
                 return null
             }
-            parsePlayerJson(videoId, root, sourceUrl, client.userAgent)
+            parsePlayerJson(videoId, root, sourceUrl, client.userAgent, cookie)
         } finally {
             conn.disconnect()
         }
@@ -170,7 +190,8 @@ object NativeYouTubeExtractor {
         videoId: String,
         root: JSONObject,
         sourceUrl: String? = null,
-        userAgent: String = CLIENTS[0].userAgent
+        userAgent: String = CLIENTS[0].userAgent,
+        cookie: String? = null
     ): MediaInfo? {
         val status = root.optJSONObject("playabilityStatus")?.optString("status")
         if (status != "OK") return null
@@ -181,8 +202,8 @@ object NativeYouTubeExtractor {
         val streaming = root.optJSONObject("streamingData") ?: return null
         val videos = LinkedHashMap<String, FormatRow>()
         val audios = LinkedHashMap<String, FormatRow>()
-        val videoUrls = LinkedHashMap<String, Pair<String, String>>() // formatId -> (url, ext)
-        val audioUrls = LinkedHashMap<String, Pair<String, String>>() // formatId -> (url, ext)
+        val videoUrls = LinkedHashMap<String, Pair<String, String>>()
+        val audioUrls = LinkedHashMap<String, Pair<String, String>>()
         var bestAudioUrl: String? = null
         var bestAudioScore = -1L
 
@@ -268,7 +289,10 @@ object NativeYouTubeExtractor {
         val thumb = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
 
         if (!sourceUrl.isNullOrBlank()) {
-            val headers = mapOf("User-Agent" to userAgent)
+            val headers = buildMap {
+                put("User-Agent", userAgent)
+                if (!cookie.isNullOrBlank()) put("Cookie", cookie)
+            }
             val candidates = mutableListOf<DirectStreamCache.StreamCandidate>()
             for (v in videos.values) {
                 val (vUrl, ext) = videoUrls[v.formatId] ?: continue
