@@ -82,6 +82,9 @@ class MainActivity : AppCompatActivity() {
         LiquidGlass.entranceFadeSlide(b.inputCard, 40L)
 
         askNotifications()
+        if (savedInstanceState == null && !Prefs.telegramPromptDismissed(this)) {
+            b.root.post { showTelegramGroupPopup() }
+        }
         JobQueue.load(this)
         if (JobQueue.queued().isNotEmpty()) DownloadService.start(this)
 
@@ -651,4 +654,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    private fun showTelegramGroupPopup() {
+        if (isFinishing || isDestroyed || Prefs.telegramPromptDismissed(this)) return
+        MaterialAlertDialogBuilder(this)
+            .setIcon(R.drawable.ic_telegram)
+            .setTitle(R.string.telegram_popup_title)
+            .setMessage(R.string.telegram_popup_msg)
+            .setPositiveButton(R.string.telegram_join) { _, _ ->
+                Prefs.setTelegramPromptDismissed(this, true)
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/+kYblzpqdS5Y5MWJk")))
+                }
+            }
+            .setNegativeButton(R.string.telegram_never_ask) { _, _ ->
+                Prefs.setTelegramPromptDismissed(this, true)
+            }
+            .show()
+    }
 }

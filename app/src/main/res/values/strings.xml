@@ -51,4 +51,10 @@
     <string name="engine_aria2">aria2c (16x parallel · fastest)</string>
     <string name="engine_builtin">Built-in (compatibility mode)</string>
     <string name="engine_auto">Auto (use Speed test result)</string>
+    <string name="telegram_popup_title">Join our Telegram group</string>
+    <string name="telegram_popup_msg">Get update alerts, report bugs, and share feedback with the Media Grabber community.</string>
+    <string name="telegram_join">Join</string>
+    <string name="telegram_never_ask">Never ask</string>
+    <string name="pref_telegram">Telegram community group</string>
+    <string name="pref_telegram_sub">Updates, help, and bug reports</string>
 </resources>

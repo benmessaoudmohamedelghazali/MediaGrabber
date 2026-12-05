@@ -47,7 +47,7 @@ class SettingsActivity : AppCompatActivity() {
         LiquidGlass.attachPressSpring(
             b.back, b.rowFolder, b.rowFolderReset, b.rowAsk, b.rowClip,
             b.rowHistory, b.rowMp3, b.rowWifiOnly, b.rowEmbedSubs, b.rowEmbedThumb,
-            b.rowSponsorBlock, b.rowCache, b.rowEngine, b.rowEngineMode, b.rowSpeedTest, b.rowPushLogs, b.rowCheckUpdates, b.btnDonate
+            b.rowSponsorBlock, b.rowCache, b.rowEngine, b.rowEngineMode, b.rowSpeedTest, b.rowPushLogs, b.rowTelegram, b.rowCheckUpdates, b.btnDonate
         )
 
         b.rowTheme.setOnClickListener { showThemePicker() }
@@ -92,6 +92,9 @@ class SettingsActivity : AppCompatActivity() {
         b.rowEngine.setOnClickListener { showEngineInfo() }
         b.rowPushLogs.visibility = if (LogReporter.isConfigured) View.VISIBLE else View.GONE
         b.rowPushLogs.setOnClickListener { confirmPushLogs() }
+        b.rowTelegram.setOnClickListener {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/+kYblzpqdS5Y5MWJk")))
+        }
         b.rowCheckUpdates.setOnClickListener { checkUpdates() }
         b.version.setOnClickListener { checkUpdates() }
 

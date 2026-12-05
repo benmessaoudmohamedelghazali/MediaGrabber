@@ -51,4 +51,10 @@
     <string name="engine_aria2">aria2c (16 اتصالاً متوازياً · الأسرع)</string>
     <string name="engine_builtin">المدمج (وضع التوافق)</string>
     <string name="engine_auto">تلقائي (حسب اختبار السرعة)</string>
+    <string name="telegram_popup_title">انضم إلى مجموعتنا على تيليجرام</string>
+    <string name="telegram_popup_msg">احصل على إشعارات التحديثات، وأبلغ عن المشاكل، وتواصل مع مجتمع Media Grabber.</string>
+    <string name="telegram_join">انضمام</string>
+    <string name="telegram_never_ask">عدم السؤال مجدداً</string>
+    <string name="pref_telegram">مجموعة تيليجرام</string>
+    <string name="pref_telegram_sub">التحديثات والمساعدة والإبلاغ عن الأعطال</string>
 </resources>
