@@ -96,4 +96,5 @@ Media saved by this app will appear here. Try another filter if you already have
     <string name="exact_loading">Finding real formats… presets remain usable</string>
     <string name="exact_retry">Could not load formats · tap to retry</string>
     <string name="action_back">Back</string>
+    <string name="delete_wait">Wait for this download to finish, or cancel it before deleting its saved files.</string>
 </resources>

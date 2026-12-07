@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.5.0 — My Gallery & reliable audio
+- Dedicated app-only Gallery with persistent per-file catalog independent of history retention; date grouping, video/audio/favorites filters, search, four sorts, grid/list, local thumbnails, play/share/details. Preferences are remembered.
+- Separate remove-history-only and confirmed device-delete actions. Exact saved content URIs; SAF/MediaStore permission consent; records retained on denial/error; no broad media-read permission or device-wide scan. Legacy migration covers retained known URIs only.
+- Automatic real-format refinement in picker, popup and confirmation screen, shared work/native result reuse, correct source codecs, preserved selection. Presets stay usable without waiting.
+- Pause-aware silent-engine stop guard and canceled-library classification. Post-processing errors do not trigger downloader switching/redownload.
+- Enforced MP3 request arguments plus local conversion safety net. Optional cover art is embedded locally after conversion; failed artwork retains media with a warning, never triggers another network download. Covers/sidecars/hidden intermediates are not published.
+- Short bounded transitions and reduced-motion setting; honors system animations, low-RAM and battery-saver modes.
+- Android6 expansion canceled: min29/target34/ARM64, package/signer and R8-off policy unchanged. Phone acceptance and measured speed/frame-rate comparisons remain pending.
+
 ## v3.4.0 — Bounded extraction and reliable direct transfers
 - Expiry-aware bounded direct-stream cache with conservative exact-quality routing; unsupported selectors retain yt-dlp fallback.
 - Supervised aria2/FFmpeg processes, pause-preserved staging, identity-checked partials and intermediate publication filtering.

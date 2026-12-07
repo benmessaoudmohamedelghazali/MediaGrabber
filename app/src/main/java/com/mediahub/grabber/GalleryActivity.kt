@@ -122,7 +122,7 @@ class GalleryActivity : AppCompatActivity() {
         lifecycleScope.launch {
             runCatching { withContext(Dispatchers.IO) { MediaCatalog.backfill(this@GalleryActivity, JobQueue.jobs.value) } }
                 .onFailure { Toast.makeText(this@GalleryActivity, R.string.catalog_failed, Toast.LENGTH_LONG).show() }
-            images.evictAll(); render()
+            images.evictAll(); adapter.notifyDataSetChanged(); render()
         }
     }
     private fun updateLayout() {

@@ -96,4 +96,5 @@ Les fichiers enregistrés par cette application apparaîtront ici. Essayez un au
     <string name="exact_loading">Recherche des formats… préréglages disponibles</string>
     <string name="exact_retry">Formats indisponibles · réessayer</string>
     <string name="action_back">Retour</string>
+    <string name="delete_wait">Attendez la fin du téléchargement ou annulez-le avant de supprimer ses fichiers.</string>
 </resources>

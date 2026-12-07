@@ -17,7 +17,7 @@ object MediaSaver {
     fun publish(ctx: Context, src: File, kind: Kind): Uri? {
         if (!src.exists() || src.length() == 0L) return null
         val resolver = ctx.contentResolver
-        val mime = guessMime(src) ?: "application/octet-stream"
+        val mime = guessMime(src, kind) ?: "application/octet-stream"
         val isAudio = mime.startsWith("audio/")
         val collection = if (isAudio)
             MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
@@ -45,8 +45,9 @@ object MediaSaver {
         return null
     }
 
-    fun guessMime(f: File): String? {
+    fun guessMime(f: File, kind: Kind? = null): String? {
         val ext = f.extension.lowercase()
+        if (ext == "webm" && kind == Kind.AUDIO) return "audio/webm"
         return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
             ?: when (ext) {
                 "m4a" -> "audio/mp4"

@@ -75,7 +75,7 @@ object MediaCatalog {
         if (mutable.value.any { it.id == id }) return
         val type = mime?.takeIf { it.startsWith("audio/") || it.startsWith("video/") }
             ?: if (job.kind == Kind.AUDIO) "audio/*" else "video/*"
-        commit(ctx, mutable.value + SavedMedia(id, job.id, uri, job.title, name, type, bytes,
+        commit(ctx, mutable.value + SavedMedia(id, job.id, uri, name.substringBeforeLast('.').ifBlank { job.title }, name, type, bytes,
             System.currentTimeMillis(), job.favorite))
     }
     @Synchronized fun backfill(ctx: Context, jobs: List<Job>) {

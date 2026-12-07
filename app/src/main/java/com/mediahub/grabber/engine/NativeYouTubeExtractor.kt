@@ -171,6 +171,7 @@ object NativeYouTubeExtractor {
         val streaming = root.optJSONObject("streamingData") ?: return null
         val videos = LinkedHashMap<String, FormatRow>()
         val audios = LinkedHashMap<String, FormatRow>()
+        val codecs = mutableMapOf<String, List<String>>()
         val videoUrls = LinkedHashMap<String, Pair<String, String>>()
         val audioUrls = LinkedHashMap<String, Pair<String, String>>()
         var bestAudioUrl: String? = null
@@ -187,6 +188,7 @@ object NativeYouTubeExtractor {
                 val itag = f.optInt("itag", 0)
                 if (itag <= 0) continue
                 val mime = f.optString("mimeType")
+                codecs[itag.toString()] = mime.substringAfter("codecs=\"", "").substringBefore('"').split(',').map { it.trim() }
                 val size = f.optString("contentLength").toLongOrNull() ?: 0L
                 val bitrate = f.optLong("bitrate", 0L)
 
@@ -310,8 +312,8 @@ object NativeYouTubeExtractor {
                     val realExt = (if (r.kind == Kind.AUDIO) audioUrls[r.formatId] else videoUrls[r.formatId])?.second ?: "mp4"
                     put("ext", realExt)
                     put("height", r.height); put("fps", r.fps)
-                    put("vcodec", if (r.kind == Kind.VIDEO) "avc1" else "none")
-                    put("acodec", if (r.kind == Kind.AUDIO || r.progressive) "mp4a" else "none")
+                    put("vcodec", if (r.kind == Kind.VIDEO) codecs[r.formatId]?.firstOrNull().orEmpty().ifBlank { "video" } else "none")
+                    put("acodec", if (r.kind == Kind.AUDIO) codecs[r.formatId]?.firstOrNull().orEmpty().ifBlank { "audio" } else if (r.progressive) codecs[r.formatId]?.getOrNull(1).orEmpty().ifBlank { "audio" } else "none")
                     put("abr", if (r.kind == Kind.AUDIO) r.score else 0)
                     put("tbr", r.score)
                     if (r.size > 0) put("filesize", r.size)

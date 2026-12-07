@@ -277,7 +277,7 @@ class DownloadService : Service() {
                 totalBytes += f.length()
                 saved++
                 // Persist EVERY output independently of history retention before removing staging.
-                MediaCatalog.record(this, job, uri.toString(), f.name, f.length(), MediaSaver.guessMime(f))
+                MediaCatalog.record(this, job, uri.toString(), f.name, f.length(), MediaSaver.guessMime(f, job.kind))
                 runCatching { f.delete() }
             }
         }

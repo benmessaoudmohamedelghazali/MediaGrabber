@@ -96,4 +96,5 @@
     <string name="exact_loading">جارٍ البحث عن الصيغ… الخيارات المسبقة متاحة</string>
     <string name="exact_retry">تعذّر تحميل الصيغ · اضغط للمحاولة</string>
     <string name="action_back">رجوع</string>
+    <string name="delete_wait">انتظر اكتمال التنزيل أو ألغِه قبل حذف ملفاته المحفوظة.</string>
 </resources>

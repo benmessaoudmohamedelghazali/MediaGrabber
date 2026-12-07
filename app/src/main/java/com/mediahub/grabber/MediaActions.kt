@@ -32,7 +32,8 @@ class MediaActions(private val host: AppCompatActivity, state: Bundle?) {
     fun history(job: Job) {
         if (!job.isFinished || busy) return
         host.lifecycleScope.launch {
-            withContext(Dispatchers.IO) { MediaCatalog.backfill(host, JobQueue.jobs.value) }
+            try { withContext(Dispatchers.IO) { MediaCatalog.backfill(host, JobQueue.jobs.value) } }
+            catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; toast(R.string.catalog_failed); return@launch }
             val entries = MediaCatalog.items.value.filter { it.jobId == job.id }
             val choices = if (entries.isEmpty()) arrayOf(host.getString(R.string.history_remove)) else
                 arrayOf(host.getString(R.string.history_remove), host.getString(R.string.media_delete))
@@ -56,7 +57,10 @@ class MediaActions(private val host: AppCompatActivity, state: Bundle?) {
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }, host.getString(R.string.media_share)))
                 }.onFailure { toast(R.string.media_unavailable) }
-                2 -> host.lifecycleScope.launch(Dispatchers.IO) { MediaCatalog.favorite(host, item.id) }
+                2 -> host.lifecycleScope.launch {
+                    runCatching { withContext(Dispatchers.IO) { MediaCatalog.favorite(host, item.id) } }
+                        .onFailure { toast(R.string.catalog_failed) }
+                }
                 3 -> MaterialAlertDialogBuilder(host).setTitle(R.string.media_details)
                     .setMessage("${item.name}\n${item.mime}\n${human(item.bytes)}\n${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(item.savedAt))}")
                     .setPositiveButton(android.R.string.ok, null).show()
@@ -74,6 +78,9 @@ class MediaActions(private val host: AppCompatActivity, state: Bundle?) {
     }
     private fun confirm(items: List<SavedMedia>) {
         if (busy) return
+        if (items.any { entry -> JobQueue.jobs.value.any { it.id == entry.jobId && !it.isFinished } }) {
+            toast(R.string.delete_wait); return
+        }
         MaterialAlertDialogBuilder(host).setTitle(R.string.media_delete)
             .setMessage(host.getString(R.string.delete_confirmation, items.size))
             .setNegativeButton(android.R.string.cancel, null)
@@ -93,7 +100,10 @@ class MediaActions(private val host: AppCompatActivity, state: Bundle?) {
         return try {
             val deleted = if (DocumentsContract.isDocumentUri(host, uri)) DocumentsContract.deleteDocument(resolver, uri)
                 else resolver.delete(uri, null, null) > 0
-            if (deleted || missing(item)) Result.Deleted else Result.Failed
+            if (deleted || missing(item)) Result.Deleted
+            else if (Build.VERSION.SDK_INT >= 30 && uri.authority == MediaStore.AUTHORITY)
+                Result.Consent(MediaStore.createDeleteRequest(resolver, listOf(uri)))
+            else Result.Failed
         } catch (e: RecoverableSecurityException) {
             Result.Consent(e.userAction.actionIntent)
         } catch (e: SecurityException) {
@@ -105,7 +115,7 @@ class MediaActions(private val host: AppCompatActivity, state: Bundle?) {
         } catch (_: Exception) { Result.Failed }
     }
     private fun missing(item: SavedMedia): Boolean = try {
-        host.contentResolver.query(Uri.parse(item.uri), arrayOf("_id"), null, null, null)?.use { it.count == 0 } ?: false
+        host.contentResolver.query(Uri.parse(item.uri), arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { it.count == 0 } ?: false
     } catch (_: java.io.FileNotFoundException) { true }
       catch (_: Exception) { false }
 
@@ -118,6 +128,9 @@ class MediaActions(private val host: AppCompatActivity, state: Bundle?) {
                 while (pending.isNotEmpty()) {
                     val item = MediaCatalog.items.value.firstOrNull { it.id == pending.first() }
                     if (item == null) { pending.removeAt(0); continue }
+                    if (JobQueue.jobs.value.any { it.id == item.jobId && !it.isFinished }) {
+                        pending.clear(); toast(R.string.delete_wait); return@launch
+                    }
                     // A granted R+ delete request may already have removed the item.
                     val result = withContext(Dispatchers.IO) { if (missing(item)) Result.Deleted else delete(item) }
                     when (result) {

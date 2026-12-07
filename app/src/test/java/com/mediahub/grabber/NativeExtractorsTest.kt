@@ -57,6 +57,22 @@ class NativeExtractorsTest {
     }
 
     @Test
+    fun exact_native_rows_preserve_webm_opus_and_vp9_codecs() {
+        val root = JSONObject("""{
+            "playabilityStatus":{"status":"OK"},
+            "videoDetails":{"title":"WebM","author":"test","lengthSeconds":"10"},
+            "streamingData":{"adaptiveFormats":[
+                {"itag":248,"url":"https://cdn.example/v.webm","mimeType":"video/webm; codecs=\"vp9\"","height":1080,"fps":30,"bitrate":500000},
+                {"itag":251,"url":"https://cdn.example/a.webm","mimeType":"audio/webm; codecs=\"opus\"","bitrate":128000}
+            ]}}
+        """)
+        val info = NativeYouTubeExtractor.parsePlayerJson("dQw4w9WgXcQ",root)!!
+        assertTrue(info.videos.single().sub.contains("vp9"))
+        assertTrue(info.audios.single().sub.contains("opus"))
+        assertTrue(info.audios.single().sub.contains("webm"))
+    }
+
+    @Test
     fun youtube_playlist_browse_json_extracts_items() {
         assertEquals("PL12345", NativeYouTubePlaylist.playlistId("https://www.youtube.com/playlist?list=PL12345"))
         assertNull(NativeYouTubePlaylist.playlistId("https://www.youtube.com/watch?v=abc&list=RDabc"))
