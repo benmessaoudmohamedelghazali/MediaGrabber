@@ -185,7 +185,7 @@ class DownloadService : Service() {
         }
     }
 
-    private data class DownloadAttempt(val success: Boolean, val usedAria2: Boolean, val ariaExitCode: Int? = null, val usedSnapshot: Boolean = false)
+    private data class DownloadAttempt(val success: Boolean, val usedAria2: Boolean, val ariaExitCode: Int? = null, val usedSnapshot: Boolean = false, val retryable: Boolean = true)
 
     private fun runJob(job: Job) = synchronized(jobLocks[(job.id.hashCode() and Int.MAX_VALUE) % jobLocks.size]) {
         directProcesses.begin(job.id)
@@ -216,6 +216,7 @@ class DownloadService : Service() {
             success = result.success
             val stAfter = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status
             if (stAfter != JobStatus.RUNNING || !active(job)) return
+            if (!success && !result.retryable) break
             if (!success && result.usedSnapshot) {
                 ExtractionSnapshots.store.invalidate(job.url)
                 Diag.add("download", "fresh handoff failed; next attempt re-extracts from the original link")
@@ -247,7 +248,8 @@ class DownloadService : Service() {
             return
         }
 
-        val produced = newFiles(dir, before)
+        val produced = finalizeOutputs(job, dir, newFiles(dir, before))
+        if (!active(job)) return
         if (produced.isEmpty()) {
             JobQueue.update(job.id) {
                 if (it.status != JobStatus.RUNNING) it else it.copy(
@@ -274,6 +276,8 @@ class DownloadService : Service() {
                 lastUri = uri.toString()
                 totalBytes += f.length()
                 saved++
+                // Persist EVERY output independently of history retention before removing staging.
+                MediaCatalog.record(this, job, uri.toString(), f.name, f.length(), MediaSaver.guessMime(f))
                 runCatching { f.delete() }
             }
         }
@@ -354,6 +358,11 @@ class DownloadService : Service() {
             if (value.isEmpty()) req.addOption(k) else req.addOption(k, value)
         }
         req.addOption("-f", job.selector)
+        for ((key, value) in AttemptPolicy.outputArgs(job.kind, job.audioFormat)) {
+            if (value.isEmpty()) req.addOption(key) else req.addOption(key, value)
+        }
+        // Artwork is optional and happens locally AFTER successful media conversion.
+        req.addOption("--no-embed-thumbnail")
         req.addOption("--windows-filenames")
         req.addOption("-o", File(dir, outputTemplate(job)).absolutePath)
         if (plan.merge) req.addOption("--merge-output-format", "mp4")
@@ -368,7 +377,7 @@ class DownloadService : Service() {
             req.addOption("--sub-langs", "all,-live_chat")
         }
         if (Prefs.embedThumbnail(this)) {
-            req.addOption("--embed-thumbnail")
+            req.addOption("--write-thumbnail")
             req.addOption("--add-metadata")
         }
         if (Prefs.sponsorBlock(this)) {
@@ -403,7 +412,9 @@ class DownloadService : Service() {
                 req.addOption("--load-info-json", infoFile!!.absolutePath)
                 Diag.add("download", "job ${job.id.take(8)} reusing fresh extraction; no page extraction requested")
             }
-            YoutubeDL.getInstance().execute(req, "job-${job.id}") { progress, eta, line ->
+            val processId = "job-${job.id}-${java.util.UUID.randomUUID()}"
+            EngineProcessGuard.run(processId, { active(job) }, { YoutubeDL.getInstance().destroyProcessById(it) }) {
+            YoutubeDL.getInstance().execute(req, processId) { progress, eta, line ->
                 if (!firstFallbackProgress && progress > 0) {
                     firstFallbackProgress = true
                     Diag.add("timing", "job ${job.id.take(8)} fallback-first-progress=${elapsed(fallbackAt)}ms")
@@ -424,10 +435,16 @@ class DownloadService : Service() {
                 notifyActive()
                 kotlin.Unit
             }
+            }
+            if (!active(job)) return DownloadAttempt(false, usedAria2, retryable = false)
             Diag.add("download", "job ${job.id.take(8)} completed in ${System.currentTimeMillis() - startedAt}ms")
             JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = null) else it }
             DownloadAttempt(true, usedAria2, usedSnapshot = handoff != null)
         } catch (e: Exception) {
+            if (!active(job)) {
+                Diag.add("download", "job ${job.id.take(8)} stopped for ${JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status}; partials preserved")
+                return DownloadAttempt(false, usedAria2, retryable = false)
+            }
             val exitCode = DownloadRecovery.ariaExitCode(e.message) ?: DownloadRecovery.ariaExitCode(lastOutputLine)
             val rawReason = e.message?.trim().orEmpty().ifEmpty {
                 lastOutputLine.ifEmpty { e.javaClass.simpleName }
@@ -436,7 +453,8 @@ class DownloadService : Service() {
                 .replace('\n', ' ').take(350)
             Diag.add("download", "job ${job.id.take(8)} failed after ${System.currentTimeMillis() - startedAt}ms: $detail")
             JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = detail) else it }
-            DownloadAttempt(false, usedAria2, exitCode, usedSnapshot = handoff != null)
+            DownloadAttempt(false, usedAria2, exitCode, usedSnapshot = handoff != null,
+                retryable = !AttemptPolicy.stopped(e) && !AttemptPolicy.postProcessing(rawReason))
         } finally {
             Diag.add("timing", "job ${job.id.take(8)} yt-dlp-attempt=${elapsed(fallbackAt)}ms")
             infoFile?.let { file -> runCatching { file.delete() } }
@@ -610,6 +628,50 @@ class DownloadService : Service() {
             return null
         }
         return doc
+    }
+
+    /** No network retry for optional artwork. Hidden outputs cannot leak into publication. */
+    private fun finalizeOutputs(job: Job, dir: File, inputs: List<File>): List<File> {
+        val outputs = mutableListOf<File>()
+        val work = File(dir, ".post").apply { mkdirs() }
+        for (input in inputs) {
+            if (!active(job)) return emptyList()
+            var media = input
+            if (job.kind == Kind.AUDIO && job.audioFormat == "mp3" && media.extension.lowercase() != "mp3") {
+                stage(job, R.string.stage_converting)
+                val target = File(work, media.nameWithoutExtension + ".mp3")
+                val code = directProcesses.run(job.id, listOf(Ytdlp.ffmpegPath, "-y", "-nostdin", "-i", media.absolutePath,
+                    "-vn", "-codec:a", "libmp3lame", "-q:a", "0", target.absolutePath), { active(job) })
+                if (!active(job)) return emptyList()
+                check(code == 0 && target.length() > 0) { "MP3 conversion failed; source retained for recovery" }
+                val final = File(media.parentFile, media.nameWithoutExtension + ".mp3")
+                check(target.renameTo(final)) { "Could not finalize MP3" }
+                media.delete(); media = final
+            }
+            if (Prefs.embedThumbnail(this)) {
+                val image = media.parentFile?.listFiles()?.firstOrNull {
+                    it.isFile && it.nameWithoutExtension == media.nameWithoutExtension &&
+                        it.extension.lowercase() in setOf("jpg", "jpeg", "png", "webp")
+                }
+                var embedded = false
+                if (image != null && Ytdlp.ffmpegReady) {
+                    val target = File(work, "cover-" + media.name)
+                    val args = AttemptPolicy.artworkArgs(media, image, target)
+                    if (args != null) {
+                        stage(job, R.string.stage_converting)
+                        val code = runCatching { directProcesses.run(job.id, listOf(Ytdlp.ffmpegPath) + args, { active(job) }) }.getOrDefault(-1)
+                        if (!active(job)) return emptyList()
+                        if (code == 0 && target.length() > 0) embedded = target.renameTo(media)
+                        target.delete()
+                    }
+                }
+                if (!embedded) JobQueue.update(job.id) {
+                    it.copy(warning = getString(R.string.artwork_skipped))
+                }
+            }
+            outputs.add(media)
+        }
+        return outputs
     }
 
     private fun outputTemplate(job: Job): String = when {

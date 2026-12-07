@@ -20,6 +20,8 @@ import kotlinx.coroutines.withContext
  * away, and nothing is downloaded before the user says so.
  */
 class AskActivity : AppCompatActivity() {
+    private val metadataRequest = MetadataRequest()
+    private var refined = false
 
     private lateinit var b: ActivityAskBinding
 
@@ -36,7 +38,8 @@ class AskActivity : AppCompatActivity() {
             ?: ""
         if (url.isEmpty()) { finish(); return }
 
-        val info = Ytdlp.quickInfo(url)
+        var info = InfoCache.get(this, url) ?: Ytdlp.quickInfo(url)
+        refined = InfoCache.get(this, url) != null
         b.title.text = info.title
         b.meta.text = buildString {
             append(url.substringAfter("://").take(46))
@@ -56,23 +59,36 @@ class AskActivity : AppCompatActivity() {
         }
 
         val rows = info.videos + info.audios
-        var chosen = rows.firstOrNull()
-        val adapter = QualityAdapter { pos -> chosen = rows.getOrNull(pos) }
+        val adapter = QualityAdapter { }
         b.recycler.layoutManager = LinearLayoutManager(this)
         b.recycler.adapter = adapter
         adapter.submit(rows)
+        if (!refined && !com.mediahub.grabber.engine.FastMetaProbe.isDirectStream(url)) lifecycleScope.launch {
+            b.meta.setText(R.string.exact_loading)
+            try {
+                val full = Ytdlp.inspect(applicationContext, url, request = metadataRequest)
+                if (full.hasFormats) {
+                    info = full; refined = true; b.title.text = full.title
+                    b.meta.text = full.uploader
+                    adapter.submit(full.videos + full.audios)
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                b.meta.setText(R.string.exact_retry)
+            }
+        }
 
         b.btnCancel.setOnClickListener { finish() }
         b.btnPick.setOnClickListener {
             Selection.url = url
             Selection.media = info
-            Selection.refined = false
+            Selection.refined = refined
             Selection.collectionMode = false
             startActivity(Intent(this, PickActivity::class.java))
             finish()
         }
         b.btnGo.setOnClickListener {
-            val row = chosen ?: return@setOnClickListener
+            val row = adapter.selectedRow() ?: return@setOnClickListener
             Enqueuer.enqueue(
                 ctx = this,
                 url = url,
@@ -83,7 +99,7 @@ class AskActivity : AppCompatActivity() {
                 label = row.label,
                 audioFormat = null,
                 playlist = false,
-                preset = true
+                preset = row.isPreset || !refined
             )
             toast("Started · ${row.label}")
             startActivity(Intent(this, MainActivity::class.java)
@@ -91,6 +107,8 @@ class AskActivity : AppCompatActivity() {
             finish()
         }
     }
+
+    override fun onDestroy() { metadataRequest.cancel(); super.onDestroy() }
 
     private fun toast(m: String) =
         android.widget.Toast.makeText(this, m, android.widget.Toast.LENGTH_SHORT).show()

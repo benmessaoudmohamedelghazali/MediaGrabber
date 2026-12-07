@@ -99,7 +99,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
         switchTab(Kind.VIDEO)
 
         if (!refined && Ytdlp.youtubeId(url) == null) {
-            lifecycleScope.launch {
+            viewLifecycleOwner.lifecycleScope.launch {
                 val probe = FastMetaProbe.probe(url)
                 if (probe != null && !refined && _b != null) {
                     val cur = info ?: return@launch
@@ -113,8 +113,8 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
             }
         }
 
-        if (!refined && Ytdlp.youtubeId(url) == null && !FastMetaProbe.isDirectStream(url)) {
-            lifecycleScope.launch {
+        if (!refined && !FastMetaProbe.isDirectStream(url)) {
+            viewLifecycleOwner.lifecycleScope.launch {
                 val res = withContext(Dispatchers.IO) {
                     runCatching { Ytdlp.inspect(ctx.applicationContext, url, false, request = metadataRequest) }
                 }
@@ -129,6 +129,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
                         b.refineBar.visibility = View.GONE
                     }
                 }.onFailure {
+                    if (it is kotlinx.coroutines.CancellationException) throw it
                     if (_b != null) b.refineBar.visibility = View.GONE
                 }
             }
@@ -138,7 +139,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
     }
 
     private fun loadThumb(thumbUrl: String) {
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             val bmp = withContext(Dispatchers.IO) { Thumbs.load(thumbUrl, 480) }
             if (bmp != null && _b != null) {
                 b.thumb.setImageDrawable(Thumbs.rounded(requireContext(), bmp, 16f))

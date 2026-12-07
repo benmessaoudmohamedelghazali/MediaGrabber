@@ -51,7 +51,7 @@ object Enqueuer {
         playlistIndex: Int = 0,
         clipRange: String = ""
     ): Job {
-        val outputAudioFormat = if (kind == Kind.AUDIO) row?.audioFormat ?: audioFormat else null
+        val outputAudioFormat = if (kind == Kind.AUDIO) audioFormat ?: row?.audioFormat else null
         val trimmedTitle = if (playlistIndex > 0 && !title.startsWith("$playlistIndex.")) {
             "%02d - %s".format(playlistIndex, title)
         } else {

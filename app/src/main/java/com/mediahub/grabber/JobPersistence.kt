@@ -18,7 +18,7 @@ object JobPersistence {
                     put("quality", j.qualityLabel); put("selector", j.selector)
                     put("audioFormat", j.audioFormat ?: "")
                     put("status", j.status.name); put("file", j.filePath ?: "")
-                    put("uri", j.mediaUri ?: ""); put("error", j.error ?: "")
+                    put("warning", j.warning ?: ""); put("uri", j.mediaUri ?: ""); put("error", j.error ?: "")
                     put("createdAt", j.createdAt); put("finishedAt", j.finishedAt)
                     put("bytes", j.bytes)
                     put("displayName", j.displayName)
@@ -54,6 +54,7 @@ object JobPersistence {
                     filePath = o.optString("file").ifEmpty { null },
                     mediaUri = o.optString("uri").ifEmpty { null },
                     error = o.optString("error").ifEmpty { null },
+                    warning = o.optString("warning").ifEmpty { null },
                     createdAt = o.optLong("createdAt"),
                     finishedAt = o.optLong("finishedAt"),
                     bytes = o.optLong("bytes"),

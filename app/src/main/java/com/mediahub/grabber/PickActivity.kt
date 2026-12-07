@@ -127,17 +127,9 @@ class PickActivity : AppCompatActivity() {
             b.refineRow.visibility = View.GONE
             return
         }
-        if (Ytdlp.youtubeId(Selection.url) != null) {
-            b.refineSpinner.visibility = View.GONE
-            b.refineLabel.text = "Using presets · tap to load exact qualities"
-            b.refineCancel.visibility = View.GONE
-            b.refineRow.setOnClickListener {
-                b.refineRow.setOnClickListener(null)
-                b.refineSpinner.visibility = View.VISIBLE
-                b.refineCancel.visibility = View.VISIBLE
-                refine()
-            }
-        } else refine()
+        b.refineSpinner.visibility = View.VISIBLE
+        b.refineCancel.visibility = View.VISIBLE
+        refine()
     }
 
     private fun refine() {
@@ -149,7 +141,7 @@ class PickActivity : AppCompatActivity() {
             val ticker = launch(Dispatchers.Main) {
                 while (true) {
                     val s = (System.currentTimeMillis() - started) / 1000
-                    b.refineLabel.text = "Checking exact qualities… ${s}s"
+                    b.refineLabel.text = getString(R.string.exact_loading) + " · ${s}s"
                     delay(250)
                 }
             }

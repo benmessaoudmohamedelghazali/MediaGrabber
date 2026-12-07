@@ -92,6 +92,7 @@ object Ytdlp {
     /** Pulls the newest yt-dlp release (sites change weekly – this is the fix). */
     fun updateEngine(ctx: Context): String = runCatching {
         val status = YoutubeDL.getInstance().updateYoutubeDL(ctx, YoutubeDL.UpdateChannel.STABLE)
+        InfoCache.clear(ctx)
         com.mediahub.grabber.engine.DirectStreamCache.clear()
         ExtractionSnapshots.store.clear()
         version = runCatching { YoutubeDL.getInstance().version(ctx) ?: version }.getOrDefault(version)
@@ -318,6 +319,7 @@ object Ytdlp {
             }
             if (fastYt != null && fastYt.hasFormats) {
                 Diag.add("inspect", "native-yt ok: ${fastYt.videos.size}v/${fastYt.audios.size}a")
+                InfoCache.putNative(url, fastYt)
                 return@withContext fastYt
             }
         } else if (!playlist) {
@@ -326,6 +328,7 @@ object Ytdlp {
             }
             if (fastSocial != null && fastSocial.hasFormats) {
                 Diag.add("inspect", "native-social ok: ${fastSocial.videos.size}v/${fastSocial.audios.size}a")
+                InfoCache.putNative(url, fastSocial)
                 return@withContext fastSocial
             }
         }
@@ -341,7 +344,7 @@ object Ytdlp {
         } catch (e: java.util.concurrent.TimeoutException) {
             throw e
         } catch (e: Throwable) {
-            if (e.message?.contains("Canceled", ignoreCase = true) == true) throw e
+            if (AttemptPolicy.stopped(e)) throw kotlinx.coroutines.CancellationException("Inspection stopped", e)
             ""
         }
         var info = if (payload.isNotEmpty()) runCatching { MediaInfo.parseCompact(payload) }.getOrNull() else null

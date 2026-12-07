@@ -12,7 +12,8 @@ class JobAdapter(
     private val onOpen: (Job) -> Unit,
     private val onCancel: (Job) -> Unit,
     private val onPause: (Job) -> Unit = {},
-    private val onResume: (Job) -> Unit = {}
+    private val onResume: (Job) -> Unit = {},
+    private val onManage: (Job) -> Unit = {}
 ) : ListAdapter<Job, JobAdapter.VH>(DIFF) {
     companion object {
         private val PROGRESS = Any()
@@ -80,7 +81,8 @@ class JobAdapter(
                 JobStatus.RUNNING -> listOfNotNull(job.speed.takeIf { it.isNotBlank() }, job.eta.takeIf { it.isNotBlank() }?.let { "ETA $it" }).joinToString(" · ")
                 JobStatus.PAUSED -> "Paused · tap Resume to continue"
                 JobStatus.DONE -> "Saved · ${human(job.bytes)}" +
-                    (if (job.displayName.isNotEmpty()) "\n${job.displayName}" else "")
+                    (if (job.displayName.isNotEmpty()) "\n${job.displayName}" else "") +
+                    (job.warning?.let { "\n$it" } ?: "")
                 JobStatus.FAILED -> (job.error ?: "failed").take(90)
                 else -> ""
             }
@@ -94,6 +96,8 @@ class JobAdapter(
             b.btnResume.visibility = if (isPaused) View.VISIBLE else View.GONE
             b.btnResume.setOnClickListener { onResume(job) }
 
+            b.btnManage.visibility = if (job.isFinished) View.VISIBLE else View.GONE
+            b.btnManage.setOnClickListener { onManage(job) }
             b.btnCancel.visibility = if (isRunningOrQueued || isPaused) View.VISIBLE else View.GONE
             b.btnCancel.setOnClickListener { onCancel(job) }
 

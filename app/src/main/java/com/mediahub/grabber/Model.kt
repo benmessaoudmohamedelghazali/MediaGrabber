@@ -48,6 +48,7 @@ data class Job(
     val favorite: Boolean = false,
     val parallelHint: Int = 1,
     val playlistIndex: Int = 0,
+    val warning: String? = null,
     val clipRange: String = ""
 ) {
     val isFinished get() = status == JobStatus.DONE || status == JobStatus.FAILED || status == JobStatus.CANCELED

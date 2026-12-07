@@ -564,6 +564,11 @@
             android:textColor="@color/muted"
             android:textSize="13sp" />
 
+        <TextView android:id="@+id/navGallery" android:layout_width="0dp"
+            android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="4dp"
+            android:background="@drawable/bg_pill" android:gravity="center" android:text="@string/nav_gallery"
+            android:textColor="@color/muted" android:textSize="12sp" android:focusable="true" android:clickable="true" />
+
         <TextView
             android:id="@+id/navDownloads"
             android:layout_width="0dp"

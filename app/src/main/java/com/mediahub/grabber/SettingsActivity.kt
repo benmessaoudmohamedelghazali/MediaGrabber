@@ -50,6 +50,11 @@ class SettingsActivity : AppCompatActivity() {
             b.rowSponsorBlock, b.rowCache, b.rowEngine, b.rowEngineMode, b.rowSpeedTest, b.rowPushLogs, b.rowTelegram, b.rowCheckUpdates, b.btnDonate
         )
 
+        b.rowMotion.setOnClickListener {
+            val sp = getSharedPreferences("motion", MODE_PRIVATE)
+            sp.edit().putBoolean("reduce", !sp.getBoolean("reduce", false)).apply()
+            render()
+        }
         b.rowTheme.setOnClickListener { showThemePicker() }
         b.rowTransferInfo.setOnClickListener {
             val parallel = Prefs.parallelDownloads(this)
@@ -151,6 +156,8 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun render() {
+        b.motionValue.setText(if (getSharedPreferences("motion", MODE_PRIVATE).getBoolean("reduce", false)) R.string.motion_on else R.string.motion_off)
+
         b.themeValue.text = themeLabels()[ThemeChoice.values.indexOf(AppTheme.selected(this))]
         b.folderValue.text = Prefs.destinationLabel(this)
         switch(b.askIcon, b.askLabel, Prefs.askOnLink(this))

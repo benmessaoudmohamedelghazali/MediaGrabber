@@ -24,6 +24,15 @@ import androidx.core.view.WindowInsetsCompat
  * - Tactile spring press physics and subtle haptics for every glass pill/card.
  */
 object LiquidGlass {
+    fun motionAllowed(view: View): Boolean {
+        val ctx = view.context
+        if (ctx.getSharedPreferences("motion", android.content.Context.MODE_PRIVATE).getBoolean("reduce", false)) return false
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return false
+        if (ctx.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == true) return false
+        if (ctx.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true) return false
+        return true
+    }
+
 
     fun enableEdgeToEdge(activity: Activity, rootView: View) {
         WindowCompat.setDecorFitsSystemWindows(activity.window, false)
@@ -68,6 +77,10 @@ object LiquidGlass {
     fun attachPressSpring(vararg views: View) {
         for (view in views) {
             view.setOnTouchListener { v, event ->
+                if (!motionAllowed(v)) {
+                    v.animate().cancel(); v.scaleX = 1f; v.scaleY = 1f; v.alpha = 1f
+                    return@setOnTouchListener false
+                }
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -95,13 +108,15 @@ object LiquidGlass {
     }
 
     fun entranceFadeSlide(view: View, delayMs: Long = 0L) {
+        view.animate().cancel()
+        if (!motionAllowed(view)) { view.alpha = 1f; view.translationY = 0f; return }
         view.alpha = 0f
-        view.translationY = 18f
+        view.translationY = 8f * view.resources.displayMetrics.density
         view.animate()
             .alpha(1f)
             .translationY(0f)
             .setStartDelay(delayMs)
-            .setDuration(320L)
+            .setDuration(180L)
             .setInterpolator(DecelerateInterpolator(1.5f))
             .start()
     }

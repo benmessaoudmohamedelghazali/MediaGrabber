@@ -85,7 +85,13 @@ object JobQueue {
         }
     }
 
+    @Synchronized fun removeHistory(id: String) {
+        _jobs.value = _jobs.value.filterNot { it.id == id && it.isFinished }
+        persistTransition()
+    }
+
     @Synchronized fun clearFinished() {
+        appContext?.let { MediaCatalog.backfill(it, _jobs.value) }
         _jobs.value = _jobs.value.filter { !it.isFinished }
         persistTransition()
     }

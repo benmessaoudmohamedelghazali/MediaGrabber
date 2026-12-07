@@ -20,12 +20,21 @@ object InfoCache {
 
     private val mem = LinkedHashMap<String, Entry>(16, 0.75f, true)
     private var loaded = false
+    private val native = LinkedHashMap<String, Pair<Long, MediaInfo>>(16, 0.75f, true)
+    @Synchronized fun putNative(url: String, info: MediaInfo) {
+        native[key(url)] = System.nanoTime() to info
+        while (native.size > MAX_ENTRIES) native.remove(native.keys.first())
+    }
 
     private fun key(url: String): String = ExtractionPolicy.cacheKey(url)
 
     @Synchronized
     fun get(ctx: Context, url: String): MediaInfo? {
         val k = key(url)
+        native[k]?.let { (at, info) ->
+            if (System.nanoTime() - at in 0..300_000_000_000L) return info
+            native.remove(k)
+        }
         val hit = mem[k]
         if (hit != null && System.currentTimeMillis() - hit.at < TTL_MS) {
             runCatching { return MediaInfo.parseCompact(hit.payload) }
@@ -97,7 +106,7 @@ object InfoCache {
     }
 
     fun clear(ctx: Context) {
-        synchronized(this) { mem.clear(); failures.clear() }
+        synchronized(this) { mem.clear(); native.clear(); failures.clear() }
         runCatching { File(ctx.filesDir, FILE).delete() }
     }
 }

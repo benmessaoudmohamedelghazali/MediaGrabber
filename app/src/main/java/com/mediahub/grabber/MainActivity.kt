@@ -45,6 +45,7 @@ import java.io.ByteArrayInputStream
 class MainActivity : AppCompatActivity() {
 
     private lateinit var b: ActivityMainBinding
+    private lateinit var mediaActions: MediaActions
     private lateinit var activeAdapter: JobAdapter
     private lateinit var completedAdapter: JobAdapter
     private var showActive = true
@@ -80,6 +81,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        mediaActions = MediaActions(this, savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
 
@@ -94,6 +96,7 @@ class MainActivity : AppCompatActivity() {
         telegramEligible = savedInstanceState == null && intent?.action !in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE, Intent.ACTION_VIEW)
         askNotifications()
         JobQueue.load(this)
+        lifecycleScope.launch(Dispatchers.IO) { runCatching { MediaCatalog.backfill(applicationContext, JobQueue.jobs.value) } }
         if (JobQueue.queued().isNotEmpty()) DownloadService.start(this)
 
         activeAdapter = makeAdapter()
@@ -103,6 +106,7 @@ class MainActivity : AppCompatActivity() {
 
         b.navGrab.setOnClickListener { switchNav(0) }
         b.navBrowse.setOnClickListener { switchNav(1) }
+        b.navGallery.setOnClickListener { startActivity(Intent(this, GalleryActivity::class.java)) }
         b.navDownloads.setOnClickListener { switchNav(2) }
 
         b.tabActive.setOnClickListener { showActive = true; renderDownloadTabs() }
@@ -114,8 +118,11 @@ class MainActivity : AppCompatActivity() {
         }
         b.btnFetch.setOnClickListener { fetch() }
         b.btnClear.setOnClickListener {
-            JobQueue.clearFinished(); JobQueue.saveAsync(this)
-            toast("History cleared")
+            lifecycleScope.launch {
+                runCatching { withContext(Dispatchers.IO) { MediaCatalog.backfill(applicationContext, JobQueue.jobs.value); JobQueue.clearFinished() } }
+                    .onSuccess { toast(getString(R.string.history_remove)) }
+                    .onFailure { toast(getString(R.string.catalog_failed)) }
+            }
         }
         b.btnPasteFirst.setOnClickListener { pasteFromClipboard() }
         b.btnSettings.setOnClickListener {
@@ -193,7 +200,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun switchNav(index: Int) {
         currentNav = index
+        val changed = b.viewFlipper.displayedChild != index
         b.viewFlipper.displayedChild = index
+        if (changed) LiquidGlass.entranceFadeSlide(b.viewFlipper, 0L)
         val tabs = listOf(b.navGrab, b.navBrowse, b.navDownloads)
         tabs.forEachIndexed { i, tv ->
             val on = i == index
@@ -298,6 +307,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun makeAdapter() = JobAdapter(
         onOpen = { openFile(it) },
+        onManage = { mediaActions.history(it) },
         onCancel = { job ->
             startService(Intent(this, DownloadService::class.java).apply {
                 action = DownloadService.ACTION_CANCEL
@@ -542,6 +552,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        mediaActions.save(outState)
         outState.putInt("currentNav", currentNav)
         outState.putBoolean("showActive", showActive)
         outState.putString("lastClip", lastClipboardPrompted)
