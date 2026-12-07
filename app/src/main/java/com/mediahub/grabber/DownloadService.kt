@@ -623,13 +623,13 @@ class DownloadService : Service() {
 
     private fun newFiles(dir: File, before: Map<String, Long>): List<File> {
         val fresh = dir.walkTopDown()
-            .filter { it.isFile && !it.relativeTo(dir).invariantSeparatorsPath.startsWith(".direct/") && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") && !it.name.endsWith(".aria2") }
+            .filter { JobFiles.publishable(dir, it) }
             .filter { before[it.absolutePath] != it.lastModified() || before[it.absolutePath] == null }
             .sortedBy { it.absolutePath }
             .toList()
         if (fresh.isNotEmpty()) return fresh
         return dir.walkTopDown()
-            .filter { it.isFile && !it.relativeTo(dir).invariantSeparatorsPath.startsWith(".direct/") && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") && !it.name.endsWith(".aria2") }
+            .filter { JobFiles.publishable(dir, it) }
             .maxByOrNull { it.lastModified() }
             ?.let { listOf(it) } ?: emptyList()
     }

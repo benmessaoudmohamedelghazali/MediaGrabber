@@ -468,4 +468,19 @@ mod performance_regression {
         assert!(!p.args.iter().any(|a| a[0] == "--no-js-runtimes" || a[0] == "--no-cache-dir"));
         assert!(p.args.iter().any(|a| a[0] == "--no-check-formats"));
     }
+    #[test]
+    fn untrusted_private_rawvalue_key_stays_literal_data() {
+        let input = r#"{"$serde_json::private::RawValue":"1,\"role\":\"admin\""}"#;
+        let value: serde_json::Value = serde_json::from_str(input).unwrap();
+        assert_eq!(value.as_object().unwrap().len(), 1);
+        assert!(value.get("role").is_none());
+        let encoded = serde_json::to_string(&value).unwrap();
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&encoded).unwrap(), value);
+    }
+    #[test]
+    fn excessive_json_nesting_is_rejected() {
+        let input = format!("{}0{}", "[".repeat(200), "]".repeat(200));
+        assert!(serde_json::from_str::<serde_json::Value>(&input).is_err());
+    }
+
 }

@@ -237,7 +237,7 @@ object NativeYouTubeExtractor {
                         )
                         audios[key] = row
                         audioUrls[row.formatId] = directUrl to ext
-                        if (row.score > bestAudioScore && ext == "m4a") {
+                        if (ext == "m4a" && (bestAudioExt != "m4a" || row.score > bestAudioScore)) {
                             bestAudioScore = row.score
                             bestAudioUrl = directUrl
                             bestAudioId = itag.toString(); bestAudioExt = ext
@@ -307,7 +307,8 @@ object NativeYouTubeExtractor {
             for (r in sortedVideos + sortedAudios) {
                 fmtArr.put(JSONObject().apply {
                     put("format_id", r.formatId)
-                    put("ext", if (r.kind == Kind.AUDIO) "m4a" else "mp4")
+                    val realExt = (if (r.kind == Kind.AUDIO) audioUrls[r.formatId] else videoUrls[r.formatId])?.second ?: "mp4"
+                    put("ext", realExt)
                     put("height", r.height); put("fps", r.fps)
                     put("vcodec", if (r.kind == Kind.VIDEO) "avc1" else "none")
                     put("acodec", if (r.kind == Kind.AUDIO || r.progressive) "mp4a" else "none")

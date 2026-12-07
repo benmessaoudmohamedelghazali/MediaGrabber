@@ -44,7 +44,9 @@ jobs:
       - name: Build native Rust core
         run: ./build.sh --rust-only
       - name: Run JVM unit tests
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
+        run: |
+          ./gradlew :app:testDebugUnitTest --no-daemon
+          python3 scripts/test_summary.py app/build/test-results/testDebugUnitTest
       - name: Scan resolved Maven dependencies
         run: |
           ./gradlew :app:securityDependencyInventory --no-daemon
