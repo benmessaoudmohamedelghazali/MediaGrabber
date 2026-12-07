@@ -29,15 +29,19 @@ class TelegramResourcesTest(unittest.TestCase):
                             for x in layout.iter()))
         sources = [(JAVA / name).read_text() for name in
                    ('MainActivity.kt', 'SettingsActivity.kt')]
-        links = [re.findall(r'https://t\.me/\+[^"\s]+', text) for text in sources]
-        self.assertEqual(len(links[0]), 1)
-        self.assertEqual(links[0], links[1])
+        community = (JAVA / 'CommunityLinks.kt').read_text()
+        self.assertIn('https://t.me/MediaGrabberN1', community)
+        for source in sources:
+            self.assertIn('CommunityLinks.openTelegram(this)', source)
+            self.assertNotIn('https://t.me/', source)
         self.assertIn('b.rowTelegram.setOnClickListener', sources[1])
 
     def test_popup_is_optional_and_remembers_explicit_decisions(self):
         main = (JAVA / 'MainActivity.kt').read_text()
         prefs = (JAVA / 'Prefs.kt').read_text()
-        self.assertIn('savedInstanceState == null && !Prefs.telegramPromptDismissed(this)', main)
+        self.assertIn('telegramEligible = savedInstanceState == null', main)
+        self.assertIn('notificationPromptPending', main)
+        self.assertIn('Lifecycle.State.RESUMED', main)
         popup = main.split('private fun showTelegramGroupPopup()', 1)[1]
         self.assertIn('.setPositiveButton(R.string.telegram_join)', popup)
         self.assertIn('.setNegativeButton(R.string.telegram_never_ask)', popup)

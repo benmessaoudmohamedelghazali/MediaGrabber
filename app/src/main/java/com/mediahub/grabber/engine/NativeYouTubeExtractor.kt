@@ -63,15 +63,22 @@ object NativeYouTubeExtractor {
         )
     )
 
-    suspend fun extract(url: String): MediaInfo? = withContext(Dispatchers.IO) {
-        val videoId = Ytdlp.youtubeId(url) ?: return@withContext null
+    @Volatile private var preferredClient: String? = null
+    @Volatile private var preferredAt: Long = 0
+
+    suspend fun extract(url: String, timeoutMs: Long = 5_000, cancelled: () -> Boolean = { false }): MediaInfo? = NativeHttp.budget(timeoutMs, cancelled) {
+        val videoId = Ytdlp.youtubeId(url) ?: return@budget null
         val cookie = readBrowserCookie(url)
         val visitor = getOrFetchVisitorData(cookie)
-        for (client in CLIENTS) {
+        val preferred = preferredClient.takeIf { System.nanoTime() - preferredAt in 0..600_000_000_000L }
+        for (client in CLIENTS.sortedBy { if (it.name == preferred) 0 else 1 }) {
             val info = runCatching { fetchPlayer(videoId, url, client, visitor, cookie) }
-                .onFailure { Diag.add("native-yt", "${client.name} error: ${it.javaClass.simpleName}: ${it.message}") }
+                .onFailure { Diag.add("native-yt", "${client.name} error: ${it.javaClass.simpleName}") }
                 .getOrNull()
-            if (info != null && info.hasFormats) return@withContext info
+            if (info != null && info.hasFormats) {
+                preferredClient = client.name; preferredAt = System.nanoTime()
+                return@budget info
+            }
         }
         null
     }
@@ -88,28 +95,11 @@ object NativeYouTubeExtractor {
         cachedVisitorData?.let { if (now - visitorFetchedAt < 30 * 60 * 1000L) return it }
         return runCatching {
             val body = """{"context":{"client":{"clientName":"WEB","clientVersion":"2.20260101.00.00"}}}"""
-            val conn = (URI(VISITOR_ENDPOINT).toURL().openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                doOutput = true
-                connectTimeout = 2000
-                readTimeout = 2500
-                setRequestProperty("Content-Type", "application/json")
-                if (!cookie.isNullOrBlank()) setRequestProperty("Cookie", cookie)
-            }
-            try {
-                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                if (conn.responseCode !in 200..299) return@runCatching null
-                val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-                val vd = json.optJSONObject("responseContext")?.optString("visitorData")
-                    ?.takeIf { it.isNotBlank() }
-                if (vd != null) {
-                    cachedVisitorData = vd
-                    visitorFetchedAt = now
-                }
-                vd
-            } finally {
-                conn.disconnect()
-            }
+            val response = NativeHttp.request(VISITOR_ENDPOINT,
+                if (cookie.isNullOrBlank()) emptyMap() else mapOf("Cookie" to cookie), body) ?: return@runCatching null
+            val vd = JSONObject(response).optJSONObject("responseContext")?.optString("visitorData")?.takeIf { it.isNotBlank() }
+            if (vd != null) { cachedVisitorData = vd; visitorFetchedAt = now }
+            vd
         }.getOrNull()
     }
 
@@ -146,43 +136,22 @@ object NativeYouTubeExtractor {
             })
         }.toString()
 
-        val conn = (URI(ENDPOINT).toURL().openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            doOutput = true
-            connectTimeout = 3000
-            readTimeout = 4000
-            setRequestProperty("Content-Type", "application/json")
-            setRequestProperty("User-Agent", client.userAgent)
-            setRequestProperty("X-YouTube-Client-Name", client.headerId)
-            setRequestProperty("X-YouTube-Client-Version", client.version)
-            setRequestProperty("Origin", "https://www.youtube.com")
-            setRequestProperty("Referer", "https://www.youtube.com/watch?v=$videoId")
-            if (!visitorData.isNullOrBlank()) {
-                setRequestProperty("X-Goog-Visitor-Id", visitorData)
-            }
-            if (!cookie.isNullOrBlank()) {
-                setRequestProperty("Cookie", cookie)
-            }
+        val headers = buildMap {
+            put("User-Agent", client.userAgent)
+            put("X-YouTube-Client-Name", client.headerId)
+            put("X-YouTube-Client-Version", client.version)
+            put("Origin", "https://www.youtube.com")
+            put("Referer", "https://www.youtube.com/")
+            if (!visitorData.isNullOrBlank()) put("X-Goog-Visitor-Id", visitorData)
+            if (!cookie.isNullOrBlank()) put("Cookie", cookie)
         }
-        return try {
-            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                Diag.add("native-yt", "${client.name} http $code")
-                return null
-            }
-            val root = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-            val playability = root.optJSONObject("playabilityStatus")
-            val status = playability?.optString("status").orEmpty()
-            if (status != "OK") {
-                val reason = playability?.optString("reason").orEmpty()
-                Diag.add("native-yt", "${client.name} status=$status $reason".trim())
-                return null
-            }
-            parsePlayerJson(videoId, root, sourceUrl, client.userAgent, cookie)
-        } finally {
-            conn.disconnect()
+        val response = NativeHttp.request(ENDPOINT, headers, body) ?: return null
+        val root = JSONObject(response)
+        if (root.optJSONObject("playabilityStatus")?.optString("status") != "OK") {
+            Diag.add("native-yt", "${client.name} unavailable; trying next client")
+            return null
         }
+        return parsePlayerJson(videoId, root, sourceUrl, client.userAgent)
     }
 
     /** Pure JSON parser exposed for JVM unit tests and direct stream caching. */
@@ -206,6 +175,8 @@ object NativeYouTubeExtractor {
         val audioUrls = LinkedHashMap<String, Pair<String, String>>()
         var bestAudioUrl: String? = null
         var bestAudioScore = -1L
+        var bestAudioId: String? = null
+        var bestAudioExt = "m4a"
 
         fun parseArray(arr: JSONArray?, progressive: Boolean) {
             if (arr == null) return
@@ -269,9 +240,11 @@ object NativeYouTubeExtractor {
                         if (row.score > bestAudioScore && ext == "m4a") {
                             bestAudioScore = row.score
                             bestAudioUrl = directUrl
+                            bestAudioId = itag.toString(); bestAudioExt = ext
                         } else if (bestAudioUrl == null && row.score > bestAudioScore) {
                             bestAudioScore = row.score
                             bestAudioUrl = directUrl
+                            bestAudioId = itag.toString(); bestAudioExt = ext
                         }
                     }
                 }
@@ -291,7 +264,6 @@ object NativeYouTubeExtractor {
         if (!sourceUrl.isNullOrBlank()) {
             val headers = buildMap {
                 put("User-Agent", userAgent)
-                if (!cookie.isNullOrBlank()) put("Cookie", cookie)
             }
             val candidates = mutableListOf<DirectStreamCache.StreamCandidate>()
             for (v in videos.values) {
@@ -304,7 +276,7 @@ object NativeYouTubeExtractor {
                     videoUrl = vUrl,
                     audioUrl = if (v.progressive) null else bestAudioUrl,
                     ext = ext,
-                    headers = headers
+                    headers = headers, audioFormatId = bestAudioId, audioExt = bestAudioExt
                 )
             }
             for (a in audios.values) {

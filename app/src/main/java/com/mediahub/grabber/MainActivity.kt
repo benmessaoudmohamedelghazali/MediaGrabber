@@ -55,6 +55,13 @@ class MainActivity : AppCompatActivity() {
     private var lastClipboardPrompted: String = ""
     private var lastHandled: String = ""
     private var importingBatch = false
+    private var notificationPromptPending = false
+    private var telegramEligible = false
+    private var telegramDialog: androidx.appcompat.app.AlertDialog? = null
+    private val communityPrompt = Runnable { showTelegramGroupPopup() }
+    private fun queueCommunityPrompt() {
+        if (::b.isInitialized) { b.root.removeCallbacks(communityPrompt); b.root.postDelayed(communityPrompt, 500) }
+    }
 
     private val adHosts = setOf(
         "doubleclick.net", "googlesyndication.com", "googleadservices.com",
@@ -62,7 +69,10 @@ class MainActivity : AppCompatActivity() {
         "outbrain.com", "scorecardresearch.com"
     )
 
-    private val notifPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private val notifPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        notificationPromptPending = false
+        queueCommunityPrompt()
+    }
 
     private val pickBatchFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) importBatchUri(uri)
@@ -81,10 +91,8 @@ class MainActivity : AppCompatActivity() {
         )
         LiquidGlass.entranceFadeSlide(b.inputCard, 40L)
 
+        telegramEligible = savedInstanceState == null && intent?.action !in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE, Intent.ACTION_VIEW)
         askNotifications()
-        if (savedInstanceState == null && !Prefs.telegramPromptDismissed(this)) {
-            b.root.post { showTelegramGroupPopup() }
-        }
         JobQueue.load(this)
         if (JobQueue.queued().isNotEmpty()) DownloadService.start(this)
 
@@ -329,6 +337,7 @@ class MainActivity : AppCompatActivity() {
             b.destLabel.text = Prefs.destinationLabel(this)
             maybeStartClipWatcher()
             maybeShowClipboardPopup()
+            queueCommunityPrompt()
         }
     }
 
@@ -547,6 +556,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleShareIntent(intent: Intent?) {
         if (intent == null) return
+        if (intent.action in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE, Intent.ACTION_VIEW)) {
+            telegramEligible = false
+            telegramDialog?.dismiss()
+        }
         val url = when (intent.action) {
             Intent.ACTION_VIEW -> intent.dataString ?: return
             else -> {
@@ -565,7 +578,10 @@ class MainActivity : AppCompatActivity() {
     private fun askNotifications() {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+        ) {
+            notificationPromptPending = true
+            notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     private fun pasteFromClipboard() {
@@ -643,6 +659,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        b.root.removeCallbacks(communityPrompt)
+        telegramDialog?.dismiss()
+        telegramDialog = null
         if (webInitialized) {
             runCatching {
                 b.webView.stopLoading()
@@ -657,15 +676,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun showTelegramGroupPopup() {
         if (isFinishing || isDestroyed || Prefs.telegramPromptDismissed(this)) return
-        MaterialAlertDialogBuilder(this)
+        if (!telegramEligible || notificationPromptPending || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
+            telegramDialog?.isShowing == true || lastClipboardPrompted.isNotEmpty() || importingBatch) return
+        telegramEligible = false
+        telegramDialog = MaterialAlertDialogBuilder(this)
             .setIcon(R.drawable.ic_telegram)
             .setTitle(R.string.telegram_popup_title)
             .setMessage(R.string.telegram_popup_msg)
             .setPositiveButton(R.string.telegram_join) { _, _ ->
-                Prefs.setTelegramPromptDismissed(this, true)
-                runCatching {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/+kYblzpqdS5Y5MWJk")))
-                }
+                if (CommunityLinks.openTelegram(this)) Prefs.setTelegramPromptDismissed(this, true)
             }
             .setNegativeButton(R.string.telegram_never_ask) { _, _ ->
                 Prefs.setTelegramPromptDismissed(this, true)

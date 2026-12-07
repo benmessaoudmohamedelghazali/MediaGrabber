@@ -32,9 +32,9 @@ object SocialExtractors {
     private val OG_TITLE_RE = Regex("""<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
     private val OG_IMAGE_RE = Regex("""<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
 
-    suspend fun extract(url: String): MediaInfo? = withContext(Dispatchers.IO) {
+    suspend fun extract(url: String, timeoutMs: Long = 5_000, cancelled: () -> Boolean = { false }): MediaInfo? = NativeHttp.budget(timeoutMs, cancelled) {
         val host = runCatching { URI(url.trim()).host?.lowercase().orEmpty() }.getOrDefault("")
-        if (host.isEmpty()) return@withContext null
+        if (host.isEmpty()) return@budget null
         runCatching {
             when {
                 host == "x.com" || host.endsWith(".x.com") || host == "twitter.com" || host.endsWith(".twitter.com") ->
@@ -49,7 +49,7 @@ object SocialExtractors {
                 else -> null
             }
         }.onFailure {
-            Diag.add("native-social", "$host error: ${it.javaClass.simpleName}: ${it.message}")
+            Diag.add("native-social", "$host error: ${it.javaClass.simpleName}")
         }.getOrNull()
     }
 
@@ -209,18 +209,6 @@ object SocialExtractors {
     }
 
     private fun httpGet(url: String, headers: Map<String, String>): String? {
-        val conn = (URI(url).toURL().openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            instanceFollowRedirects = true
-            connectTimeout = 3000
-            readTimeout = 4500
-            for ((k, v) in headers) setRequestProperty(k, v)
-        }
-        return try {
-            if (conn.responseCode !in 200..299) return null
-            conn.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            conn.disconnect()
-        }
+        return NativeHttp.request(url, headers)
     }
 }

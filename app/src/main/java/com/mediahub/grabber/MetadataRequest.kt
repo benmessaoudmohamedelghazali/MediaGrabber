@@ -20,6 +20,16 @@ class MetadataRequest(private val destroy: (String) -> Unit = {
         private set
     @Volatile private var activeId: String? = null
 
+    private var deadline = Long.MAX_VALUE
+    fun startBudget(ms: Long) { deadline = System.nanoTime() + ms * 1_000_000 }
+    fun remainingMs(): Long {
+        if (cancelled) throw CancellationException("Metadata request cancelled")
+        if (deadline == Long.MAX_VALUE) return Long.MAX_VALUE
+        val remaining = (deadline - System.nanoTime()) / 1_000_000
+        if (remaining <= 0) throw TimeoutException("Inspection budget exhausted")
+        return remaining
+    }
+
     fun cancel() {
         cancelled = true
         activeId?.let { runCatching { destroy(it) } }
@@ -32,12 +42,12 @@ class MetadataRequest(private val destroy: (String) -> Unit = {
             if (cancelled) throw CancellationException("Metadata request cancelled")
             val id = "meta-${UUID.randomUUID()}"
             activeId = id
-            val deadline = System.nanoTime() + timeoutMs * 1_000_000
+            val deadline = System.nanoTime() + minOf(timeoutMs, remainingMs()) * 1_000_000
             val caller = currentCoroutineContext()
-            val watchdog = launch(Dispatchers.IO) {
+            val watchdog = kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
                 while (true) {
                     // Retry the targeted kill to close cancellation-before-process-registration races.
-                    if (cancelled || System.nanoTime() >= deadline) runCatching { destroy(id) }
+                    if (cancelled || !caller[kotlinx.coroutines.Job]!!.isActive || System.nanoTime() >= deadline) runCatching { destroy(id) }
                     delay(100)
                 }
             }

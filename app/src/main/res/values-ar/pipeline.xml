@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+  <string name="stage_finding">البحث عن الصيغ</string>
+  <string name="stage_connecting">جارٍ الاتصال</string>
+  <string name="stage_downloading">جارٍ التنزيل</string>
+  <string name="stage_converting">جارٍ التحويل</string>
+  <string name="stage_saving">جارٍ الحفظ</string>
+  <string name="telegram_no_handler">لا يتوفر تطبيق أو متصفح لفتح تيليجرام.</string>
+</resources>

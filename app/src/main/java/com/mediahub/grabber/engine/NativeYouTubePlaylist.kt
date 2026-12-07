@@ -34,8 +34,8 @@ object NativeYouTubePlaylist {
         return null
     }
 
-    suspend fun fetch(url: String): List<Playlist.Item>? = withContext(Dispatchers.IO) {
-        val listId = playlistId(url) ?: return@withContext null
+    suspend fun fetch(url: String): List<Playlist.Item>? = NativeHttp.budget {
+        val listId = playlistId(url) ?: return@budget null
         runCatching {
             val body = JSONObject().apply {
                 put("browseId", if (listId.startsWith("VL")) listId else "VL$listId")
@@ -49,29 +49,13 @@ object NativeYouTubePlaylist {
                 })
             }.toString()
 
-            val conn = (URI(BROWSE_ENDPOINT).toURL().openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                doOutput = true
-                connectTimeout = 3000
-                readTimeout = 5000
-                setRequestProperty("Content-Type", "application/json")
-                setRequestProperty("X-YouTube-Client-Name", "1")
-                setRequestProperty("X-YouTube-Client-Version", "2.20260101.00.00")
-            }
-            try {
-                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                if (conn.responseCode !in 200..299) {
-                    Diag.add("native-list", "http ${conn.responseCode}")
-                    return@runCatching null
-                }
-                val root = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-                val items = parseBrowseJson(root)
-                if (items.isNotEmpty()) items else null
-            } finally {
-                conn.disconnect()
-            }
+            val response = NativeHttp.request(BROWSE_ENDPOINT, mapOf(
+                "X-YouTube-Client-Name" to "1", "X-YouTube-Client-Version" to "2.20260101.00.00"), body)
+                ?: return@runCatching null
+            val items = parseBrowseJson(JSONObject(response))
+            if (items.isNotEmpty()) items else null
         }.onFailure {
-            Diag.add("native-list", "error: ${it.javaClass.simpleName}: ${it.message}")
+            Diag.add("native-list", "error: ${it.javaClass.simpleName}")
         }.getOrNull()
     }
 

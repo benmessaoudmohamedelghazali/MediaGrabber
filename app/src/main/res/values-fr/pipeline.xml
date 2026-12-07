@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+  <string name="stage_finding">Recherche des formats</string>
+  <string name="stage_connecting">Connexion</string>
+  <string name="stage_downloading">Téléchargement</string>
+  <string name="stage_converting">Conversion</string>
+  <string name="stage_saving">Enregistrement</string>
+  <string name="telegram_no_handler">Aucune application ni aucun navigateur ne peut ouvrir Telegram.</string>
+</resources>

@@ -25,11 +25,11 @@ object Diag {
     }
 
     inline fun <T> timed(tag: String, block: () -> T): T {
-        val t0 = System.currentTimeMillis()
+        val t0 = System.nanoTime()
         return try {
-            block().also { add(tag, "ok in ${System.currentTimeMillis() - t0}ms") }
+            block().also { add(tag, "ok in ${(System.nanoTime() - t0) / 1_000_000}ms") }
         } catch (e: Throwable) {
-            add(tag, "FAILED after ${System.currentTimeMillis() - t0}ms: ${(e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName).take(160)}")
+            add(tag, "FAILED after ${(System.nanoTime() - t0) / 1_000_000}ms: ${(e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName).take(160)}")
             throw e
         }
     }

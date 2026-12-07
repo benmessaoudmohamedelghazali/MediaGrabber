@@ -92,6 +92,8 @@ object Ytdlp {
     /** Pulls the newest yt-dlp release (sites change weekly – this is the fix). */
     fun updateEngine(ctx: Context): String = runCatching {
         val status = YoutubeDL.getInstance().updateYoutubeDL(ctx, YoutubeDL.UpdateChannel.STABLE)
+        com.mediahub.grabber.engine.DirectStreamCache.clear()
+        ExtractionSnapshots.store.clear()
         version = runCatching { YoutubeDL.getInstance().version(ctx) ?: version }.getOrDefault(version)
         status?.name ?: "UPDATED"
     }.getOrElse { "ERROR: ${it.message}" }
@@ -290,7 +292,16 @@ object Ytdlp {
      * watchdog that calls `destroyProcessById(...)` — the only thing that
      * actually stops yt-dlp — and returns the moment it fires.
      */
+    private val inspections = InspectionFlights<MediaInfo>()
     suspend fun inspect(
+        ctx: Context, url: String, playlist: Boolean = false, useCache: Boolean = true,
+        request: MetadataRequest = MetadataRequest()
+    ): MediaInfo = inspections.await("${ExtractionPolicy.cacheKey(url)}|$playlist|$useCache|$version", request) { owned ->
+        owned.startBudget(infoTimeoutMs)
+        Diag.timed("inspection-total") { inspectOnce(ctx.applicationContext, url, playlist, useCache, owned) }
+    }
+
+    private suspend fun inspectOnce(
         ctx: Context,
         url: String,
         playlist: Boolean = false,
@@ -303,7 +314,7 @@ object Ytdlp {
         }
         if (!playlist && youtubeId(url) != null) {
             val fastYt = Diag.timed("native-yt") {
-                com.mediahub.grabber.engine.NativeYouTubeExtractor.extract(url)
+                com.mediahub.grabber.engine.NativeYouTubeExtractor.extract(url, minOf(5_000L, request.remainingMs())) { request.cancelled }
             }
             if (fastYt != null && fastYt.hasFormats) {
                 Diag.add("inspect", "native-yt ok: ${fastYt.videos.size}v/${fastYt.audios.size}a")
@@ -311,7 +322,7 @@ object Ytdlp {
             }
         } else if (!playlist) {
             val fastSocial = Diag.timed("native-social") {
-                com.mediahub.grabber.engine.SocialExtractors.extract(url)
+                com.mediahub.grabber.engine.SocialExtractors.extract(url, minOf(5_000L, request.remainingMs())) { request.cancelled }
             }
             if (fastSocial != null && fastSocial.hasFormats) {
                 Diag.add("inspect", "native-social ok: ${fastSocial.videos.size}v/${fastSocial.audios.size}a")

@@ -41,7 +41,7 @@ class NativeExtractorsTest {
             }
         """.trimIndent())
 
-        val info = NativeYouTubeExtractor.parsePlayerJson("dQw4w9WgXcQ", json, url)
+        val info = NativeYouTubeExtractor.parsePlayerJson("dQw4w9WgXcQ", json, url, cookie = "SID=private")
         assertNotNull(info)
         assertEquals("Sample Video", info!!.title)
         assertEquals(212, info.durationSec)
@@ -53,6 +53,7 @@ class NativeExtractorsTest {
         assertEquals("https://cdn.example/137.mp4", cached1080!!.videoUrl)
         assertEquals("https://cdn.example/140.m4a", cached1080.audioUrl)
         assertFalse(cached1080.progressive)
+        assertFalse(cached1080.headers.keys.any { it.equals("Cookie", ignoreCase = true) })
     }
 
     @Test

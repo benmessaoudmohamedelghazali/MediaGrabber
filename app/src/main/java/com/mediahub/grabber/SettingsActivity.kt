@@ -86,6 +86,7 @@ class SettingsActivity : AppCompatActivity() {
         b.rowCache.setOnClickListener {
             InfoCache.clear(this)
             ExtractionSnapshots.store.clear()
+            com.mediahub.grabber.engine.DirectStreamCache.clear()
             toast("Cached link data cleared")
             render()
         }
@@ -93,7 +94,7 @@ class SettingsActivity : AppCompatActivity() {
         b.rowPushLogs.visibility = if (LogReporter.isConfigured) View.VISIBLE else View.GONE
         b.rowPushLogs.setOnClickListener { confirmPushLogs() }
         b.rowTelegram.setOnClickListener {
-            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/+kYblzpqdS5Y5MWJk")))
+            CommunityLinks.openTelegram(this)
         }
         b.rowCheckUpdates.setOnClickListener { checkUpdates() }
         b.version.setOnClickListener { checkUpdates() }
