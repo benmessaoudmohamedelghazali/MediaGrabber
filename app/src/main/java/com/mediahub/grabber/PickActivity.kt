@@ -209,7 +209,7 @@ class PickActivity : AppCompatActivity() {
 
         b.mp3Row.visibility = if (isVideo) View.GONE else View.VISIBLE
 
-        val rows = if (isVideo) info.videos else info.audios
+        val rows = if (isVideo) info.videos else AudioOptions.rows(info.audios)
         adapter.submit(rows, preserveSelection = preserve)
         b.empty.visibility = if (adapter.itemCount == 0) View.VISIBLE else View.GONE
         b.recycler.visibility = if (adapter.itemCount == 0) View.GONE else View.VISIBLE

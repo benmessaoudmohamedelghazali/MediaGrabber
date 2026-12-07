@@ -53,6 +53,13 @@ class AudioRecoveryTest {
         catch (_: java.util.concurrent.CancellationException) { }
         assertFalse(ran)
     }
+    @Test fun exact_audio_rows_keep_mp3_available_without_duplicating_it() {
+        val source = listOf(FormatRow(Kind.AUDIO,"140","128k","aac",0,0,0,true,128))
+        val rows = AudioOptions.rows(source)
+        assertEquals("mp3", rows.last().audioFormat)
+        assertEquals(rows, AudioOptions.rows(rows))
+        assertEquals(1, AudioOptions.rows(emptyList()).size)
+    }
     @Test fun covers_and_hidden_postprocessing_files_are_never_published() {
         val root = java.nio.file.Files.createTempDirectory("post-policy").toFile()
         try {

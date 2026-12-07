@@ -58,7 +58,7 @@ class AskActivity : AppCompatActivity() {
             }
         }
 
-        val rows = info.videos + info.audios
+        val rows = info.videos + AudioOptions.rows(info.audios)
         val adapter = QualityAdapter { }
         b.recycler.layoutManager = LinearLayoutManager(this)
         b.recycler.adapter = adapter
@@ -70,7 +70,7 @@ class AskActivity : AppCompatActivity() {
                 if (full.hasFormats) {
                     info = full; refined = true; b.title.text = full.title
                     b.meta.text = full.uploader
-                    adapter.submit(full.videos + full.audios)
+                    adapter.submit(full.videos + AudioOptions.rows(full.audios))
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e

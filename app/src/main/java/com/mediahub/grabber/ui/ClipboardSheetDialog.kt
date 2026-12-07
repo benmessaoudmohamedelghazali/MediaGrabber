@@ -9,6 +9,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import com.mediahub.grabber.AudioOptions
 import com.mediahub.grabber.Enqueuer
 import com.mediahub.grabber.InfoCache
 import com.mediahub.grabber.Kind
@@ -155,7 +156,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
         b.tabAudio.setBackgroundResource(if (!isVideo) R.drawable.bg_pill_active else R.drawable.bg_pill)
         b.tabVideo.setTextColor(requireContext().getColor(if (isVideo) R.color.text else R.color.muted))
         b.tabAudio.setTextColor(requireContext().getColor(if (!isVideo) R.color.text else R.color.muted))
-        val rows = if (isVideo) info?.videos.orEmpty() else info?.audios.orEmpty()
+        val rows = if (isVideo) info?.videos.orEmpty() else AudioOptions.rows(info?.audios.orEmpty())
         adapter.submit(rows, preserveSelection = preserve)
         updateDownloadText()
     }
