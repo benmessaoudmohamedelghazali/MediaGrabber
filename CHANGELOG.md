@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.4.0 — Bounded extraction and reliable direct transfers
+- Expiry-aware bounded direct-stream cache with conservative exact-quality routing; unsupported selectors retain yt-dlp fallback.
+- Supervised aria2/FFmpeg processes, pause-preserved staging, identity-checked partials and intermediate publication filtering.
+- Bounded native requests, preferred-client reuse and coalesced inspections with independent consumer cancellation.
+- HTTPS/header/cookie restrictions, response limits, IP redaction and localized stage/timing diagnostics.
+- Telegram community link changed to https://t.me/MediaGrabberN1; deferred popup and safe intent failure handling.
+- Targeted serde_json 1.0.157 security fix with regression tests; ARM64 prebuilt refreshed from green CI.
+- CI: 153 JVM, 34 Rust and 12 Python tests passed; OSV inventories 87/163 coordinates, zero affected.
+- Android 10+ / ARM64 retained, R8 off. Phone acceptance and measured performance comparisons remain pending.
+
 ## v2.0.0 — Liquid Glass & Turbo Engine (Open-Source Release)
 - **Liquid Glass UI/UX**: Redesigned Home, Quality Picker, Playlist, and Settings screens with obsidian-aurora ambient backdrop, frosted translucent cards with specular rim strokes, API 31+ GPU `RenderEffect` backdrop blur, edge-to-edge `WindowInsets`, and tactile spring press physics.
 - **Download Speed Enhancements**:
