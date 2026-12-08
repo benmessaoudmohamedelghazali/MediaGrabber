@@ -175,6 +175,11 @@ object Ytdlp {
      * extraction at all. A full quality list can be requested from there.
      */
     fun quickInfo(url: String): MediaInfo {
+        if (com.mediahub.grabber.engine.PhotoPosts.directImage(url)) {
+            val post = com.mediahub.grabber.engine.PhotoPosts.Post("Photo", listOf(com.mediahub.grabber.engine.PhotoPosts.Photo(url)))
+            com.mediahub.grabber.engine.PhotoPosts.remember(url, post)
+            return MediaInfo.quick("Photo", "Web", url, emptyList(), emptyList(), post.rows())
+        }
         val id = youtubeId(url)
         val thumb = instantThumbnail(url)
         val host = runCatching { java.net.URI(url).host.orEmpty().removePrefix("www.") }
@@ -323,13 +328,29 @@ object Ytdlp {
                 return@withContext fastYt
             }
         } else if (!playlist) {
+            val photos = com.mediahub.grabber.engine.PhotoPosts.extract(url, minOf(5_000L, request.remainingMs()), cancelled = { request.cancelled })
+            if (photos != null && !photos.hasVideo) {
+                val photoInfo = MediaInfo.quick(photos.title, "Web", photos.photos.firstOrNull()?.url,
+                    emptyList(), emptyList(), photos.rows())
+                InfoCache.putNative(url, photoInfo)
+                return@withContext photoInfo
+            }
             val fastSocial = Diag.timed("native-social") {
                 com.mediahub.grabber.engine.SocialExtractors.extract(url, minOf(5_000L, request.remainingMs())) { request.cancelled }
             }
             if (fastSocial != null && fastSocial.hasFormats) {
                 Diag.add("inspect", "native-social ok: ${fastSocial.videos.size}v/${fastSocial.audios.size}a")
-                InfoCache.putNative(url, fastSocial)
-                return@withContext fastSocial
+                val combined = if (photos != null) MediaInfo.quick(fastSocial.title, fastSocial.uploader,
+                    fastSocial.thumbnail, fastSocial.videos, fastSocial.audios, photos.rows()) else fastSocial
+                InfoCache.putNative(url, combined)
+                return@withContext combined
+            }
+            if (photos != null) {
+                // A mixed carousel can expose its photos even when video extraction is blocked.
+                val combined = MediaInfo.quick(photos.title, "Web", photos.photos.firstOrNull()?.url,
+                    GENERIC_VIDEO_PRESETS, emptyList(), photos.rows())
+                InfoCache.putNative(url, combined)
+                return@withContext combined
             }
         }
         Diag.add("inspect", "url=$url playlist=$playlist")

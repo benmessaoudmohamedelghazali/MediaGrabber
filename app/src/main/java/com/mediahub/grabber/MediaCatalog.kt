@@ -13,14 +13,14 @@ import java.security.MessageDigest
 data class SavedMedia(
     val id: String, val jobId: String, val uri: String, val title: String, val name: String,
     val mime: String, val bytes: Long, val savedAt: Long, val favorite: Boolean = false
-) { val audio get() = mime.startsWith("audio/") }
+) { val audio get() = mime.startsWith("audio/"); val image get() = mime.startsWith("image/") }
 
 object CatalogRules {
     fun id(uri: String): String = MessageDigest.getInstance("SHA-256").digest(uri.toByteArray())
         .joinToString("") { "%02x".format(it) }
     fun query(items: List<SavedMedia>, type: String, search: String, sort: String): List<SavedMedia> {
         val selected = items.filter { m ->
-            (type == "all" || type == "audio" && m.audio || type == "video" && !m.audio || type == "favorites" && m.favorite) &&
+            (type == "all" || type == "audio" && m.audio || type == "video" && !m.audio && !m.image || type == "image" && m.image || type == "favorites" && m.favorite) &&
                 (search.isBlank() || (m.title + " " + m.name).contains(search.trim(), true))
         }
         return when (sort) {
@@ -73,8 +73,8 @@ object MediaCatalog {
         require(uri.startsWith("content://")); load(ctx)
         val id = CatalogRules.id(uri)
         if (mutable.value.any { it.id == id }) return
-        val type = mime?.takeIf { it.startsWith("audio/") || it.startsWith("video/") }
-            ?: if (job.kind == Kind.AUDIO) "audio/*" else "video/*"
+        val type = mime?.takeIf { it.startsWith("audio/") || it.startsWith("video/") || it.startsWith("image/") }
+            ?: if (job.kind == Kind.AUDIO) "audio/*" else if (job.kind == Kind.IMAGE) "image/*" else "video/*"
         commit(ctx, mutable.value + SavedMedia(id, job.id, uri, name.substringBeforeLast('.').ifBlank { job.title }, name, type, bytes,
             System.currentTimeMillis(), job.favorite))
     }
@@ -87,7 +87,7 @@ object MediaCatalog {
             val id = CatalogRules.id(uri)
             if (!known.add(id)) return@mapNotNull null
             SavedMedia(id, job.id, uri, job.title, job.title,
-                if (job.kind == Kind.AUDIO) "audio/*" else "video/*", job.bytes,
+                if (job.kind == Kind.AUDIO) "audio/*" else if (job.kind == Kind.IMAGE) "image/*" else "video/*", job.bytes,
                 job.finishedAt.takeIf { it > 0 } ?: job.createdAt, job.favorite)
         }
         if (additions.isNotEmpty()) commit(ctx, mutable.value + additions)

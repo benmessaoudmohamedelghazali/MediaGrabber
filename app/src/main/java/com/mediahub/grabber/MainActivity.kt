@@ -642,8 +642,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun openFile(job: Job) {
         val uriStr = job.mediaUri
+        if (job.kind == Kind.IMAGE && uriStr != null) {
+            val view = MediaSaver.openIntent(this, uriStr) ?: return
+            runCatching { startActivity(view) }.onFailure { toast(getString(R.string.media_unavailable)) }
+            return
+        }
         if (uriStr != null) {
-            val mime = if (job.kind == Kind.AUDIO) "audio/*" else "video/*"
+            val mime = if (job.kind == Kind.AUDIO) "audio/*" else if (job.kind == Kind.IMAGE) "image/*" else "video/*"
             startActivity(Intent(this, PlayerActivity::class.java).apply {
                 putExtra("uri", uriStr)
                 putExtra("title", job.title)
@@ -658,7 +663,7 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent(this, PlayerActivity::class.java).apply {
             putExtra("uri", Uri.fromFile(f).toString())
             putExtra("title", job.title)
-            putExtra("mime", if (job.kind == Kind.AUDIO) "audio/*" else "video/*")
+            putExtra("mime", if (job.kind == Kind.AUDIO) "audio/*" else if (job.kind == Kind.IMAGE) "image/*" else "video/*")
         })
     }
 

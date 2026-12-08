@@ -72,7 +72,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
         url = arguments?.getString("url").orEmpty()
         if (url.isEmpty()) { dismiss(); return }
 
-        LiquidGlass.attachPressSpring(b.tabVideo, b.tabAudio, b.btnCancel, b.btnDownload)
+        LiquidGlass.attachPressSpring(b.tabVideo, b.tabAudio, b.tabPhoto, b.btnCancel, b.btnDownload)
 
         val ctx = requireContext()
         val platform = FastMetaProbe.detectPlatform(url)
@@ -94,10 +94,11 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
 
         b.tabVideo.setOnClickListener { switchTab(Kind.VIDEO) }
         b.tabAudio.setOnClickListener { switchTab(Kind.AUDIO) }
+        b.tabPhoto.setOnClickListener { switchTab(Kind.IMAGE) }
         b.btnCancel.setOnClickListener { dismiss() }
         b.btnDownload.setOnClickListener { startDownload() }
 
-        switchTab(Kind.VIDEO)
+        switchTab(if (initial.images.isNotEmpty() && initial.videos.isEmpty()) Kind.IMAGE else Kind.VIDEO)
 
         if (!refined && Ytdlp.youtubeId(url) == null) {
             viewLifecycleOwner.lifecycleScope.launch {
@@ -108,7 +109,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
                     val u = probe.author ?: cur.uploader
                     val th = cur.thumbnail ?: probe.thumbnail
                     b.title.text = t
-                    info = MediaInfo.quick(t, u, th, cur.videos, cur.audios)
+                    info = MediaInfo.quick(t, u, th, cur.videos, cur.audios, cur.images)
                     if (th != null) loadThumb(th)
                 }
             }
@@ -125,7 +126,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
                         info = full
                         b.title.text = full.title.ifEmpty { b.title.text }
                         b.refineBar.visibility = View.GONE
-                        switchTab(tab)
+                        switchTab(if (full.images.isNotEmpty() && full.videos.isEmpty() && full.audios.isEmpty()) Kind.IMAGE else tab)
                     } else if (_b != null) {
                         b.refineBar.visibility = View.GONE
                     }
@@ -151,26 +152,31 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
     private fun switchTab(kind: Kind) {
         val preserve = tab == kind
         tab = kind
-        val isVideo = kind == Kind.VIDEO
-        b.tabVideo.setBackgroundResource(if (isVideo) R.drawable.bg_pill_active else R.drawable.bg_pill)
-        b.tabAudio.setBackgroundResource(if (!isVideo) R.drawable.bg_pill_active else R.drawable.bg_pill)
-        b.tabVideo.setTextColor(requireContext().getColor(if (isVideo) R.color.text else R.color.muted))
-        b.tabAudio.setTextColor(requireContext().getColor(if (!isVideo) R.color.text else R.color.muted))
-        val rows = if (isVideo) info?.videos.orEmpty() else AudioOptions.rows(info?.audios.orEmpty())
+        listOf(b.tabVideo to Kind.VIDEO, b.tabAudio to Kind.AUDIO, b.tabPhoto to Kind.IMAGE).forEach { (view, value) ->
+            view.setBackgroundResource(if (value == kind) R.drawable.bg_pill_active else R.drawable.bg_pill)
+            view.setTextColor(requireContext().getColor(if (value == kind) R.color.text else R.color.muted))
+        }
+        val rows = when (kind) {
+            Kind.VIDEO -> info?.videos.orEmpty()
+            Kind.AUDIO -> AudioOptions.rows(info?.audios.orEmpty())
+            Kind.IMAGE -> info?.images.orEmpty()
+        }
         adapter.submit(rows, preserveSelection = preserve)
         updateDownloadText()
     }
 
     private fun updateDownloadText() {
         val row = adapter.selectedRow()
+        b.btnDownload.isEnabled = tab != Kind.IMAGE || row != null
         val label = row?.label ?: if (tab == Kind.VIDEO) "Best" else "Best audio"
-        b.btnDownload.text = getString(R.string.action_download_fmt, label)
+        b.btnDownload.text = if (tab == Kind.IMAGE && row == null) getString(R.string.photos_empty) else getString(R.string.action_download_fmt, label)
     }
 
     private fun startDownload() {
         val ctx = requireContext()
         val cur = info ?: return
         val row = adapter.selectedRow()
+        if (tab == Kind.IMAGE && row == null) return
         val mp3 = tab == Kind.AUDIO && (Prefs.mp3Default(ctx) || row?.audioFormat == "mp3")
         val job = Enqueuer.enqueue(
             ctx = ctx,

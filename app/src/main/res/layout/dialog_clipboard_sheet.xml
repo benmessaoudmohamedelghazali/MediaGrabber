@@ -98,6 +98,17 @@
             android:text="@string/tab_audio"
             android:textColor="@color/muted"
             android:textSize="13sp" />
+        <TextView
+            android:id="@+id/tabPhoto"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_pill"
+            android:gravity="center"
+            android:text="@string/photos_tab"
+            android:textColor="@color/muted"
+            android:textSize="13sp" />
     </LinearLayout>
 
     <!-- Subtle loading bar while yt-dlp refines formats -->

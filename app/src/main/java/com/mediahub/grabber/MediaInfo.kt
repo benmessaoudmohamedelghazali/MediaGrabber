@@ -16,9 +16,10 @@ class MediaInfo private constructor(
     val isCollection: Boolean,
     val collectionCount: Int,
     val videos: List<FormatRow>,
-    val audios: List<FormatRow>
+    val audios: List<FormatRow>,
+    val images: List<FormatRow> = emptyList()
 ) {
-    val hasFormats get() = videos.isNotEmpty() || audios.isNotEmpty()
+    val hasFormats get() = videos.isNotEmpty() || audios.isNotEmpty() || images.isNotEmpty()
 
     companion object {
 
@@ -28,11 +29,12 @@ class MediaInfo private constructor(
             uploader: String,
             thumbnail: String?,
             videos: List<FormatRow>,
-            audios: List<FormatRow>
+            audios: List<FormatRow>,
+            images: List<FormatRow> = emptyList()
         ) = MediaInfo(
             title = title, uploader = uploader, durationSec = 0,
             thumbnail = thumbnail, isCollection = false, collectionCount = 0,
-            videos = videos, audios = audios
+            videos = videos, audios = audios, images = images
         )
 
 

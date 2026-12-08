@@ -39,7 +39,7 @@ class PickActivity : AppCompatActivity() {
         setContentView(b.root)
 
         LiquidGlass.enableEdgeToEdge(this, b.rootContainer)
-        LiquidGlass.attachPressSpring(b.back, b.tabVideo, b.tabAudio, b.mp3Row, b.btnDownload, b.refineCancel)
+        LiquidGlass.attachPressSpring(b.back, b.tabVideo, b.tabAudio, b.tabPhoto, b.mp3Row, b.btnDownload, b.refineCancel)
 
         val media = Selection.media
         val url = Selection.url
@@ -81,7 +81,7 @@ class PickActivity : AppCompatActivity() {
                     val newThumb = info.thumbnail ?: probe.thumbnail
                     probe.title?.let { b.title.text = it }
                     probe.author?.let { b.meta.text = "$it  ·  ${platform.displayName}" }
-                    info = MediaInfo.quick(newTitle, newUploader, newThumb, info.videos, info.audios)
+                    info = MediaInfo.quick(newTitle, newUploader, newThumb, info.videos, info.audios, info.images)
                     if (info.thumbnail == null && probe.thumbnail != null) {
                         loadThumb(probe.thumbnail)
                     }
@@ -91,6 +91,7 @@ class PickActivity : AppCompatActivity() {
 
         b.tabVideo.setOnClickListener { switchTab(Kind.VIDEO) }
         b.tabAudio.setOnClickListener { switchTab(Kind.AUDIO) }
+        b.tabPhoto.setOnClickListener { switchTab(Kind.IMAGE) }
         b.btnDownload.setOnClickListener { download() }
         b.mp3Row.setOnClickListener { toggleMp3() }
         b.clipToggle.setOnClickListener {
@@ -104,7 +105,7 @@ class PickActivity : AppCompatActivity() {
             b.clipInputs.visibility = View.VISIBLE
         }
         renderMp3()
-        switchTab(restoredTab ?: if (info.videos.isNotEmpty()) Kind.VIDEO else Kind.AUDIO)
+        switchTab(restoredTab ?: if (info.images.isNotEmpty() && info.videos.isEmpty()) Kind.IMAGE else if (info.videos.isNotEmpty()) Kind.VIDEO else Kind.AUDIO)
         b.refineCancel.setOnClickListener { stopRefine() }
         startRefine()
     }
@@ -186,7 +187,7 @@ class PickActivity : AppCompatActivity() {
             if (full.isCollection) append("  ·  collection of ").append(full.collectionCount).append("+")
         }
         b.refineRow.visibility = View.GONE
-        switchTab(tab)
+        switchTab(if (full.images.isNotEmpty() && full.videos.isEmpty() && full.audios.isEmpty()) Kind.IMAGE else tab)
         updateDownloadLabel()
     }
 
@@ -201,16 +202,20 @@ class PickActivity : AppCompatActivity() {
     private fun switchTab(kind: Kind) {
         val preserve = tab == kind
         tab = kind
-        val isVideo = kind == Kind.VIDEO
-        b.tabVideo.setTextColor(getColor(if (isVideo) R.color.text else R.color.muted))
-        b.tabAudio.setTextColor(getColor(if (!isVideo) R.color.text else R.color.muted))
-        b.tabVideo.background = getDrawable(if (isVideo) R.drawable.bg_pill_active else R.drawable.bg_pill)
-        b.tabAudio.background = getDrawable(if (!isVideo) R.drawable.bg_pill_active else R.drawable.bg_pill)
-
-        b.mp3Row.visibility = if (isVideo) View.GONE else View.VISIBLE
-
-        val rows = if (isVideo) info.videos else AudioOptions.rows(info.audios)
+        listOf(b.tabVideo to Kind.VIDEO, b.tabAudio to Kind.AUDIO, b.tabPhoto to Kind.IMAGE).forEach { (view, value) ->
+            view.setTextColor(getColor(if (kind == value) R.color.text else R.color.muted))
+            view.setBackgroundResource(if (kind == value) R.drawable.bg_pill_active else R.drawable.bg_pill)
+        }
+        b.mp3Row.visibility = if (kind == Kind.AUDIO) View.VISIBLE else View.GONE
+        b.clipToggle.visibility = if (kind == Kind.IMAGE) View.GONE else View.VISIBLE
+        if (kind == Kind.IMAGE) b.clipInputs.visibility = View.GONE
+        val rows = when (kind) {
+            Kind.VIDEO -> info.videos
+            Kind.AUDIO -> AudioOptions.rows(info.audios)
+            Kind.IMAGE -> info.images
+        }
         adapter.submit(rows, preserveSelection = preserve)
+        b.empty.text = if (kind == Kind.IMAGE) getString(R.string.photos_unavailable) else "This link returned no format list. Download will use best quality automatically."
         b.empty.visibility = if (adapter.itemCount == 0) View.VISIBLE else View.GONE
         b.recycler.visibility = if (adapter.itemCount == 0) View.GONE else View.VISIBLE
         updateDownloadLabel()
@@ -234,7 +239,8 @@ class PickActivity : AppCompatActivity() {
             tab == Kind.VIDEO -> "best quality"
             else -> "best audio" + if (toMp3) "  ·  MP3" else ""
         }
-        b.btnDownload.text = "Download  $what"
+        b.btnDownload.isEnabled = tab != Kind.IMAGE || row != null
+        b.btnDownload.text = if (tab == Kind.IMAGE && row == null) getString(R.string.photos_empty) else "Download  $what"
     }
 
     private fun download() {
@@ -242,6 +248,7 @@ class PickActivity : AppCompatActivity() {
         probeJob?.cancel()
         val row = adapter.selectedRow()
         val url = Selection.url
+        if (tab == Kind.IMAGE && row == null) return
         val playlist = Selection.collectionMode && tab == Kind.VIDEO && row == null
         val job = Enqueuer.enqueue(
             ctx = this,
@@ -254,7 +261,7 @@ class PickActivity : AppCompatActivity() {
             audioFormat = if (tab == Kind.AUDIO && (toMp3 || row?.audioFormat == "mp3")) "mp3" else null,
             playlist = playlist,
             preset = row != null && (row.isPreset || !refined),
-            clipRange = buildClipRange()
+            clipRange = if (tab == Kind.IMAGE) "" else buildClipRange()
         )
         Toast.makeText(this, "Queued · ${job.qualityLabel}", Toast.LENGTH_SHORT).show()
         Selection.clear()

@@ -212,7 +212,17 @@ class DownloadService : Service() {
             attempt++
             val st = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status
             if (st != JobStatus.RUNNING || !active(job)) return
-            val result = tryDownload(job, dir, forceBuiltin, allowSnapshot = attempt == 1)
+            val result = if (job.kind == Kind.IMAGE) {
+                val ok = try {
+                    PhotoTransfer.download(job, dir, { active(job) }) { pct ->
+                        JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(progress = pct) else it }
+                    }
+                } catch (e: Exception) {
+                    JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = e.message?.take(240) ?: "Photo download failed") else it }
+                    false
+                }
+                DownloadAttempt(success = ok, usedAria2 = false, ariaExitCode = null, retryable = false)
+            } else tryDownload(job, dir, forceBuiltin, allowSnapshot = attempt == 1)
             success = result.success
             val stAfter = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status
             if (stAfter != JobStatus.RUNNING || !active(job)) return
@@ -248,7 +258,7 @@ class DownloadService : Service() {
             return
         }
 
-        val produced = finalizeOutputs(job, dir, newFiles(dir, before))
+        val produced = finalizeOutputs(job, dir, newFiles(dir, before, job.kind))
         if (!active(job)) return
         if (produced.isEmpty()) {
             JobQueue.update(job.id) {
@@ -632,6 +642,7 @@ class DownloadService : Service() {
 
     /** No network retry for optional artwork. Hidden outputs cannot leak into publication. */
     private fun finalizeOutputs(job: Job, dir: File, inputs: List<File>): List<File> {
+        if (job.kind == Kind.IMAGE) return inputs
         val outputs = mutableListOf<File>()
         val work = File(dir, ".post").apply { mkdirs() }
         for (input in inputs) {
@@ -683,15 +694,15 @@ class DownloadService : Service() {
     private fun snapshot(dir: File): Map<String, Long> =
         dir.walkTopDown().filter { it.isFile }.associate { it.absolutePath to it.lastModified() }
 
-    private fun newFiles(dir: File, before: Map<String, Long>): List<File> {
+    private fun newFiles(dir: File, before: Map<String, Long>, kind: Kind = Kind.VIDEO): List<File> {
         val fresh = dir.walkTopDown()
-            .filter { JobFiles.publishable(dir, it) }
+            .filter { JobFiles.publishable(dir, it, kind) }
             .filter { before[it.absolutePath] != it.lastModified() || before[it.absolutePath] == null }
             .sortedBy { it.absolutePath }
             .toList()
         if (fresh.isNotEmpty()) return fresh
         return dir.walkTopDown()
-            .filter { JobFiles.publishable(dir, it) }
+            .filter { JobFiles.publishable(dir, it, kind) }
             .maxByOrNull { it.lastModified() }
             ?.let { listOf(it) } ?: emptyList()
     }

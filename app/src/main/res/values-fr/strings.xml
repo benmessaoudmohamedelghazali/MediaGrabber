@@ -97,4 +97,8 @@ Les fichiers enregistrés par cette application apparaîtront ici. Essayez un au
     <string name="exact_retry">Formats indisponibles · réessayer</string>
     <string name="action_back">Retour</string>
     <string name="delete_wait">Attendez la fin du téléchargement ou annulez-le avant de supprimer ses fichiers.</string>
+
+    <string name="photos_tab">Photos</string>
+    <string name="photos_empty">Aucune photo détectée</string>
+    <string name="photos_unavailable">Aucune photo publique détectée. Cette publication peut nécessiter une connexion ou utiliser une mise en page non prise en charge. Les miniatures vidéo et les avatars ne sont pas proposés.</string>
 </resources>

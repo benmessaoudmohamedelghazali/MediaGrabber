@@ -19,11 +19,12 @@ object MediaSaver {
         val resolver = ctx.contentResolver
         val mime = guessMime(src, kind) ?: "application/octet-stream"
         val isAudio = mime.startsWith("audio/")
-        val collection = if (isAudio)
+        val isImage = mime.startsWith("image/")
+        val collection = if (isImage) MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) else if (isAudio)
             MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         else MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
-        val relative = if (isAudio) Environment.DIRECTORY_MUSIC + "/MediaGrabber"
+        val relative = if (isImage) Environment.DIRECTORY_PICTURES + "/MediaGrabber" else if (isAudio) Environment.DIRECTORY_MUSIC + "/MediaGrabber"
         else Environment.DIRECTORY_MOVIES + "/MediaGrabber"
 
         val values = ContentValues().apply {
@@ -50,6 +51,12 @@ object MediaSaver {
         if (ext == "webm" && kind == Kind.AUDIO) return "audio/webm"
         return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
             ?: when (ext) {
+                "jpg", "jpeg" -> "image/jpeg"
+                "png" -> "image/png"
+                "webp" -> "image/webp"
+                "gif" -> "image/gif"
+                "avif" -> "image/avif"
+                "heic", "heif" -> "image/heif"
                 "m4a" -> "audio/mp4"
                 "opus", "ogg" -> "audio/ogg"
                 "webm" -> "video/webm"
@@ -68,7 +75,7 @@ object MediaSaver {
         // mimeType field after construction, so a lazy read would return video/*
         // for everything (and MP3s would not open).
         val mime = runCatching { resolver.getType(uri) }.getOrNull()
-            ?: if (uriString.contains("audio")) "audio/*" else "video/*"
+            ?: if (uriString.contains("audio")) "audio/*" else if (uriString.contains("images")) "image/*" else "video/*"
         return android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
             setDataAndType(uri, mime)
             addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)

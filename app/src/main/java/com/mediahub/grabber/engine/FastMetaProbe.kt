@@ -172,7 +172,8 @@ object FastMetaProbe {
             uploader = base.uploader,
             thumbnail = base.thumbnail,
             videos = base.videos,
-            audios = base.audios
+            audios = base.audios,
+            images = base.images
         )
     }
 }

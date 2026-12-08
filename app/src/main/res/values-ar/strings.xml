@@ -97,4 +97,8 @@
     <string name="exact_retry">تعذّر تحميل الصيغ · اضغط للمحاولة</string>
     <string name="action_back">رجوع</string>
     <string name="delete_wait">انتظر اكتمال التنزيل أو ألغِه قبل حذف ملفاته المحفوظة.</string>
+
+    <string name="photos_tab">الصور</string>
+    <string name="photos_empty">لم يتم العثور على صور</string>
+    <string name="photos_unavailable">لم يتم العثور على صور منشور متاحة للعامة. قد يتطلب المنشور تسجيل الدخول أو يستعمل تصميماً غير مدعوم. لا نعرض أغلفة الفيديو أو صور الحسابات كصور للمنشور.</string>
 </resources>

@@ -85,7 +85,7 @@ class GalleryActivity : AppCompatActivity() {
         val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val filters = LinearLayout(this)
         listOf("all" to R.string.gallery_all, "video" to R.string.gallery_video, "audio" to R.string.gallery_audio,
-            "favorites" to R.string.gallery_favorites).forEach { (key, res) ->
+            "image" to R.string.photos_tab, "favorites" to R.string.gallery_favorites).forEach { (key, res) ->
             val btn = button(getString(res)) { type = key; remember(); render() }
             filterButtons[key] = btn
             filters.addView(btn, LinearLayout.LayoutParams(-2, dp(48)).apply { marginEnd = dp(6) })
@@ -192,7 +192,7 @@ class GalleryActivity : AppCompatActivity() {
             val m = row.media
             title.text = if (m == null) row.label else (if (m.favorite) "★ " else "") + m.title
             if (m == null) return
-            detail.text = "${if (m.audio) getString(R.string.gallery_audio) else getString(R.string.gallery_video)} · ${human(m.bytes)}"
+            detail.text = "${if (m.audio) getString(R.string.gallery_audio) else if (m.image) getString(R.string.photos_tab) else getString(R.string.gallery_video)} · ${human(m.bytes)}"
             image.setImageResource(if (m.audio) android.R.drawable.ic_media_play else android.R.drawable.ic_media_ff)
             image.setBackgroundResource(R.drawable.bg_pill)
             more.setOnClickListener { actions.menu(m) }

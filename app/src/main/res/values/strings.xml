@@ -97,4 +97,8 @@ Media saved by this app will appear here. Try another filter if you already have
     <string name="exact_retry">Could not load formats · tap to retry</string>
     <string name="action_back">Back</string>
     <string name="delete_wait">Wait for this download to finish, or cancel it before deleting its saved files.</string>
+
+    <string name="photos_tab">Photos</string>
+    <string name="photos_empty">No detected photos</string>
+    <string name="photos_unavailable">No public post photos detected. This post may need login or use an unsupported layout. Video covers and profile pictures are not offered as post photos.</string>
 </resources>

@@ -30,6 +30,18 @@ object Enqueuer {
         playlistIndex: Int = 0, clipRange: String = ""
     ): Job {
         JobQueue.load(ctx.applicationContext)
+        if (kind == Kind.IMAGE && row?.formatId == "photos-all") {
+            // Persist only the original post plus ordinal; signed CDN links stay RAM-only.
+            val count = row.photoCount.coerceIn(1, com.mediahub.grabber.engine.PhotoPosts.MAX_PHOTOS)
+            val jobs = (1..count).map { i ->
+                val photo = row.copy(formatId = "photo-$i", label = "Photo $i", photoCount = 0)
+                buildJob(url, title, uploader, kind, photo, photo.label)
+            }
+            require(jobs.isNotEmpty())
+            jobs.forEach { JobQueue.add(it) }
+            DownloadService.start(ctx)
+            return jobs.first()
+        }
         val job = buildJob(url, title, uploader, kind, row, label, audioFormat,
             playlist, preset, parallel, playlistIndex, clipRange)
         JobQueue.add(job)
@@ -51,6 +63,12 @@ object Enqueuer {
         playlistIndex: Int = 0,
         clipRange: String = ""
     ): Job {
+        if (kind == Kind.IMAGE) {
+            val selector = row?.formatId ?: "photos-all"
+            require(selector == "photos-all" || Regex("photo-[1-9][0-9]*").matches(selector))
+            return Job(url = url, title = title, uploader = uploader, thumbnail = null,
+                kind = kind, qualityLabel = label, selector = selector, parallelHint = 1)
+        }
         val outputAudioFormat = if (kind == Kind.AUDIO) audioFormat ?: row?.audioFormat else null
         val trimmedTitle = if (playlistIndex > 0 && !title.startsWith("$playlistIndex.")) {
             "%02d - %s".format(playlistIndex, title)

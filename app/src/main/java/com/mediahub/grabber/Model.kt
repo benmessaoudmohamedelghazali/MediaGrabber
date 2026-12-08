@@ -2,7 +2,7 @@ package com.mediahub.grabber
 
 import java.util.UUID
 
-enum class Kind { VIDEO, AUDIO }
+enum class Kind { VIDEO, AUDIO, IMAGE }
 
 val FormatRow.isPreset get() = formatId.contains('*') || formatId.contains('/') || formatId == "b"
 
@@ -16,7 +16,8 @@ data class FormatRow(
     val fps: Int,
     val progressive: Boolean,
     val score: Long,
-    val audioFormat: String? = null
+    val audioFormat: String? = null,
+    val photoCount: Int = 0
 )
 
 enum class JobStatus { QUEUED, RUNNING, PAUSED, DONE, FAILED, CANCELED }
