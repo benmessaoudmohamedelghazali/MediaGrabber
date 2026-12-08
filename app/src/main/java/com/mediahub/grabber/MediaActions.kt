@@ -76,7 +76,25 @@ class MediaActions(private val host: AppCompatActivity, state: Bundle?) {
             })
         }.onFailure { toast(R.string.media_unavailable) }
     }
-    private fun confirm(items: List<SavedMedia>) {
+    fun share(items: List<SavedMedia>) {
+        if (items.isEmpty()) return
+        // Resolve only catalog-owned IDs, never arbitrary supplied device URIs.
+        val ids = items.map { it.id }.toSet()
+        val entries = MediaCatalog.items.value.filter { it.id in ids }
+        if (entries.isEmpty()) return
+        val uris = ArrayList(entries.map { Uri.parse(it.uri) })
+        val mime = if (entries.map { it.mime }.distinct().size == 1) entries.first().mime
+            else if (entries.map { it.mime.substringBefore('/') }.distinct().size == 1) entries.first().mime.substringBefore('/') + "/*" else "*/*"
+        runCatching {
+            val clip = android.content.ClipData.newRawUri("media", uris.first())
+            uris.drop(1).forEach { clip.addItem(android.content.ClipData.Item(it)) }
+            host.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                type = mime; putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                clipData = clip; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }, host.getString(R.string.media_share)))
+        }.onFailure { toast(R.string.media_unavailable) }
+    }
+    fun confirm(items: List<SavedMedia>) {
         if (busy) return
         if (items.any { entry -> JobQueue.jobs.value.any { it.id == entry.jobId && !it.isFinished } }) {
             toast(R.string.delete_wait); return

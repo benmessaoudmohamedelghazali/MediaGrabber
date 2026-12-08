@@ -85,6 +85,11 @@ object JobQueue {
         }
     }
 
+    @Synchronized fun retry(ids: Set<String>) {
+        _jobs.value = QueueActions.apply(_jobs.value, ids, QueueAction.RETRY, System.currentTimeMillis())
+        persistTransition()
+    }
+
     @Synchronized fun removeHistory(id: String) {
         _jobs.value = _jobs.value.filterNot { it.id == id && it.isFinished }
         persistTransition()

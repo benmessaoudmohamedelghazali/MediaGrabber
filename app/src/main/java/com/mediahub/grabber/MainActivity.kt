@@ -52,6 +52,18 @@ class MainActivity : AppCompatActivity() {
     private var observedJobs = false
     private var seenIds = emptySet<String>()
     private var currentNav = 0
+    private val selectedJobs = MediaSelection()
+    private var selectingJobs = false
+    private lateinit var selectionBar: com.mediahub.grabber.ui.SelectionBar
+    private lateinit var retryAll: TextView
+    private var tabSwipe: com.mediahub.grabber.ui.TabSwipe? = null
+    private val selectionBack = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() { clearJobSelection() }
+    }
+    private val galleryLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val destination = result.data?.getIntExtra("nav", -1) ?: -1
+        if (destination in 0..2) switchNav(destination)
+    }
     private var webInitialized = false
     private var lastClipboardPrompted: String = ""
     private var lastHandled: String = ""
@@ -106,11 +118,17 @@ class MainActivity : AppCompatActivity() {
 
         b.navGrab.setOnClickListener { switchNav(0) }
         b.navBrowse.setOnClickListener { switchNav(1) }
-        b.navGallery.setOnClickListener { startActivity(Intent(this, GalleryActivity::class.java)) }
+        b.navGallery.setOnClickListener { switchNav(3) }
         b.navDownloads.setOnClickListener { switchNav(2) }
 
-        b.tabActive.setOnClickListener { showActive = true; renderDownloadTabs() }
-        b.tabDone.setOnClickListener { showActive = false; renderDownloadTabs() }
+        b.tabActive.setOnClickListener { clearJobSelection(); showActive = true; renderDownloadTabs() }
+        b.tabDone.setOnClickListener { clearJobSelection(); showActive = false; renderDownloadTabs() }
+        setupQueueTools(savedInstanceState)
+        tabSwipe = com.mediahub.grabber.ui.TabSwipe(b.root, { !selectingJobs }) { step, x, y ->
+            // Website owns its content gestures; its header and bottom bar remain swipeable.
+            if (currentNav != 1 || !com.mediahub.grabber.ui.TabSwipe.hit(b.webView, x, y))
+                switchNav(TabNavigation.next(currentNav, step))
+        }
 
         b.btnPaste.setOnClickListener { pasteFromClipboard() }
         b.btnBatchImport.setOnClickListener {
@@ -163,6 +181,11 @@ class MainActivity : AppCompatActivity() {
                     b.tabActive.text = getString(R.string.tab_active_count, active.size)
                     b.tabDone.text = getString(R.string.tab_downloaded_count, completed.size)
                     b.navDownloads.text = if (active.isNotEmpty()) "${getString(R.string.nav_downloads)} (${active.size})" else getString(R.string.nav_downloads)
+                    selectedJobs.retain(jobs.filter { (it.status != JobStatus.DONE) == showActive }.map { it.id })
+                    renderJobSelection()
+                    val failed = active.count { it.status == JobStatus.FAILED }
+                    retryAll.text = getString(R.string.retry_failed_all, failed)
+                    retryAll.visibility = if (failed > 0) View.VISIBLE else View.GONE
                     renderDownloadTabs(active.size, completed.size)
                     val running = active.any { it.status == JobStatus.RUNNING || it.status == JobStatus.QUEUED }
                     b.activeBar.visibility = if (running) View.VISIBLE else View.GONE
@@ -199,6 +222,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun switchNav(index: Int) {
+        if (index == 3) {
+            clearJobSelection()
+            galleryLauncher.launch(Intent(this, GalleryActivity::class.java))
+            return
+        }
+        if (index !in 0..2) return
+        if (currentNav != index) clearJobSelection()
         currentNav = index
         val changed = b.viewFlipper.displayedChild != index
         b.viewFlipper.displayedChild = index
@@ -209,6 +239,11 @@ class MainActivity : AppCompatActivity() {
             tv.setBackgroundResource(if (on) R.drawable.bg_pill_active else R.drawable.bg_pill)
             tv.setTextColor(getColor(if (on) R.color.text else R.color.muted))
         }
+        b.brandSubtitle.setText(when (index) {
+            1 -> R.string.nav_hint
+            2 -> R.string.multi_hint
+            else -> R.string.design_tagline
+        })
         if (index == 1 && !webInitialized) {
             initBrowser()
         }
@@ -305,9 +340,77 @@ class MainActivity : AppCompatActivity() {
         ClipWatch.start(applicationContext)
     }
 
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean =
+        tabSwipe?.dispatch(event) { super.dispatchTouchEvent(it) } ?: super.dispatchTouchEvent(event)
+
+    private fun setupQueueTools(state: Bundle?) {
+        selectingJobs = state?.getBoolean("selectingJobs") ?: false
+        selectedJobs.all(state?.getStringArrayList("selectedJobs").orEmpty())
+        onBackPressedDispatcher.addCallback(this, selectionBack)
+        selectionBar = com.mediahub.grabber.ui.SelectionBar(this,
+            { selectingJobs = true; renderJobSelection() },
+            { selectedJobs.all(JobQueue.jobs.value.filter { (it.status != JobStatus.DONE) == showActive }.map { it.id }); renderJobSelection() },
+            { showQueueActions() }, { clearJobSelection() })
+        b.queueTools.addView(selectionBar)
+        retryAll = TextView(this).apply {
+            setTextColor(getColor(R.color.accent)); minHeight = (48*resources.displayMetrics.density).toInt()
+            gravity = android.view.Gravity.CENTER; setBackgroundResource(R.drawable.bg_pill)
+            visibility = View.GONE
+            setOnClickListener { queueAction(QueueAction.RETRY, JobQueue.jobs.value.filter { it.status == JobStatus.FAILED }.map { it.id }.toSet()) }
+        }
+        b.queueTools.addView(retryAll)
+        renderJobSelection()
+    }
+    private fun clearJobSelection() {
+        selectingJobs = false; selectedJobs.clear()
+        if (::selectionBar.isInitialized) renderJobSelection()
+    }
+    private fun renderJobSelection() {
+        selectionBack.isEnabled = selectingJobs
+        selectionBar.render(selectingJobs, selectedJobs.ids.size)
+        activeAdapter.selection(selectingJobs, selectedJobs.ids)
+        completedAdapter.selection(selectingJobs, selectedJobs.ids)
+    }
+    private fun showQueueActions() {
+        val actions = QueueAction.values().toList()
+        val labels = listOf(R.string.bulk_retry, R.string.bulk_pause, R.string.bulk_resume, R.string.bulk_cancel, R.string.bulk_history)
+        MaterialAlertDialogBuilder(this).setTitle(getString(R.string.multi_count, selectedJobs.ids.size))
+            .setItems(labels.map { getString(it) }.toTypedArray()) { _, which -> queueAction(actions[which], selectedJobs.ids) }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+    private fun queueAction(action: QueueAction, ids: Set<String>) {
+        val eligible = JobQueue.jobs.value.filter { it.id in ids && QueueActions.eligible(it, action) }.map { it.id }.toSet()
+        if (eligible.isEmpty()) { toast(getString(R.string.bulk_none)); return }
+        val apply = {
+            if (action == QueueAction.REMOVE_HISTORY) {
+                lifecycleScope.launch(Dispatchers.IO) {
+                    MediaCatalog.backfill(this@MainActivity, JobQueue.jobs.value)
+                    eligible.forEach { JobQueue.removeHistory(it) }
+                }
+            } else {
+                val command = when (action) {
+                    QueueAction.RETRY -> DownloadService.ACTION_RETRY
+                    QueueAction.PAUSE -> DownloadService.ACTION_PAUSE
+                    QueueAction.RESUME -> DownloadService.ACTION_RESUME
+                    else -> DownloadService.ACTION_CANCEL
+                }
+                ContextCompat.startForegroundService(this, Intent(this, DownloadService::class.java).apply {
+                    this.action = command; putStringArrayListExtra("jobIds", ArrayList(eligible))
+                })
+            }
+            clearJobSelection()
+        }
+        if (action == QueueAction.CANCEL || action == QueueAction.REMOVE_HISTORY)
+            MaterialAlertDialogBuilder(this).setMessage(getString(R.string.bulk_confirm, eligible.size))
+                .setNegativeButton(android.R.string.cancel, null).setPositiveButton(android.R.string.ok) { _, _ -> apply() }.show()
+        else apply()
+    }
+
     private fun makeAdapter() = JobAdapter(
         onOpen = { openFile(it) },
         onManage = { mediaActions.history(it) },
+        onRetry = { queueAction(QueueAction.RETRY, setOf(it.id)) },
+        onSelect = { selectingJobs = true; selectedJobs.toggle(it.id); renderJobSelection() },
         onCancel = { job ->
             startService(Intent(this, DownloadService::class.java).apply {
                 action = DownloadService.ACTION_CANCEL
@@ -553,6 +656,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         mediaActions.save(outState)
+        outState.putBoolean("selectingJobs", selectingJobs)
+        outState.putStringArrayList("selectedJobs", ArrayList(selectedJobs.ids))
         outState.putInt("currentNav", currentNav)
         outState.putBoolean("showActive", showActive)
         outState.putString("lastClip", lastClipboardPrompted)

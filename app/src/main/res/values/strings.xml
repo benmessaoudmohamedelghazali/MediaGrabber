@@ -101,4 +101,28 @@ Media saved by this app will appear here. Try another filter if you already have
     <string name="photos_tab">Photos</string>
     <string name="photos_empty">No detected photos</string>
     <string name="photos_unavailable">No public post photos detected. This post may need login or use an unsupported layout. Video covers and profile pictures are not offered as post photos.</string>
+
+    <string name="retry_download">Retry</string>
+    <string name="retry_failed_all">Retry failed (%1$d)</string>
+    <string name="multi_select">Select</string>
+    <string name="multi_all">Select visible</string>
+    <string name="multi_done">Done</string>
+    <string name="multi_count">%1$d selected</string>
+    <string name="bulk_pause">Pause eligible</string>
+    <string name="bulk_resume">Resume paused</string>
+    <string name="bulk_retry">Retry failed</string>
+    <string name="bulk_cancel">Cancel unfinished</string>
+    <string name="bulk_history">Remove finished history</string>
+    <string name="bulk_confirm">Apply to %1$d eligible downloads? Saved device files will not be deleted.</string>
+    <string name="bulk_none">No eligible downloads in this selection</string>
+    <string name="multi_hint">Long-press a card to select. Select visible applies to the current filter only.</string>
+    <string name="nav_hint">Swipe the page header or bottom tabs to explore</string>
+    <string name="settings_search">Find a setting…</string>
+    <string name="settings_intro">Make it yours</string>
+    <string name="settings_subtitle">Search by name, or jump to a category.</string>
+    <string name="settings_no_results">No matching settings. Try folder, Wi-Fi, MP3 or updates.</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_downloads">Downloads</string>
+    <string name="settings_engine">Engine &amp; storage</string>
+    <string name="settings_help">Help &amp; updates</string>
 </resources>

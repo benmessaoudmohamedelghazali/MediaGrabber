@@ -50,7 +50,9 @@ data class Job(
     val parallelHint: Int = 1,
     val playlistIndex: Int = 0,
     val warning: String? = null,
-    val clipRange: String = ""
+    val clipRange: String = "",
+    val savePending: Boolean = false,
+    val pendingOutputs: List<String> = emptyList()
 ) {
     val isFinished get() = status == JobStatus.DONE || status == JobStatus.FAILED || status == JobStatus.CANCELED
 }

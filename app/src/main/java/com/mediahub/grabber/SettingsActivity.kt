@@ -8,6 +8,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.widget.doAfterTextChanged
 import androidx.appcompat.app.AppCompatActivity
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
@@ -115,6 +116,47 @@ class SettingsActivity : AppCompatActivity() {
         renderSpeedTest()
         renderDonation()
         render()
+        setupDiscovery()
+    }
+
+    private fun setupDiscovery() {
+        val content = b.settingsScroll.getChildAt(0) as LinearLayout
+        val children = (0 until content.childCount).map { content.getChildAt(it) }
+        val baseVisibility = children.associateWith { it.visibility }
+        fun words(view: View): String = when (view) {
+            is TextView -> view.text.toString()
+            is android.view.ViewGroup -> (0 until view.childCount).joinToString(" ") { words(view.getChildAt(it)) }
+            else -> ""
+        }
+        // Snapshot labels, not dynamic On/Off values; search does not change any stored preference.
+        val index = children.associateWith { words(it).lowercase(java.util.Locale.ROOT) }
+        fun filter(value: String) {
+            val tokens = value.trim().lowercase(java.util.Locale.ROOT).split(Regex("\\s+")).filter { it.isNotEmpty() }
+            var matches = 0
+            children.forEach { view ->
+                val visible = baseVisibility[view] == View.VISIBLE && (tokens.isEmpty() ||
+                    view is android.view.ViewGroup && tokens.all { index[view].orEmpty().contains(it) })
+                view.visibility = if (visible) View.VISIBLE else View.GONE
+                if (visible && view is android.view.ViewGroup) matches++
+            }
+            b.settingsNoResults.visibility = if (matches == 0) View.VISIBLE else View.GONE
+        }
+        b.settingsSearch.doAfterTextChanged { filter(it?.toString().orEmpty()) }
+        listOf(R.string.settings_appearance to b.rowTheme, R.string.settings_downloads to b.rowFolder,
+            R.string.settings_engine to b.rowEngineMode, R.string.settings_help to b.rowCheckUpdates).forEach { (label, target) ->
+            val chip = TextView(this).apply {
+                setText(label); textSize = 13f; setTextColor(getColor(R.color.accent)); gravity = android.view.Gravity.CENTER
+                setPadding(16, 8, 16, 8); minHeight = (48 * resources.displayMetrics.density).toInt()
+                setBackgroundResource(R.drawable.bg_pill); isFocusable = true
+                setOnClickListener {
+                    b.settingsSearch.setText("")
+                    (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(b.settingsSearch.windowToken, 0)
+                    b.settingsSearch.clearFocus()
+                    b.settingsScroll.post { b.settingsScroll.smoothScrollTo(0, target.top); target.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED) }
+                }
+            }
+            b.settingsCategories.addView(chip)
+        }
     }
 
     private fun confirmPushLogs() {

@@ -29,6 +29,13 @@ import java.util.Date
 
 /** Only our catalog, never a scan of the user's unrelated photos, music or videos. */
 class GalleryActivity : AppCompatActivity() {
+    private val selection = MediaSelection()
+    private var selecting = false
+    private lateinit var selectionBar: com.mediahub.grabber.ui.SelectionBar
+    private var tabSwipe: com.mediahub.grabber.ui.TabSwipe? = null
+    private val selectionBack = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() { clearSelection() }
+    }
     private lateinit var actions: MediaActions
     private lateinit var adapter: GalleryAdapter
     private lateinit var list: RecyclerView
@@ -58,6 +65,9 @@ class GalleryActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         actions = MediaActions(this, savedInstanceState)
+        selecting = savedInstanceState?.getBoolean("selecting") ?: false
+        selection.all(savedInstanceState?.getStringArrayList("selection").orEmpty())
+        onBackPressedDispatcher.addCallback(this, selectionBack)
         JobQueue.load(this)
         type = prefs.getString("type", "all") ?: "all"
         sort = prefs.getString("sort", "newest") ?: "newest"
@@ -68,6 +78,7 @@ class GalleryActivity : AppCompatActivity() {
             setBackgroundColor(getColor(R.color.bg))
         }
         setContentView(root); LiquidGlass.enableEdgeToEdge(this, root)
+        tabSwipe = com.mediahub.grabber.ui.TabSwipe(root, { !selecting }) { step, _, _ -> navigate(TabNavigation.next(3, step)) }
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         top.addView(button("‹") { finish() }.apply { contentDescription = getString(R.string.action_back) }, LinearLayout.LayoutParams(dp(48), dp(48)))
         top.addView(text(getString(R.string.gallery_title), 25f).apply { setTypeface(null, 1); setPadding(dp(12), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -81,12 +92,12 @@ class GalleryActivity : AppCompatActivity() {
             setText(search)
         }
         root.addView(searchView, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(12) })
-        searchView.doAfterTextChanged { search = it?.toString().orEmpty(); render(160) }
+        searchView.doAfterTextChanged { clearSelection(); search = it?.toString().orEmpty(); render(160) }
         val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val filters = LinearLayout(this)
         listOf("all" to R.string.gallery_all, "video" to R.string.gallery_video, "audio" to R.string.gallery_audio,
             "image" to R.string.photos_tab, "favorites" to R.string.gallery_favorites).forEach { (key, res) ->
-            val btn = button(getString(res)) { type = key; remember(); render() }
+            val btn = button(getString(res)) { clearSelection(); type = key; remember(); render() }
             filterButtons[key] = btn
             filters.addView(btn, LinearLayout.LayoutParams(-2, dp(48)).apply { marginEnd = dp(6) })
         }
@@ -102,6 +113,11 @@ class GalleryActivity : AppCompatActivity() {
         layoutButton = button("") { grid = !grid; remember(); updateLayout(); render() }
         tools.addView(layoutButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(8) })
         root.addView(tools)
+        selectionBar = com.mediahub.grabber.ui.SelectionBar(this,
+            { selecting = true; updateSelection() },
+            { selection.all(CatalogRules.query(MediaCatalog.items.value, type, search, sort).map { it.id }); updateSelection() },
+            { bulkMenu() }, { clearSelection() })
+        root.addView(selectionBar)
         val frame = FrameLayout(this)
         list = RecyclerView(this).apply { clipToPadding = false; setPadding(0, dp(8), 0, dp(12)); itemAnimator = null }
         adapter = GalleryAdapter(); list.adapter = adapter
@@ -109,6 +125,14 @@ class GalleryActivity : AppCompatActivity() {
         empty = text(getString(R.string.gallery_empty), 16f, true).apply { gravity = Gravity.CENTER; setPadding(dp(16), dp(20), dp(16), dp(20)) }
         frame.addView(empty, FrameLayout.LayoutParams(-1, -1))
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
+        val navigation = LinearLayout(this)
+        listOf(R.string.nav_grab, R.string.nav_browse, R.string.nav_gallery, R.string.nav_downloads).forEachIndexed { index, label ->
+            navigation.addView(button(getString(label)) { navigate(TabNavigation.order[index]) }.apply {
+                if (index == 2) setBackgroundResource(R.drawable.bg_pill_active)
+            }, LinearLayout.LayoutParams(0, dp(56), 1f))
+        }
+        root.addView(navigation)
+        updateSelection()
         updateLayout(); LiquidGlass.entranceFadeSlide(top)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -152,13 +176,51 @@ class GalleryActivity : AppCompatActivity() {
                 }
                 rows += Row(item.id, "", item)
             }
-            adapter.submitList(rows)
+            selection.retain(selected.map { it.id })
+            selectionBar.render(selecting, selection.ids.size); selectionBack.isEnabled = selecting
+            adapter.submitList(rows) { adapter.notifyDataSetChanged() }
             empty.visibility = if (selected.isEmpty()) View.VISIBLE else View.GONE
             list.visibility = if (selected.isEmpty()) View.GONE else View.VISIBLE
         }
     }
     override fun onSaveInstanceState(outState: Bundle) {
-        actions.save(outState); outState.putString("search", search); super.onSaveInstanceState(outState)
+        actions.save(outState); outState.putString("search", search)
+        outState.putBoolean("selecting", selecting); outState.putStringArrayList("selection", ArrayList(selection.ids)); super.onSaveInstanceState(outState)
+    }
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean =
+        tabSwipe?.dispatch(event) { super.dispatchTouchEvent(it) } ?: super.dispatchTouchEvent(event)
+    private fun navigate(destination: Int) {
+        if (destination == 3) return
+        setResult(RESULT_OK, android.content.Intent().putExtra("nav", destination)); finish()
+    }
+    private fun clearSelection() {
+        selecting = false; selection.clear()
+        if (::selectionBar.isInitialized) updateSelection()
+    }
+    private fun updateSelection() {
+        selectionBack.isEnabled = selecting
+        selectionBar.render(selecting, selection.ids.size)
+        if (::adapter.isInitialized) adapter.notifyDataSetChanged()
+    }
+    private fun toggle(item: SavedMedia) { selecting = true; selection.toggle(item.id); updateSelection() }
+    private fun bulkMenu() {
+        val selected = MediaCatalog.items.value.filter { it.id in selection.ids }
+        val labels = arrayOf(getString(R.string.media_share), getString(R.string.favorite_add),
+            getString(R.string.favorite_remove), getString(R.string.media_delete))
+        MaterialAlertDialogBuilder(this).setTitle(getString(R.string.multi_count, selected.size))
+            .setItems(labels) { _, which ->
+                when (which) {
+                    0 -> actions.share(selected)
+                    1, 2 -> lifecycleScope.launch {
+                        runCatching { withContext(Dispatchers.IO) {
+                            MediaCatalog.items.value.filter { it.id in selected.map { entry -> entry.id }.toSet() && it.favorite != (which == 1) }
+                                .forEach { MediaCatalog.favorite(this@GalleryActivity, it.id) }
+                        } }.onFailure { Toast.makeText(this@GalleryActivity, R.string.catalog_failed, Toast.LENGTH_LONG).show() }
+                        clearSelection()
+                    }
+                    3 -> actions.confirm(selected)
+                }
+            }.setNegativeButton(android.R.string.cancel, null).show()
     }
     private data class Row(val id: String, val label: String, val media: SavedMedia?)
     private inner class GalleryAdapter : ListAdapter<Row, Holder>(object : DiffUtil.ItemCallback<Row>() {
@@ -192,11 +254,14 @@ class GalleryActivity : AppCompatActivity() {
             val m = row.media
             title.text = if (m == null) row.label else (if (m.favorite) "★ " else "") + m.title
             if (m == null) return
+            if (selecting) title.text = (if (m.id in selection.ids) "☑ " else "☐ ") + title.text
+            box.isActivated = m.id in selection.ids
+            more.visibility = if (selecting) View.GONE else View.VISIBLE
             detail.text = "${if (m.audio) getString(R.string.gallery_audio) else if (m.image) getString(R.string.photos_tab) else getString(R.string.gallery_video)} · ${human(m.bytes)}"
             image.setImageResource(if (m.audio) android.R.drawable.ic_media_play else android.R.drawable.ic_media_ff)
             image.setBackgroundResource(R.drawable.bg_pill)
             more.setOnClickListener { actions.menu(m) }
-            box.setOnClickListener { actions.open(m) }; box.setOnLongClickListener { actions.menu(m); true }
+            box.setOnClickListener { if (selecting) toggle(m) else actions.open(m) }; box.setOnLongClickListener { toggle(m); true }
             work = lifecycleScope.launch {
                 val accessible = withContext(Dispatchers.IO) {
                     runCatching { contentResolver.query(Uri.parse(m.uri), arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { it.moveToFirst() } == true }.getOrDefault(false)

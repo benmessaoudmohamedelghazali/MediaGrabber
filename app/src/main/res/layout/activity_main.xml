@@ -47,7 +47,7 @@
     <TextView
         android:id="@+id/btnSettings"
         android:layout_width="wrap_content"
-        android:layout_height="38dp"
+        android:layout_height="48dp"
         android:layout_marginEnd="18dp"
         android:background="@drawable/bg_pill"
         android:gravity="center"
@@ -466,6 +466,8 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
+            <LinearLayout android:id="@+id/queueTools" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical" />
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"

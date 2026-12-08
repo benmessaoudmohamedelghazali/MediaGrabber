@@ -12,7 +12,7 @@ import java.security.MessageDigest
 /** Catalog entries represent published files, not transient queue jobs. Never trimmed with history. */
 data class SavedMedia(
     val id: String, val jobId: String, val uri: String, val title: String, val name: String,
-    val mime: String, val bytes: Long, val savedAt: Long, val favorite: Boolean = false
+    val mime: String, val bytes: Long, val savedAt: Long, val favorite: Boolean = false, val sourcePath: String = ""
 ) { val audio get() = mime.startsWith("audio/"); val image get() = mime.startsWith("image/") }
 
 object CatalogRules {
@@ -33,7 +33,7 @@ object CatalogRules {
     fun encode(items: List<SavedMedia>): String = JSONArray().apply { items.forEach { m ->
         put(JSONObject().apply {
             put("id", m.id); put("job", m.jobId); put("uri", m.uri); put("title", m.title)
-            put("name", m.name); put("mime", m.mime); put("bytes", m.bytes); put("at", m.savedAt); put("fav", m.favorite)
+            put("name", m.name); put("mime", m.mime); put("bytes", m.bytes); put("at", m.savedAt); put("fav", m.favorite); put("source", m.sourcePath)
         })
     } }.toString()
     fun decode(text: String): List<SavedMedia> {
@@ -42,7 +42,7 @@ object CatalogRules {
             val uri = o.getString("uri")
             require(uri.startsWith("content://"))
             SavedMedia(id(uri), o.optString("job"), uri, o.optString("title"), o.optString("name"),
-                o.optString("mime"), o.optLong("bytes"), o.optLong("at"), o.optBoolean("fav"))
+                o.optString("mime"), o.optLong("bytes"), o.optLong("at"), o.optBoolean("fav"), o.optString("source"))
         } }.distinctBy { it.id }
     }
 }
@@ -69,14 +69,14 @@ object MediaCatalog {
         catch (e: Exception) { atomic.failWrite(stream); throw e }
         mutable.value = list
     }
-    @Synchronized fun record(ctx: Context, job: Job, uri: String, name: String, bytes: Long, mime: String?) {
+    @Synchronized fun record(ctx: Context, job: Job, uri: String, name: String, bytes: Long, mime: String?, sourcePath: String = "") {
         require(uri.startsWith("content://")); load(ctx)
         val id = CatalogRules.id(uri)
         if (mutable.value.any { it.id == id }) return
         val type = mime?.takeIf { it.startsWith("audio/") || it.startsWith("video/") || it.startsWith("image/") }
             ?: if (job.kind == Kind.AUDIO) "audio/*" else if (job.kind == Kind.IMAGE) "image/*" else "video/*"
         commit(ctx, mutable.value + SavedMedia(id, job.id, uri, name.substringBeforeLast('.').ifBlank { job.title }, name, type, bytes,
-            System.currentTimeMillis(), job.favorite))
+            System.currentTimeMillis(), job.favorite, sourcePath))
     }
     @Synchronized fun backfill(ctx: Context, jobs: List<Job>) {
         load(ctx)

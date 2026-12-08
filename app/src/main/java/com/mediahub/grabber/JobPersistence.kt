@@ -24,7 +24,7 @@ object JobPersistence {
                     put("displayName", j.displayName)
                     put("fav", j.favorite)
                     put("pidx", j.playlistIndex)
-                    put("clip", j.clipRange)
+                    put("clip", j.clipRange); put("savePending", j.savePending); put("pendingOutputs", JSONArray(j.pendingOutputs))
                     put("playlist", j.playlist); put("merge", j.mergeOutput)
                     put("parallel", j.parallelHint)
                     put("args", JSONArray().apply {
@@ -62,6 +62,8 @@ object JobPersistence {
                     favorite = o.optBoolean("fav", false),
                     playlistIndex = o.optInt("pidx", 0),
                     clipRange = o.optString("clip"),
+                    savePending = o.optBoolean("savePending", false) || o.optString("error").startsWith("Saved "),
+                    pendingOutputs = o.optJSONArray("pendingOutputs")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty(),
                     playlist = o.optBoolean("playlist", false),
                     mergeOutput = o.optBoolean("merge", false),
                     parallelHint = o.optInt("parallel", 1).coerceIn(1, 10),

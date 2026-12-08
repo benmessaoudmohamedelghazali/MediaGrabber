@@ -50,6 +50,7 @@ class DownloadService : Service() {
         const val ACTION_ENQUEUE = "com.mediahub.grabber.ENQUEUE"
         const val ACTION_CANCEL = "com.mediahub.grabber.CANCEL"
         const val ACTION_PAUSE = "com.mediahub.grabber.PAUSE"
+        const val ACTION_RETRY = "com.mediahub.grabber.RETRY"
         const val ACTION_RESUME = "com.mediahub.grabber.RESUME"
         private const val NOTIF_THROTTLE_MS = 450L
 
@@ -75,18 +76,22 @@ class DownloadService : Service() {
                 val ids = intent.getStringArrayListExtra("jobIds")
                     ?: listOfNotNull(intent.getStringExtra("jobId"))
                 for (id in ids) cancelJob(id)
-                scheduler.wake()
-                return START_STICKY
             }
             ACTION_PAUSE -> {
-                val id = intent.getStringExtra("jobId")
-                if (id != null) pauseJob(id)
-                scheduler.wake()
-                return START_STICKY
+                val ids = intent.getStringArrayListExtra("jobIds") ?: listOfNotNull(intent.getStringExtra("jobId"))
+                ids.forEach { pauseJob(it) }
             }
             ACTION_RESUME -> {
-                val id = intent.getStringExtra("jobId")
-                if (id != null) resumeJob(id)
+                val ids = intent.getStringArrayListExtra("jobIds") ?: listOfNotNull(intent.getStringExtra("jobId"))
+                ids.forEach { resumeJob(it) }
+            }
+            ACTION_RETRY -> {
+                val ids = intent.getStringArrayListExtra("jobIds") ?: listOfNotNull(intent.getStringExtra("jobId"))
+                JobQueue.jobs.value.filter { it.id in ids && it.status == JobStatus.FAILED }.forEach {
+                    ExtractionSnapshots.store.invalidate(it.url)
+                    com.mediahub.grabber.engine.DirectStreamCache.invalidate(it.url)
+                }
+                JobQueue.retry(ids.toSet())
             }
         }
         scheduler.wake()
@@ -98,6 +103,7 @@ class DownloadService : Service() {
     }
 
     private fun pauseJob(id: String) {
+        if (JobQueue.jobs.value.none { it.id == id && QueueActions.eligible(it, QueueAction.PAUSE) }) return
         JobQueue.update(id) {
             if (it.status == JobStatus.QUEUED || it.status == JobStatus.RUNNING)
                 it.copy(status = JobStatus.PAUSED, eta = "", speed = "Paused")
@@ -119,6 +125,7 @@ class DownloadService : Service() {
     }
 
     private fun cancelJob(id: String) {
+        if (JobQueue.jobs.value.none { it.id == id && QueueActions.eligible(it, QueueAction.CANCEL) }) return
         JobQueue.update(id) {
             if (it.status == JobStatus.QUEUED || it.status == JobStatus.RUNNING || it.status == JobStatus.PAUSED)
                 it.copy(status = JobStatus.CANCELED, eta = "", speed = "", finishedAt = System.currentTimeMillis())
@@ -197,6 +204,14 @@ class DownloadService : Service() {
 
     private fun runJobBody(job: Job) {
         if (!active(job)) return
+        if (job.savePending) {
+            val dir = JobFiles.directory(Ytdlp.downloadDir(this), job.id)
+            val produced = if (dir.exists()) dir.walkTopDown().filter {
+                JobFiles.publishable(dir, it, job.kind) && (job.pendingOutputs.isEmpty() || it.relativeTo(dir).invariantSeparatorsPath in job.pendingOutputs)
+            }.toList() else emptyList()
+            publishOutputs(job, dir, produced)
+            return
+        }
         if (job.kind != Kind.IMAGE) runCatching { Ytdlp.initMedia(this) { msg -> notify("Preparing…", msg, 0, true) } }
         if (!active(job)) return
         stage(job, R.string.stage_finding)
@@ -279,36 +294,51 @@ class DownloadService : Service() {
             return
         }
 
+        // Durable checkpoint: retries after save failure/process death only publish staging.
+        JobQueue.update(job.id) { it.copy(savePending = true, pendingOutputs = produced.map { f -> f.relativeTo(dir).invariantSeparatorsPath }) }
+        publishOutputs(job, dir, produced)
+    }
+
+    private fun publishOutputs(job: Job, dir: File, produced: List<File>) {
+        MediaCatalog.load(this)
+        val previous = MediaCatalog.items.value.filter { it.jobId == job.id }
+        val checkpoint = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.pendingOutputs.orEmpty()
+        val present = produced.map { it.relativeTo(dir).invariantSeparatorsPath }.toSet()
+        val missing = checkpoint.any { path -> path !in present && !PublicationRecovery.published(previous, path) }
         val tree = Prefs.treeUri(this)
         stage(job, R.string.stage_saving)
         val saveStarted = System.nanoTime()
-        notify(getString(R.string.stage_saving), produced.first().name, 100, true)
-        var lastUri: String? = null
-        var totalBytes = 0L
+        notify(getString(R.string.stage_saving), produced.firstOrNull()?.name ?: job.title, 100, true)
+        var lastUri: String? = previous.lastOrNull()?.uri ?: job.mediaUri
+        var totalBytes = previous.sumOf { it.bytes }.coerceAtLeast(job.bytes)
         var saved = 0
         for (f in produced) {
             if (!active(job)) return
+            val path = f.relativeTo(dir).invariantSeparatorsPath
+            if (PublicationRecovery.published(previous, path)) { saved++; runCatching { f.delete() }; continue }
             val uri = if (tree.isNotEmpty()) copyToTree(tree, f) else MediaSaver.publish(this, f, job.kind)
             if (uri != null) {
                 lastUri = uri.toString()
                 totalBytes += f.length()
                 saved++
                 // Persist EVERY output independently of history retention before removing staging.
-                MediaCatalog.record(this, job, uri.toString(), f.name, f.length(), MediaSaver.guessMime(f, job.kind))
+                MediaCatalog.record(this, job, uri.toString(), f.name, f.length(), MediaSaver.guessMime(f, job.kind), path)
                 runCatching { f.delete() }
             }
         }
         Diag.add("timing", "job ${job.id.take(8)} saving=${elapsed(saveStarted)}ms")
-        val allSaved = saved == produced.size
+        val allSaved = !missing && saved == produced.size && (produced.isNotEmpty() || previous.isNotEmpty())
         JobQueue.update(job.id) {
             if (it.status != JobStatus.RUNNING) it else it.copy(
                 status = if (allSaved) JobStatus.DONE else JobStatus.FAILED,
+                savePending = !allSaved,
+                pendingOutputs = if (allSaved) emptyList() else it.pendingOutputs,
                 progress = if (allSaved) 100f else it.progress,
                 mediaUri = lastUri,
                 bytes = totalBytes,
                 finishedAt = System.currentTimeMillis(),
                 eta = "", speed = "",
-                error = if (allSaved) null else "Saved $saved of ${produced.size} files; unsaved files remain in app storage",
+                error = if (allSaved) null else if (missing) "Staged output is missing; saved files were kept. Restore app storage before retrying." else "Saved $saved of ${produced.size} files; unsaved files remain in app storage",
                 displayName = if (tree.isNotEmpty()) Prefs.destinationLabel(this@DownloadService) else "Gallery / MediaGrabber"
             )
         }

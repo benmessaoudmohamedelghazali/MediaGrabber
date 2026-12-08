@@ -13,7 +13,9 @@ class JobAdapter(
     private val onCancel: (Job) -> Unit,
     private val onPause: (Job) -> Unit = {},
     private val onResume: (Job) -> Unit = {},
-    private val onManage: (Job) -> Unit = {}
+    private val onManage: (Job) -> Unit = {},
+    private val onRetry: (Job) -> Unit = {},
+    private val onSelect: (Job) -> Unit = {}
 ) : ListAdapter<Job, JobAdapter.VH>(DIFF) {
     companion object {
         private val PROGRESS = Any()
@@ -25,6 +27,12 @@ class JobAdapter(
         }
     }
 
+    var selectionMode = false
+    var selection: Set<String> = emptySet()
+    fun selection(mode: Boolean, ids: Set<String>) {
+        if (selectionMode == mode && selection == ids) return
+        selectionMode = mode; selection = ids; notifyDataSetChanged()
+    }
     fun submit(list: List<Job>, onCommitted: Runnable? = null) {
         submitList(list, onCommitted)
     }
@@ -53,7 +61,9 @@ class JobAdapter(
         }
 
         fun bind(job: Job) {
-            b.title.text = job.title
+            b.root.isActivated = job.id in selection
+            b.title.text = (if (selectionMode) (if (job.id in selection) "☑ " else "☐ ") else "") + job.title
+            b.root.contentDescription = if (selectionMode) b.title.text else null
             val source = job.uploader.ifEmpty { job.url.take(48) }
             val clipNote = if (job.clipRange.isNotBlank()) " · ${job.clipRange}" else ""
             b.subtitle.text = "$source\n${job.qualityLabel}$clipNote"
@@ -93,25 +103,19 @@ class JobAdapter(
             b.btnPause.visibility = if (isRunningOrQueued) View.VISIBLE else View.GONE
             b.btnPause.setOnClickListener { onPause(job) }
 
-            b.btnResume.visibility = if (isPaused) View.VISIBLE else View.GONE
-            b.btnResume.setOnClickListener { onResume(job) }
+            b.btnResume.visibility = if ((isPaused || job.status == JobStatus.FAILED) && !selectionMode) View.VISIBLE else View.GONE
+            b.btnResume.setText(if (job.status == JobStatus.FAILED) R.string.retry_download else R.string.action_resume)
+            b.btnResume.setOnClickListener { if (job.status == JobStatus.FAILED) onRetry(job) else onResume(job) }
 
             b.btnManage.visibility = if (job.isFinished) View.VISIBLE else View.GONE
             b.btnManage.setOnClickListener { onManage(job) }
             b.btnCancel.visibility = if (isRunningOrQueued || isPaused) View.VISIBLE else View.GONE
             b.btnCancel.setOnClickListener { onCancel(job) }
 
-            b.root.setOnLongClickListener {
-                if (job.status == JobStatus.DONE) {
-                    JobQueue.update(job.id) { it.copy(favorite = !it.favorite) }
-                    JobQueue.saveAsync(b.root.context)
-                    true
-                } else false
-            }
-            b.root.setOnClickListener {
-                if (job.status == JobStatus.DONE) onOpen(job)
-            }
-            b.play.visibility = if (job.status == JobStatus.DONE) View.VISIBLE else View.GONE
+            listOf(b.btnPause, b.btnManage, b.btnCancel).forEach { if (selectionMode) it.visibility = View.GONE }
+            b.root.setOnLongClickListener { onSelect(job); true }
+            b.root.setOnClickListener { if (selectionMode) onSelect(job) else if (job.status == JobStatus.DONE) onOpen(job) }
+            b.play.visibility = if (job.status == JobStatus.DONE && !selectionMode) View.VISIBLE else View.GONE
             b.play.setOnClickListener { onOpen(job) }
         }
     }
