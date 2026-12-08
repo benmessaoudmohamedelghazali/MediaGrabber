@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.6.0 — Post photos
+- First-class Photos choices in picker, clipboard sheet and Ask; direct HTTPS images and supported public structured Instagram/Facebook/TikTok photo posts. Single-photo and detected-carousel saving, largest exposed variants, mixed-post video path retained.
+- Logged-out Instagram public-data fallback; no passwords, account-cookie forwarding or third-party proxy. Restricted, redirected or changed-layout pages can still fail; complete-album detection is not guaranteed.
+- Photo-specific bounded/signature-checked native transfers; independent persistent queue jobs for detected images; no FFmpeg/MP3/clip processing. Incomplete photos restart on resume.
+- Pictures/MediaGrabber (or chosen SAF folder), per-file catalog, Gallery Photos filter and scoped open/share/delete. AV artwork sidecars remain excluded.
+- Android10+/ARM64, package/signer and R8-off policy preserved. See docs/v3.6.0-photos.md for precise coverage and pending phone/live-post acceptance.
+
 ## v3.5.0 — My Gallery & reliable audio
 - Dedicated app-only Gallery with persistent per-file catalog independent of history retention; date grouping, video/audio/favorites filters, search, four sorts, grid/list, local thumbnails, play/share/details. Preferences are remembered.
 - Separate remove-history-only and confirmed device-delete actions. Exact saved content URIs; SAF/MediaStore permission consent; records retained on denial/error; no broad media-read permission or device-wide scan. Legacy migration covers retained known URIs only.

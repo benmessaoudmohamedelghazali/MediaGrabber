@@ -22,6 +22,17 @@ object PhotoPosts {
     private val cache = LinkedHashMap<String, Cached>(16, .75f, true)
     const val MAX_PHOTOS = 100
     private val ua = "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+    private fun instagramNumericId(code: String): String? = runCatching {
+        require(code.length in 1..28)
+        val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+        var number = java.math.BigInteger.ZERO
+        for (char in code) {
+            val digit = alphabet.indexOf(char)
+            require(digit >= 0)
+            number = number.multiply(java.math.BigInteger.valueOf(64)).add(java.math.BigInteger.valueOf(digit.toLong()))
+        }
+        number.toString()
+    }.getOrNull()
     private val imageExtensions = setOf("jpg", "jpeg", "png", "webp", "gif", "avif", "heic", "heif")
     fun directImage(url: String): Boolean = StreamSafety.webUrl(url) && runCatching {
         URI(url).path.substringAfterLast('.').lowercase() in imageExtensions
@@ -52,12 +63,41 @@ object PhotoPosts {
             try {
                 val html = NativeHttp.request(url, mapOf("User-Agent" to ua, "Accept" to "text/html,application/json"))
                     ?: return@budget null
-                val post = parse(url, html)
+                var post = parse(url, html)
+                // The current logged-out website often defers post data to a public GraphQL request.
+                // Use only the guest page token; never read account cookies or request gated media.
+                if (post == null) {
+                    val form = instagramGuestForm(url, html)
+                    if (form != null) {
+                        val lsd = java.net.URLDecoder.decode(form.substringAfter("lsd=").substringBefore('&'), "UTF-8")
+                        val data = NativeHttp.request("https://www.instagram.com/api/graphql", mapOf(
+                            "User-Agent" to ua, "Accept" to "application/json", "X-FB-LSD" to lsd,
+                            "X-IG-App-ID" to "936619743392459", "X-FB-Friendly-Name" to "PolarisLoggedOutDesktopWWWPostRootContentQuery",
+                            "Origin" to "https://www.instagram.com", "Referer" to "https://www.instagram.com/"
+                        ), body = form, bodyType = "application/x-www-form-urlencoded")
+                        if (data != null) post = parse(url, data)
+                    }
+                }
                 if (post != null) remember(url, post)
                 post
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Exception) { null }
         }
+    }
+    internal fun instagramGuestForm(source: String, html: String): String? {
+        val uri = runCatching { URI(source) }.getOrNull() ?: return null
+        val host = uri.host?.lowercase().orEmpty()
+        if (host != "instagram.com" && !host.endsWith(".instagram.com")) return null
+        val code = Regex("/(?:p|reel|tv)/([A-Za-z0-9_-]+)").find(uri.path.orEmpty())?.groupValues?.get(1) ?: return null
+        val mediaId = instagramNumericId(code) ?: return null
+        val token = Regex("\"LSD\"\\s*,\\s*\\[\\]\\s*,\\s*\\{\\s*\"token\"\\s*:\"([A-Za-z0-9_-]{8,256})\"").find(html)?.groupValues?.get(1) ?: return null
+        val params = linkedMapOf(
+            "lsd" to token, "fb_api_caller_class" to "RelayModern",
+            "fb_api_req_friendly_name" to "PolarisLoggedOutDesktopWWWPostRootContentQuery",
+            "server_timestamps" to "true", "variables" to JSONObject().put("media_id", mediaId).toString(),
+            "doc_id" to "27130156389949648"
+        )
+        return params.entries.joinToString("&") { (k, v) -> java.net.URLEncoder.encode(k, "UTF-8") + "=" + java.net.URLEncoder.encode(v, "UTF-8") }
     }
     /** Deterministic parser entry point for fixtures. No requests, cookies or private endpoints. */
     fun parse(source: String, html: String): Post? {
@@ -83,10 +123,10 @@ object PhotoPosts {
         fun instagramItem(o: JSONObject) {
             val type = o.optString("__typename")
             val mediaType = o.optInt("media_type")
-            if (o.optBoolean("is_video") || mediaType == 2 || type == "GraphVideo" || o.has("video_url") || o.has("video_versions")) {
+            if (o.optBoolean("is_video") || mediaType == 2 || type.endsWith("GraphVideo") || o.has("video_url") || o.has("video_versions")) {
                 video = true; return
             }
-            if (type == "GraphImage" || mediaType == 1 || o.has("display_resources") || o.has("image_versions2")) {
+            if (type.endsWith("GraphImage") || mediaType == 1 || o.has("display_resources") || o.has("image_versions2")) {
                 val resources = o.optJSONArray("display_resources")
                 if (resources != null) {
                     val p = (0 until minOf(resources.length(), 100)).mapNotNull { resources.optJSONObject(it) }
@@ -119,7 +159,7 @@ object PhotoPosts {
             // Only explicit Photo media, never arbitrary image nodes such as profile pictures.
             if (type == "photo") {
                 val image = o.optJSONObject("image") ?: o.optJSONObject("large_share_image")
-                    ?: o.optJSONObject("photo_image")
+                    ?: o.optJSONObject("photo_image") ?: o.optJSONObject("viewer_image")
                 if (image != null) add(image.optString("uri").ifEmpty { image.optString("url") }, image.optInt("width"), image.optInt("height"))
             }
         }
@@ -132,12 +172,15 @@ object PhotoPosts {
             } else if (value is JSONArray) for (i in 0 until minOf(value.length(), 200)) attachments(value.opt(i), depth + 1)
         }
         val instagramCode = Regex("/(?:p|reel|tv)/([A-Za-z0-9_-]+)").find(uri.path.orEmpty())?.groupValues?.get(1)
-        val fbId = Regex("(?:[?&]fbid=|/posts/|/photos/(?:[^/?]+/)?|/permalink/)([0-9]+)").find(source)?.groupValues?.get(1)
+        val numericId = instagramCode?.let { instagramNumericId(it) }
+        val fbId = Regex("(?:[?&](?:fbid|story_fbid)=|/posts/|/photos/(?:[^/?]+/)?|/photo/|/permalink/)([A-Za-z0-9]+)").find(source)?.groupValues?.get(1)
         fun walk(value: Any?, depth: Int = 0) {
             if (depth > 40 || photos.size >= MAX_PHOTOS || ++visited > 15000) return
             if (value is JSONObject) {
                 if (host == "instagram.com" || host.endsWith(".instagram.com")) {
-                    if (instagramCode != null && (value.optString("shortcode") == instagramCode || value.optString("code") == instagramCode)) {
+                    if (instagramCode != null && (value.optString("shortcode") == instagramCode || value.optString("code") == instagramCode ||
+                        numericId != null && (value.optString("pk").substringBefore('_') == numericId || value.optString("id").substringBefore('_') == numericId) &&
+                            (value.has("image_versions2") || value.has("carousel_media") || value.has("display_url")))) {
                         instagramPost(value); return
                     }
                 } else if (host == "facebook.com" || host.endsWith(".facebook.com")) {
@@ -189,7 +232,7 @@ object PhotoPosts {
         if (html.trimStart().startsWith("[")) runCatching { walk(JSONArray(html)) }
         val scripts = Regex("<script\\b[^>]*>([\\s\\S]*?)</script\\s*>", RegexOption.IGNORE_CASE)
         for (match in scripts.findAll(html).take(200)) {
-            val text = match.groupValues[1].trim().removePrefix("window._sharedData = ").removeSuffix(";")
+            val text = match.groupValues[1].trim().replaceFirst(Regex("^window\\._sharedData\\s*=\\s*"), "").removeSuffix(";")
             if (text.startsWith("{")) runCatching { walk(JSONObject(text)) }
             else if (text.startsWith("[")) runCatching { walk(JSONArray(text)) }
         }

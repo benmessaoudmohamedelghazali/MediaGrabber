@@ -22,7 +22,7 @@ internal object NativeHttp {
         state.set(State(System.nanoTime() + timeoutMs.coerceAtLeast(1) * 1_000_000, { cancelled() || !ctx.isActive }))
         try { block().also { ctx.ensureActive() } } finally { state.remove() }
     }
-    fun request(url: String, headers: Map<String, String> = emptyMap(), body: String? = null): String? {
+    fun request(url: String, headers: Map<String, String> = emptyMap(), body: String? = null, bodyType: String = "application/json"): String? {
         val st = state.get() ?: error("Native request requires a budget")
         if (st.cancelled()) throw kotlinx.coroutines.CancellationException("Native lookup cancelled")
         val remaining = TimeUnit.NANOSECONDS.toMillis(st.deadline - System.nanoTime()).coerceAtMost(2000).toInt()
@@ -44,7 +44,8 @@ internal object NativeHttp {
         try {
             if (body != null) {
                 conn.requestMethod = "POST"; conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json")
+                require(bodyType in setOf("application/json", "application/x-www-form-urlencoded"))
+                conn.setRequestProperty("Content-Type", bodyType)
                 conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             }
             if (conn.responseCode !in 200..299) return null

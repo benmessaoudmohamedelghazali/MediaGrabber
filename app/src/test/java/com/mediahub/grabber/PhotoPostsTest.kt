@@ -141,4 +141,29 @@ class PhotoPostsTest {
         val canonical = list.map { it.copy(id=CatalogRules.id(it.uri)) }
         assertEquals(canonical, CatalogRules.decode(CatalogRules.encode(canonical)))
     }
+    @Test fun modern_logged_out_media_matches_numeric_post_id() {
+        val image = JSONObject().put("pk", "1").put("media_type", 1).put("image_versions2", JSONObject().put("candidates", JSONArray()
+            .put(JSONObject().put("url", "https://cdn.example/modern.jpg").put("width", 1080).put("height", 1350))))
+        val root=JSONObject().put("data",JSONObject().put("xig_polaris_media",JSONObject().put("if_not_gated_logged_out",image)))
+        assertEquals(1,PhotoPosts.parse("https://www.instagram.com/p/B/",root.toString())!!.photos.size)
+        assertNull(PhotoPosts.parse("https://www.instagram.com/p/C/",root.toString()))
+    }
+    @Test fun guest_form_uses_only_public_page_token_and_scoped_media_id() {
+        val html="""["LSD",[],{"token":"PUBLIC_TOKEN_123"},123]"""
+        val form=PhotoPosts.instagramGuestForm("https://www.instagram.com/p/B/",html)!!
+        val params=form.split('&').associate { val p=it.split('=',limit=2);p[0] to java.net.URLDecoder.decode(p[1],"UTF-8") }
+        assertEquals("PUBLIC_TOKEN_123",params["lsd"])
+        assertEquals("1",JSONObject(params["variables"]!!).getString("media_id"))
+        assertNull(PhotoPosts.instagramGuestForm("https://evil-instagram.com/p/B/",html))
+        assertNull(PhotoPosts.instagramGuestForm("https://www.instagram.com/p/B/","missing token"))
+        assertNull(PhotoPosts.instagramGuestForm("https://www.instagram.com/p/"+"B".repeat(30)+"/",html))
+    }
+    @Test fun facebook_new_post_ids_and_story_links_are_recognized() {
+        val photo=JSONObject().put("__typename","Photo").put("image",JSONObject().put("uri","https://cdn.example/fb.jpg"))
+        val root=JSONObject().put("post_id","pfbidABC123").put("attachments",JSONArray().put(JSONObject().put("media",photo)))
+        assertEquals(1,PhotoPosts.parse("https://www.facebook.com/user/posts/pfbidABC123",wrapped(root))!!.photos.size)
+        root.put("post_id","12345")
+        assertEquals(1,PhotoPosts.parse("https://www.facebook.com/story.php?story_fbid=12345&id=999",wrapped(root))!!.photos.size)
+    }
+
 }

@@ -29,6 +29,17 @@ An open-source, ad-free, zero-tracking Android downloader powered by **yt-dlp**,
 
 ---
 
+## Post pictures (v3.6.0)
+
+Use the **Photos** tab after sharing/pasting a post, then choose one image or
+**Detected photos** to queue the available set. Pictures save to `Pictures/MediaGrabber`
+(or your chosen folder) and appear in My Gallery → Photos. Supported public structured
+post data includes Instagram, Facebook and TikTok; direct HTTPS JPEG/PNG/WebP/etc.
+links are also accepted. Private/login-walled posts and changing site layouts may
+not expose downloadable images, and detection does not guarantee a complete album.
+Photo downloads use their own path, not video thumbnails or MP3 cover files.
+See [photo support and limitations](docs/v3.6.0-photos.md).
+
 ## ✨ Highlights
 
 <table>

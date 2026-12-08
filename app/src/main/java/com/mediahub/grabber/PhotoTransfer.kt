@@ -38,25 +38,29 @@ object PhotoTransfer {
             }
         for ((i, item) in selected) {
             if (!active()) return false
-            val base = "Photo-%03d".format(java.util.Locale.ROOT, i)
+            val title = job.title.replace(Regex("[^\\p{L}\\p{N} _-]"), "_").take(80).trim().ifBlank { "Photo" }
+            val base = title + "-%03d".format(java.util.Locale.ROOT, i)
             val existing = dir.listFiles()?.firstOrNull { it.nameWithoutExtension == base && JobFiles.publishable(dir, it, Kind.IMAGE) }
             if (existing != null && existing.length() > 0) continue // Completed staging survives pause/retry.
-            transfer(item.url, dir, base, active) { fraction -> progress(fraction) }
+            transfer(item.url, dir, base, active, progress = { fraction -> progress(fraction) })
         }
         return active()
     }
-    private fun transfer(initialUrl: String, dir: File, base: String, active: () -> Boolean, progress: (Float) -> Unit) {
+    internal fun transfer(initialUrl: String, dir: File, base: String, active: () -> Boolean, progress: (Float) -> Unit,
+        open: (URI) -> HttpURLConnection = { it.toURL().openConnection() as HttpURLConnection },
+        publicHost: (String) -> Boolean = { host -> java.net.InetAddress.getAllByName(host).all {
+            !it.isAnyLocalAddress && !it.isLoopbackAddress && !it.isLinkLocalAddress && !it.isSiteLocalAddress && !it.isMulticastAddress
+        } }
+    ) {
         var url = initialUrl
         val deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(3)
         for (redirect in 0..4) {
             check(StreamSafety.webUrl(url)) { "Unsupported photo address" }
             val uri = URI(url)
             // Public-photo transfers must not follow links to local/loopback networks.
-            check(java.net.InetAddress.getAllByName(uri.host).all {
-                !it.isAnyLocalAddress && !it.isLoopbackAddress && !it.isLinkLocalAddress && !it.isSiteLocalAddress && !it.isMulticastAddress
-            }) { "Non-public photo destination" }
+            check(publicHost(uri.host)) { "Non-public photo destination" }
             check(active()) { "Photo transfer stopped" }
-            val conn = uri.toURL().openConnection() as HttpURLConnection
+            val conn = open(uri)
             conn.instanceFollowRedirects = false
             conn.connectTimeout = 10000; conn.readTimeout = 10000
             conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
