@@ -128,6 +128,11 @@ class GalleryActivity : AppCompatActivity() {
         val navigation = LinearLayout(this)
         listOf(R.string.nav_grab, R.string.nav_browse, R.string.nav_gallery, R.string.nav_downloads).forEachIndexed { index, label ->
             navigation.addView(button(getString(label)) { navigate(TabNavigation.order[index]) }.apply {
+                val icons = listOf(R.drawable.ic_nav_grab, R.drawable.ic_nav_browse, R.drawable.ic_nav_gallery, R.drawable.ic_nav_downloads)
+                setCompoundDrawablesWithIntrinsicBounds(0, icons[index], 0, 0)
+                compoundDrawablePadding = dp(3); textSize = 12f; maxLines = 1
+                isSelected = index == 2
+                compoundDrawableTintList = android.content.res.ColorStateList.valueOf(getColor(if (index == 2) R.color.accent else R.color.muted))
                 if (index == 2) setBackgroundResource(R.drawable.bg_pill_active)
             }, LinearLayout.LayoutParams(0, dp(56), 1f))
         }

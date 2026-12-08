@@ -46,6 +46,7 @@
 
     <TextView
         android:id="@+id/btnSettings"
+        android:drawableStart="@drawable/ic_nav_settings" android:drawablePadding="5dp"
         android:layout_width="wrap_content"
         android:layout_height="48dp"
         android:layout_marginEnd="18dp"
@@ -544,6 +545,8 @@
 
         <TextView
             android:id="@+id/navGrab"
+            android:drawableTop="@drawable/ic_nav_grab" android:drawablePadding="3dp"
+            android:paddingTop="4dp" android:paddingBottom="4dp" android:maxLines="1" android:ellipsize="end"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -556,6 +559,8 @@
 
         <TextView
             android:id="@+id/navBrowse"
+            android:drawableTop="@drawable/ic_nav_browse" android:drawablePadding="3dp"
+            android:paddingTop="4dp" android:paddingBottom="4dp" android:maxLines="1" android:ellipsize="end"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginStart="4dp"
@@ -566,13 +571,17 @@
             android:textColor="@color/muted"
             android:textSize="13sp" />
 
-        <TextView android:id="@+id/navGallery" android:layout_width="0dp"
+        <TextView android:id="@+id/navGallery"
+            android:drawableTop="@drawable/ic_nav_gallery" android:drawablePadding="3dp"
+            android:paddingTop="4dp" android:paddingBottom="4dp" android:maxLines="1" android:ellipsize="end" android:layout_width="0dp"
             android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="4dp"
             android:background="@drawable/bg_pill" android:gravity="center" android:text="@string/nav_gallery"
             android:textColor="@color/muted" android:textSize="12sp" android:focusable="true" android:clickable="true" />
 
         <TextView
             android:id="@+id/navDownloads"
+            android:drawableTop="@drawable/ic_nav_downloads" android:drawablePadding="3dp"
+            android:paddingTop="4dp" android:paddingBottom="4dp" android:maxLines="1" android:ellipsize="end"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginStart="4dp"

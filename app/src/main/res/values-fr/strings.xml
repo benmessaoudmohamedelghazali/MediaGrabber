@@ -101,4 +101,27 @@ Les fichiers enregistrés par cette application apparaîtront ici. Essayez un au
     <string name="photos_tab">Photos</string>
     <string name="photos_empty">Aucune photo détectée</string>
     <string name="photos_unavailable">Aucune photo publique détectée. Cette publication peut nécessiter une connexion ou utiliser une mise en page non prise en charge. Les miniatures vidéo et les avatars ne sont pas proposés.</string>
+    <string name="retry_download">Réessayer</string>
+    <string name="retry_failed_all">Relancer les échecs (%1$d)</string>
+    <string name="multi_select">Sélectionner</string>
+    <string name="multi_all">Tout sélectionner ici</string>
+    <string name="multi_done">Terminé</string>
+    <string name="multi_count">%1$d sélectionnés</string>
+    <string name="bulk_pause">Mettre en pause</string>
+    <string name="bulk_resume">Reprendre les pauses</string>
+    <string name="bulk_retry">Relancer les échecs</string>
+    <string name="bulk_cancel">Annuler les non terminés</string>
+    <string name="bulk_history">Retirer les tâches terminées</string>
+    <string name="bulk_confirm">Appliquer à %1$d téléchargements admissibles ? Aucun fichier enregistré sur l’appareil ne sera supprimé.</string>
+    <string name="bulk_none">Aucun téléchargement admissible dans cette sélection</string>
+    <string name="multi_hint">Appui long pour sélectionner. La sélection globale concerne uniquement le filtre visible.</string>
+    <string name="nav_hint">Balayez l’en-tête ou les onglets du bas pour naviguer</string>
+    <string name="settings_search">Rechercher un réglage…</string>
+    <string name="settings_intro">À votre image</string>
+    <string name="settings_subtitle">Recherchez un réglage ou choisissez une catégorie.</string>
+    <string name="settings_no_results">Aucun réglage trouvé. Essayez dossier, Wi-Fi, MP3 ou mises à jour.</string>
+    <string name="settings_appearance">Apparence</string>
+    <string name="settings_downloads">Téléchargements</string>
+    <string name="settings_engine">Moteur et stockage</string>
+    <string name="settings_help">Aide et mises à jour</string>
 </resources>

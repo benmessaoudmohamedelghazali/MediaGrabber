@@ -35,10 +35,17 @@ class MediaActions(private val host: AppCompatActivity, state: Bundle?) {
             try { withContext(Dispatchers.IO) { MediaCatalog.backfill(host, JobQueue.jobs.value) } }
             catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; toast(R.string.catalog_failed); return@launch }
             val entries = MediaCatalog.items.value.filter { it.jobId == job.id }
-            val choices = if (entries.isEmpty()) arrayOf(host.getString(R.string.history_remove)) else
-                arrayOf(host.getString(R.string.history_remove), host.getString(R.string.media_delete))
+            val favorite = host.getString(if (job.favorite) R.string.favorite_remove else R.string.favorite_add)
+            val choices = if (entries.isEmpty()) arrayOf(host.getString(R.string.history_remove), favorite) else
+                arrayOf(host.getString(R.string.history_remove), host.getString(R.string.media_delete), favorite)
             MaterialAlertDialogBuilder(host).setTitle(job.title).setItems(choices) { _, which ->
                 if (which == 0) host.lifecycleScope.launch(Dispatchers.IO) { JobQueue.removeHistory(job.id) }
+                else if (which == choices.lastIndex) host.lifecycleScope.launch {
+                    runCatching { withContext(Dispatchers.IO) {
+                        JobQueue.update(job.id) { it.copy(favorite = !job.favorite) }
+                        entries.filter { it.favorite == job.favorite }.forEach { MediaCatalog.favorite(host, it.id) }
+                    } }.onFailure { toast(R.string.catalog_failed) }
+                }
                 else confirm(entries)
             }.show()
         }

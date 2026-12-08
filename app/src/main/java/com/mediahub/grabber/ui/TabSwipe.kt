@@ -42,13 +42,15 @@ class TabSwipe(private val root: View, private val enabled: () -> Boolean = { tr
             }
             MotionEvent.ACTION_UP -> {
                 if (captured) {
-                    if (eligible && enabled()) onStep(step,x,y)
+                    val endStep = TabNavigation.swipe(event.rawX-x, event.rawY-y, density, root.layoutDirection==View.LAYOUT_DIRECTION_RTL)
+                    if (eligible && enabled() && endStep == step) onStep(step,x,y)
                     captured=false;eligible=false;return true
                 }
                 eligible=false
             }
             MotionEvent.ACTION_CANCEL -> { val handled=captured; captured=false;eligible=false; if(handled) return true }
         }
+        if (captured) return true
         return child(event)
     }
     private fun blocked(view: View, rawX: Float, rawY: Float): Boolean {

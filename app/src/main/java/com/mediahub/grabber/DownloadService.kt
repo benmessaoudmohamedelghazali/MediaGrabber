@@ -315,7 +315,7 @@ class DownloadService : Service() {
         for (f in produced) {
             if (!active(job)) return
             val path = f.relativeTo(dir).invariantSeparatorsPath
-            if (PublicationRecovery.published(previous, path)) { saved++; runCatching { f.delete() }; continue }
+            if (PublicationRecovery.published(previous, path)) { saved++; continue }
             val uri = if (tree.isNotEmpty()) copyToTree(tree, f) else MediaSaver.publish(this, f, job.kind)
             if (uri != null) {
                 lastUri = uri.toString()

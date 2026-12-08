@@ -236,6 +236,8 @@ class MainActivity : AppCompatActivity() {
         val tabs = listOf(b.navGrab, b.navBrowse, b.navDownloads)
         tabs.forEachIndexed { i, tv ->
             val on = i == index
+            tv.isSelected = on
+            tv.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(getColor(if (on) R.color.accent else R.color.muted))
             tv.setBackgroundResource(if (on) R.drawable.bg_pill_active else R.drawable.bg_pill)
             tv.setTextColor(getColor(if (on) R.color.text else R.color.muted))
         }
@@ -384,8 +386,10 @@ class MainActivity : AppCompatActivity() {
         val apply = {
             if (action == QueueAction.REMOVE_HISTORY) {
                 lifecycleScope.launch(Dispatchers.IO) {
-                    MediaCatalog.backfill(this@MainActivity, JobQueue.jobs.value)
-                    eligible.forEach { JobQueue.removeHistory(it) }
+                    runCatching {
+                        MediaCatalog.backfill(this@MainActivity, JobQueue.jobs.value)
+                        eligible.forEach { JobQueue.removeHistory(it) }
+                    }.onFailure { withContext(Dispatchers.Main) { toast(getString(R.string.catalog_failed)) } }
                 }
             } else {
                 val command = when (action) {

@@ -101,4 +101,27 @@
     <string name="photos_tab">الصور</string>
     <string name="photos_empty">لم يتم العثور على صور</string>
     <string name="photos_unavailable">لم يتم العثور على صور منشور متاحة للعامة. قد يتطلب المنشور تسجيل الدخول أو يستعمل تصميماً غير مدعوم. لا نعرض أغلفة الفيديو أو صور الحسابات كصور للمنشور.</string>
+    <string name="retry_download">إعادة المحاولة</string>
+    <string name="retry_failed_all">إعادة المحاولة للفاشلة (%1$d)</string>
+    <string name="multi_select">تحديد</string>
+    <string name="multi_all">تحديد الظاهر</string>
+    <string name="multi_done">تم</string>
+    <string name="multi_count">تم تحديد %1$d</string>
+    <string name="bulk_pause">إيقاف المؤهلة مؤقتًا</string>
+    <string name="bulk_resume">استئناف المتوقفة مؤقتًا</string>
+    <string name="bulk_retry">إعادة المحاولة للفاشلة</string>
+    <string name="bulk_cancel">إلغاء غير المكتملة</string>
+    <string name="bulk_history">إزالة المكتملة من السجل</string>
+    <string name="bulk_confirm">تطبيق الإجراء على %1$d من التنزيلات المؤهلة؟ لن تُحذف الملفات المحفوظة على الجهاز.</string>
+    <string name="bulk_none">لا توجد تنزيلات مؤهلة ضمن التحديد</string>
+    <string name="multi_hint">اضغط مطولًا للتحديد. تحديد الكل يشمل نتائج الفلتر الحالي فقط.</string>
+    <string name="nav_hint">اسحب على رأس الصفحة أو ألسنة الأسفل للتنقل</string>
+    <string name="settings_search">ابحث عن إعداد…</string>
+    <string name="settings_intro">خصّصه كما تحب</string>
+    <string name="settings_subtitle">ابحث بالاسم أو انتقل إلى فئة.</string>
+    <string name="settings_no_results">لا توجد إعدادات مطابقة. جرّب المجلد أو Wi-Fi أو MP3 أو التحديثات.</string>
+    <string name="settings_appearance">المظهر</string>
+    <string name="settings_downloads">التنزيلات</string>
+    <string name="settings_engine">المحرك والتخزين</string>
+    <string name="settings_help">المساعدة والتحديثات</string>
 </resources>
