@@ -38,7 +38,7 @@ object Enqueuer {
                 buildJob(url, title, uploader, kind, photo, photo.label)
             }
             require(jobs.isNotEmpty())
-            jobs.forEach { JobQueue.add(it) }
+            JobQueue.addAll(jobs)
             DownloadService.start(ctx)
             return jobs.first()
         }

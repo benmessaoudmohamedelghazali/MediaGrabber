@@ -45,6 +45,7 @@ object PhotoPosts {
             h == "facebook.com" || h.endsWith(".facebook.com") || h == "reddit.com" || h.endsWith(".reddit.com") ||
             h == "tiktok.com" || h.endsWith(".tiktok.com"))
     }
+    @Synchronized fun clear() = cache.clear()
     @Synchronized fun cached(url: String): Post? {
         val c = cache[url] ?: return null
         if (System.currentTimeMillis() >= c.until) { cache.remove(url); return null }

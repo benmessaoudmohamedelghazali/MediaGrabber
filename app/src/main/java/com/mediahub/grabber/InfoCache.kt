@@ -107,6 +107,7 @@ object InfoCache {
 
     fun clear(ctx: Context) {
         synchronized(this) { mem.clear(); native.clear(); failures.clear() }
+        com.mediahub.grabber.engine.PhotoPosts.clear()
         runCatching { File(ctx.filesDir, FILE).delete() }
     }
 }

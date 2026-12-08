@@ -140,7 +140,6 @@ class DownloadService : Service() {
 
     private suspend fun drainQueue() {
         try {
-            runCatching { Ytdlp.initMedia(this) { msg -> notify("Preparing…", msg, 0, true) } }
             val parallel = Prefs.parallelDownloads(this).coerceIn(1, 10)
             Diag.add("queue", "starting $parallel parallel worker(s)")
             while (true) {
@@ -198,6 +197,8 @@ class DownloadService : Service() {
 
     private fun runJobBody(job: Job) {
         if (!active(job)) return
+        if (job.kind != Kind.IMAGE) runCatching { Ytdlp.initMedia(this) { msg -> notify("Preparing…", msg, 0, true) } }
+        if (!active(job)) return
         stage(job, R.string.stage_finding)
         notifyActive(force = true)
 
@@ -214,8 +215,14 @@ class DownloadService : Service() {
             if (st != JobStatus.RUNNING || !active(job)) return
             val result = if (job.kind == Kind.IMAGE) {
                 val ok = try {
+                    var lastProgress = 0L
                     PhotoTransfer.download(job, dir, { active(job) }) { pct ->
-                        JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(progress = pct) else it }
+                        val now = System.nanoTime()
+                        if (now - lastProgress >= 250_000_000L || pct >= 100f) {
+                            lastProgress = now
+                            JobQueue.updateProgress(job.id, pct, "", "")
+                            notifyActive()
+                        }
                     }
                 } catch (e: Exception) {
                     JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = e.message?.take(240) ?: "Photo download failed") else it }
