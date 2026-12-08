@@ -83,6 +83,10 @@ class GalleryActivity : AppCompatActivity() {
         top.addView(button("‹") { finish() }.apply { contentDescription = getString(R.string.action_back) }, LinearLayout.LayoutParams(dp(48), dp(48)))
         top.addView(text(getString(R.string.gallery_title), 25f).apply { setTypeface(null, 1); setPadding(dp(12), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(button("↻") { refresh() }.apply { contentDescription = getString(R.string.gallery_refresh) })
+        top.addView(button("") { startActivity(android.content.Intent(this, SettingsActivity::class.java)) }.apply {
+            contentDescription = getString(R.string.nav_settings)
+            setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_nav_settings, 0, 0, 0)
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
         root.addView(top)
         root.addView(text(getString(R.string.gallery_subtitle), 13f, true).apply { setPadding(0, dp(8), 0, dp(8)) })
         summary = text("", 12f, true); root.addView(summary)
@@ -134,7 +138,7 @@ class GalleryActivity : AppCompatActivity() {
                 isSelected = index == 2
                 compoundDrawableTintList = android.content.res.ColorStateList.valueOf(getColor(if (index == 2) R.color.accent else R.color.muted))
                 if (index == 2) setBackgroundResource(R.drawable.bg_pill_active)
-            }, LinearLayout.LayoutParams(0, dp(56), 1f))
+            }, LinearLayout.LayoutParams(0, dp(72), 1f))
         }
         root.addView(navigation)
         updateSelection()

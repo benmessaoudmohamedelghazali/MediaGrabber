@@ -29,6 +29,17 @@ An open-source, ad-free, zero-tracking Android downloader powered by **yt-dlp**,
 
 ---
 
+## Find, select, recover (v3.7.0)
+
+- Retry a retained failed download, or retry all failures, without restarting paused/completed jobs.
+- Select multiple queue cards for pause/resume/retry/cancel/history actions.
+- Select saved Gallery media for sharing, favorites and confirmed device deletion.
+- Illustrated bottom tabs and swipe navigation, with browser and system gestures protected.
+- Searchable Settings with category shortcuts; English, French and Arabic labels.
+- Save-stage checkpoints reuse staging rather than blindly re-downloading partially published jobs.
+
+See [the guide, recovery boundaries and phone checklist](docs/v3.7.0-navigation-and-recovery.md).
+
 ## Post pictures (v3.6.0)
 
 Use the **Photos** tab after sharing/pasting a post, then choose one image or
