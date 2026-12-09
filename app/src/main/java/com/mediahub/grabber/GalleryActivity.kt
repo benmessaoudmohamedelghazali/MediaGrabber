@@ -129,7 +129,11 @@ class GalleryActivity : AppCompatActivity() {
         empty = text(getString(R.string.gallery_empty), 16f, true).apply { gravity = Gravity.CENTER; setPadding(dp(16), dp(20), dp(16), dp(20)) }
         frame.addView(empty, FrameLayout.LayoutParams(-1, -1))
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
-        val navigation = LinearLayout(this)
+        val navigation = LinearLayout(this).apply {
+            setBackgroundResource(R.drawable.bg_glass_nav)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            (this as? android.view.View)?.let { LiquidGlass.applyBackdropBlur(it, 42f) }
+        }
         listOf(R.string.nav_grab, R.string.nav_browse, R.string.nav_gallery, R.string.nav_downloads).forEachIndexed { index, label ->
             navigation.addView(button(getString(label)) { navigate(TabNavigation.order[index]) }.apply {
                 val icons = listOf(R.drawable.ic_nav_grab, R.drawable.ic_nav_browse, R.drawable.ic_nav_gallery, R.drawable.ic_nav_downloads)
@@ -138,9 +142,9 @@ class GalleryActivity : AppCompatActivity() {
                 isSelected = index == 2
                 compoundDrawableTintList = android.content.res.ColorStateList.valueOf(getColor(if (index == 2) R.color.accent else R.color.muted))
                 if (index == 2) setBackgroundResource(R.drawable.bg_pill_active)
-            }, LinearLayout.LayoutParams(0, dp(72), 1f))
+            }, LinearLayout.LayoutParams(0, dp(68), 1f).apply { if (index > 0) marginStart = dp(4) })
         }
-        root.addView(navigation)
+        root.addView(navigation, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         updateSelection()
         updateLayout(); LiquidGlass.entranceFadeSlide(top)
         lifecycleScope.launch {

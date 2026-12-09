@@ -104,6 +104,7 @@ class MainActivity : AppCompatActivity() {
             b.btnPasteFirst, b.navGrab, b.navBrowse, b.navDownloads, b.btnWebGrab
         )
         LiquidGlass.entranceFadeSlide(b.inputCard, 40L)
+        LiquidGlass.applyBackdropBlur(b.bottomGlassNav, 42f)
 
         telegramEligible = savedInstanceState == null && intent?.action !in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE, Intent.ACTION_VIEW)
         askNotifications()

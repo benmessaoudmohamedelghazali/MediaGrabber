@@ -100,12 +100,12 @@
                 android:paddingEnd="16dp"
                 android:paddingBottom="18dp">
 
-                <!-- Liquid Glass Input Card -->
+                <!-- MeetTube-style Glass Input Card -->
                 <LinearLayout
                     android:id="@+id/inputCard"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_card"
+                    android:background="@drawable/bg_glass_card"
                     android:orientation="vertical"
                     android:padding="20dp">
 
@@ -260,7 +260,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
-                    android:background="@drawable/bg_card"
+                    android:background="@drawable/bg_glass_card"
                     android:orientation="vertical"
                     android:padding="16dp">
 
@@ -309,11 +309,11 @@
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp">
 
-                <!-- Frosted Browser Address Bar -->
+                <!-- MeetTube-style Frosted Browser Address Bar -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="46dp"
-                    android:background="@drawable/bg_card"
+                    android:background="@drawable/bg_glass_card"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingStart="10dp"
@@ -527,18 +527,18 @@
         </LinearLayout>
     </ViewFlipper>
 
-    <!-- Floating Apple-style Liquid Glass Bottom Navigation Bar -->
+    <!-- MeetTube-style Floating Liquid Glass Bottom Navigation Capsule -->
     <LinearLayout
         android:id="@+id/bottomGlassNav"
         android:layout_width="0dp"
-        android:layout_height="72dp"
-        android:layout_marginStart="20dp"
-        android:layout_marginEnd="20dp"
-        android:layout_marginBottom="12dp"
-        android:background="@drawable/bg_card"
-        android:elevation="12dp"
+        android:layout_height="68dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="16dp"
+        android:background="@drawable/bg_glass_nav"
+        android:elevation="16dp"
         android:orientation="horizontal"
-        android:padding="5dp"
+        android:padding="4dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
