@@ -57,41 +57,117 @@ object PhotoPosts {
         while (cache.size > 24) cache.remove(cache.keys.first())
     }
     suspend fun extract(url: String, timeoutMs: Long = 5000, cancelled: () -> Boolean = { false }, fresh: Boolean = false): Post? {
-        if (!supports(url)) return null
-        if (!fresh) cached(url)?.let { return it }
-        if (directImage(url)) return Post("Photo", listOf(Photo(url))).also { remember(url, it) }
+        if (!supports(url)) {
+            com.mediahub.grabber.Diag.add("photo", "unsupported URL: $url")
+            return null
+        }
+        if (!fresh) cached(url)?.let { 
+            com.mediahub.grabber.Diag.add("photo", "cache hit: ${it.photos.size} photos")
+            return it 
+        }
+        if (directImage(url)) {
+            com.mediahub.grabber.Diag.add("photo", "direct image URL")
+            return Post("Photo", listOf(Photo(url))).also { remember(url, it) }
+        }
         return NativeHttp.budget(timeoutMs, cancelled) {
             try {
                 val html = NativeHttp.request(url, mapOf("User-Agent" to ua, "Accept" to "text/html,application/json"))
-                    ?: return@budget null
+                if (html == null) {
+                    com.mediahub.grabber.Diag.add("photo", "HTTP request failed or returned null")
+                    return@budget null
+                }
+                com.mediahub.grabber.Diag.add("photo", "fetched ${html.length} bytes")
                 var post = parse(url, html)
+                if (post != null) {
+                    com.mediahub.grabber.Diag.add("photo", "parsed ${post.photos.size} photos from HTML")
+                }
                 // The current logged-out website often defers post data to a public GraphQL request.
                 // Use only the guest page token; never read account cookies or request gated media.
                 if (post == null) {
                     val form = instagramGuestForm(url, html)
                     if (form != null) {
+                        com.mediahub.grabber.Diag.add("photo", "trying Instagram GraphQL fallback")
                         val lsd = java.net.URLDecoder.decode(form.substringAfter("lsd=").substringBefore('&'), "UTF-8")
                         val data = NativeHttp.request("https://www.instagram.com/api/graphql", mapOf(
                             "User-Agent" to ua, "Accept" to "application/json", "X-FB-LSD" to lsd,
                             "X-IG-App-ID" to "936619743392459", "X-FB-Friendly-Name" to "PolarisLoggedOutDesktopWWWPostRootContentQuery",
                             "Origin" to "https://www.instagram.com", "Referer" to "https://www.instagram.com/"
                         ), body = form, bodyType = "application/x-www-form-urlencoded")
-                        if (data != null) post = parse(url, data)
+                        if (data != null) {
+                            com.mediahub.grabber.Diag.add("photo", "GraphQL returned ${data.length} bytes")
+                            post = parse(url, data)
+                            if (post != null) {
+                                com.mediahub.grabber.Diag.add("photo", "parsed ${post.photos.size} photos from GraphQL")
+                            } else {
+                                com.mediahub.grabber.Diag.add("photo", "GraphQL parse failed")
+                            }
+                        } else {
+                            com.mediahub.grabber.Diag.add("photo", "GraphQL request failed")
+                        }
+                    } else {
+                        com.mediahub.grabber.Diag.add("photo", "no Instagram guest form (LSD token or media ID extraction failed)")
+                    }
+                    // oEmbed fallback: works for public single-photo posts, returns thumbnail URL
+                    if (post == null) {
+                        val uri = runCatching { java.net.URI(url) }.getOrNull()
+                        val host = uri?.host?.lowercase().orEmpty()
+                        if (host == "instagram.com" || host.endsWith(".instagram.com")) {
+                            com.mediahub.grabber.Diag.add("photo", "trying Instagram oEmbed fallback")
+                            try {
+                                val oembedUrl = "https://api.instagram.com/oembed/?url=" + java.net.URLEncoder.encode(url, "UTF-8")
+                                val oembedJson = NativeHttp.request(oembedUrl, mapOf("User-Agent" to ua, "Accept" to "application/json"))
+                                if (oembedJson != null) {
+                                    val oembed = JSONObject(oembedJson)
+                                    val type = oembed.optString("type")
+                                    val thumbnail = oembed.optString("thumbnail_url")
+                                    val title = oembed.optString("title").ifBlank { "Instagram post" }
+                                    if (type == "photo" && StreamSafety.webUrl(thumbnail)) {
+                                        post = Post(title.take(160), listOf(Photo(thumbnail)))
+                                        com.mediahub.grabber.Diag.add("photo", "oEmbed returned 1 photo")
+                                    } else if (type == "video") {
+                                        com.mediahub.grabber.Diag.add("photo", "oEmbed says this is a video post, not extracting")
+                                    } else {
+                                        com.mediahub.grabber.Diag.add("photo", "oEmbed: type=$type thumbnail=${if (thumbnail.isNotEmpty()) "present" else "missing"}")
+                                    }
+                                } else {
+                                    com.mediahub.grabber.Diag.add("photo", "oEmbed request failed")
+                                }
+                            } catch (e: Exception) {
+                                com.mediahub.grabber.Diag.add("photo", "oEmbed exception: ${e.javaClass.simpleName}: ${e.message}")
+                            }
+                        }
                     }
                 }
                 if (post != null) remember(url, post)
+                else com.mediahub.grabber.Diag.add("photo", "extraction failed: no photos found")
                 post
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Exception) { null }
+            catch (e: Exception) { 
+                com.mediahub.grabber.Diag.add("photo", "exception: ${e.javaClass.simpleName}: ${e.message}")
+                null 
+            }
         }
     }
     internal fun instagramGuestForm(source: String, html: String): String? {
         val uri = runCatching { URI(source) }.getOrNull() ?: return null
         val host = uri.host?.lowercase().orEmpty()
         if (host != "instagram.com" && !host.endsWith(".instagram.com")) return null
-        val code = Regex("/(?:p|reel|tv)/([A-Za-z0-9_-]+)").find(uri.path.orEmpty())?.groupValues?.get(1) ?: return null
-        val mediaId = instagramNumericId(code) ?: return null
-        val token = Regex("\"LSD\"\\s*,\\s*\\[\\]\\s*,\\s*\\{\\s*\"token\"\\s*:\"([A-Za-z0-9_-]{8,256})\"").find(html)?.groupValues?.get(1) ?: return null
+        val code = Regex("/(?:p|reel|tv)/([A-Za-z0-9_-]+)").find(uri.path.orEmpty())?.groupValues?.get(1)
+        if (code == null) {
+            com.mediahub.grabber.Diag.add("photo", "guest form: no post code in path ${uri.path}")
+            return null
+        }
+        val mediaId = instagramNumericId(code)
+        if (mediaId == null) {
+            com.mediahub.grabber.Diag.add("photo", "guest form: numeric ID conversion failed for code=$code")
+            return null
+        }
+        val token = Regex("\"LSD\"\\s*,\\s*\\[\\]\\s*,\\s*\\{\\s*\"token\"\\s*:\"([A-Za-z0-9_-]{8,256})\"").find(html)?.groupValues?.get(1)
+        if (token == null) {
+            com.mediahub.grabber.Diag.add("photo", "guest form: LSD token not found in HTML (${html.length} bytes)")
+            return null
+        }
+        com.mediahub.grabber.Diag.add("photo", "guest form: code=$code mediaId=$mediaId lsd=$token")
         val params = linkedMapOf(
             "lsd" to token, "fb_api_caller_class" to "RelayModern",
             "fb_api_req_friendly_name" to "PolarisLoggedOutDesktopWWWPostRootContentQuery",
