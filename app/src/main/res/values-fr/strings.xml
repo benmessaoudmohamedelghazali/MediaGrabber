@@ -124,4 +124,9 @@ Les fichiers enregistrés par cette application apparaîtront ici. Essayez un au
     <string name="settings_downloads">Téléchargements</string>
     <string name="settings_engine">Moteur et stockage</string>
     <string name="settings_help">Aide et mises à jour</string>
+
+    <!-- Home input status strip -->
+    <string name="status_ready">Prêt à capturer</string>
+    <string name="status_detecting">Détection du lien…</string>
+    <string name="status_error">Collez un lien http(s) valide</string>
 </resources>

@@ -125,4 +125,9 @@ Media saved by this app will appear here. Try another filter if you already have
     <string name="settings_downloads">Downloads</string>
     <string name="settings_engine">Engine &amp; storage</string>
     <string name="settings_help">Help &amp; updates</string>
+
+    <!-- Home input status strip -->
+    <string name="status_ready">Ready to grab</string>
+    <string name="status_detecting">Detecting link…</string>
+    <string name="status_error">Paste a valid http(s) link</string>
 </resources>

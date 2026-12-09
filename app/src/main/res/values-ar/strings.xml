@@ -124,4 +124,9 @@
     <string name="settings_downloads">التنزيلات</string>
     <string name="settings_engine">المحرك والتخزين</string>
     <string name="settings_help">المساعدة والتحديثات</string>
+
+    <!-- Home input status strip -->
+    <string name="status_ready">جاهز للتحميل</string>
+    <string name="status_detecting">جارٍ تحليل الرابط…</string>
+    <string name="status_error">الصق رابط http(s) صالح</string>
 </resources>

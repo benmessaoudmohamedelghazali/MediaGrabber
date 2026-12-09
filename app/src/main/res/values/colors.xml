@@ -1,25 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Light theme with MeetTube red accent -->
+    <!-- ============================================================
+         Media Grabber — Light design tokens
+         Brand accent stays the signature red; semantic + elevation
+         tokens added for a WCAG-AA-consistent, Swiss-grid system.
+         ============================================================ -->
+
+    <!-- Base surfaces -->
     <color name="bg">#F5F5F7</color>
     <color name="surface">#FFFFFF</color>
+    <color name="surface_raised">#FFFFFF</color>
     <color name="glass_fill">#FFFFFF</color>
     <color name="glass_fill_elevated">#F9F9FB</color>
     <color name="glass_fill_active">#FFF0EE</color>
+    <color name="glass_fill_strong">#F2F2F5</color>
+
+    <!-- Glass strokes -->
     <color name="glass_stroke_bright">#D1D1D6</color>
     <color name="glass_stroke_dim">#E5E5EA</color>
     <color name="glass_stroke_active">#FF453A</color>
+
+    <!-- Brand -->
     <color name="accent">#C82828</color>
     <color name="accent_deep">#A82020</color>
     <color name="accent2">#B54545</color>
+    <color name="brand_gradient_start">#E0392B</color>
+    <color name="brand_gradient_end">#FF6B5E</color>
+
+    <!-- Semantic (AA-safe for body text on light surfaces) -->
+    <color name="success">#1E9E6A</color>
+    <color name="success_text">#0E7A52</color>
+    <color name="warning">#B26A00</color>
+    <color name="warning_text">#8A5300</color>
+    <color name="info">#1F6FEB</color>
+    <color name="info_text">#0B57D0</color>
     <color name="danger">#D63030</color>
+    <color name="danger_text">#B3261E</color>
+
+    <!-- Text & icons -->
     <color name="text">#1C1C1E</color>
     <color name="muted">#636366</color>
+    <color name="text_disabled">#9A9AA0</color>
+
+    <!-- System & misc -->
     <color name="ic_launcher_background">#0B0B0E</color>
     <color name="pill">#E5E5EA</color>
+    <color name="divider">#E5E5EA</color>
+    <color name="scrim">#66000000</color>
     <color name="cta_text">#FFFFFF</color>
     <color name="on_accent">#FFFFFF</color>
+
     <!-- Glass effect colors with transparency -->
     <color name="glass_overlay">#80000000</color>
-    <color name="glass_highlight">#10FFFFFF</color>
+    <color name="glass_highlight">#14FFFFFF</color>
 </resources>

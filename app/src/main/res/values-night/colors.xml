@@ -1,25 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- MeetTube-inspired AMOLED dark theme -->
+    <!-- ============================================================
+         Media Grabber — AMOLED dark design tokens
+         Mirrors the light system; semantic tokens tuned for depth.
+         ============================================================ -->
+
+    <!-- Base surfaces -->
     <color name="bg">#0B0B0E</color>
     <color name="surface">#161618</color>
+    <color name="surface_raised">#1C1C1F</color>
     <color name="glass_fill">#1C1C1F</color>
     <color name="glass_fill_elevated">#242428</color>
     <color name="glass_fill_active">#2C2C30</color>
+    <color name="glass_fill_strong">#242428</color>
+
+    <!-- Glass strokes -->
     <color name="glass_stroke_bright">#3A3A3F</color>
     <color name="glass_stroke_dim">#2A2A2F</color>
     <color name="glass_stroke_active">#FF453A</color>
+
+    <!-- Brand -->
     <color name="accent">#FF453A</color>
     <color name="accent_deep">#D63030</color>
     <color name="accent2">#FF6B5E</color>
+    <color name="brand_gradient_start">#FF453A</color>
+    <color name="brand_gradient_end">#FF8066</color>
+
+    <!-- Semantic (AA-safe for body text on dark surfaces) -->
+    <color name="success">#34D399</color>
+    <color name="success_text">#6EE7B7</color>
+    <color name="warning">#F5B544</color>
+    <color name="warning_text">#FBBF24</color>
+    <color name="info">#60A5FA</color>
+    <color name="info_text">#93C5FD</color>
     <color name="danger">#FF453A</color>
+    <color name="danger_text">#FF6B5E</color>
+
+    <!-- Text & icons -->
     <color name="text">#F5F5F7</color>
     <color name="muted">#8E8E93</color>
+    <color name="text_disabled">#5A5A60</color>
+
+    <!-- System & misc -->
     <color name="ic_launcher_background">#0B0B0E</color>
     <color name="pill">#242428</color>
+    <color name="divider">#2A2A2F</color>
+    <color name="scrim">#66000000</color>
     <color name="cta_text">#FFFFFF</color>
     <color name="on_accent">#FFFFFF</color>
+
     <!-- Glass effect colors with transparency (expressed as ARGB) -->
     <color name="glass_overlay">#80000000</color>
-    <color name="glass_highlight">#10FFFFFF</color>
+    <color name="glass_highlight">#14FFFFFF</color>
 </resources>
