@@ -1,5 +1,18 @@
 # Changelog
 
+## v3.8.0 — Liquid Glass redesign & photo diagnostics
+- MeetTube-inspired liquid glass UI: AMOLED black dark theme (#0B0B0E) with red accent (#FF453A), floating glass navigation capsule with GPU backdrop blur (API 31+), frosted glass cards across all screens.
+- Instagram photo extraction diagnostics: detailed logging throughout the photo detection pipeline, plus oEmbed API fallback for public single-photo posts when HTML/GraphQL extraction fails.
+- All 26 Python resource tests, 222 JVM tests and 34 Rust tests pass. WCAG AA contrast compliance verified. OSV: 163 coordinates scanned, zero affected.
+- Same package/signer, version code 48. Android 10+ / ARM64 only, R8 off.
+
+## v3.7.0 — Find, select, recover
+- Retry failed downloads: same-ID retry on FAILED jobs only, preserving media plan.
+- Multi-select Queue and Gallery: bulk pause/resume/retry/cancel/share/favorite/delete.
+- Illustrated swipe tabs: Grab → Browse → Gallery → Downloads with RTL support.
+- Searchable Settings with category chips and EN/FR/AR labels.
+- Save-stage recovery: durable checkpoints before publication.
+
 ## v3.6.0 — Post photos
 - First-class Photos choices in picker, clipboard sheet and Ask; direct HTTPS images and supported public structured Instagram/Facebook/TikTok photo posts. Single-photo and detected-carousel saving, largest exposed variants, mixed-post video path retained.
 - Logged-out Instagram public-data fallback; no passwords, account-cookie forwarding or third-party proxy. Restricted, redirected or changed-layout pages can still fail; complete-album detection is not guaranteed.
