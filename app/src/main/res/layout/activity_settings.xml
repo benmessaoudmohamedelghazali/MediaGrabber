@@ -74,7 +74,7 @@
                 android:textColor="@color/muted" android:textSize="11sp" android:textStyle="bold" />
             <LinearLayout android:id="@+id/rowTheme" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="64dp" android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_card" android:orientation="vertical" android:padding="18dp"
+                android:background="@drawable/bg_glass_card" android:orientation="vertical" android:padding="18dp"
                 android:clickable="true" android:focusable="true">
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:text="@string/theme_title" android:textColor="@color/text" android:textSize="15sp" android:textStyle="bold" />
@@ -83,7 +83,7 @@
             </LinearLayout>
             <LinearLayout android:id="@+id/rowMotion" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="64dp" android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_card" android:orientation="vertical" android:padding="18dp"
+                android:background="@drawable/bg_glass_card" android:orientation="vertical" android:padding="18dp"
                 android:clickable="true" android:focusable="true">
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:text="@string/motion_title" android:textColor="@color/text" android:textSize="15sp" android:textStyle="bold" />
@@ -92,7 +92,7 @@
             </LinearLayout>
             <LinearLayout android:id="@+id/rowTransferInfo" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="64dp" android:layout_marginBottom="20dp"
-                android:background="@drawable/bg_card" android:orientation="vertical" android:padding="18dp"
+                android:background="@drawable/bg_glass_card" android:orientation="vertical" android:padding="18dp"
                 android:clickable="true" android:focusable="true">
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:text="@string/transfer_title" android:textColor="@color/text" android:textSize="15sp" android:textStyle="bold" />
@@ -114,7 +114,7 @@
                 android:id="@+id/rowFolder"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_glass_card"
                 android:orientation="vertical"
                 android:padding="16dp">
 
@@ -173,7 +173,7 @@
                 android:id="@+id/rowAsk"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_glass_card"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="14dp">
@@ -223,7 +223,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_glass_card"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="14dp">
@@ -273,7 +273,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_glass_card"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="14dp">
@@ -323,7 +323,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_glass_card"
                 android:orientation="vertical"
                 android:padding="14dp">
 
@@ -357,7 +357,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_glass_card"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="14dp">
@@ -407,7 +407,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_glass_card"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="14dp">
@@ -425,7 +425,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_glass_card"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="14dp">
@@ -443,7 +443,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_glass_card"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="14dp">
@@ -461,7 +461,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_glass_card"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="14dp">
@@ -488,7 +488,7 @@
                 android:id="@+id/rowDonate"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_glass_card"
                 android:orientation="vertical"
                 android:padding="16dp">
 
@@ -723,7 +723,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_glass_card"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="14dp">
@@ -738,7 +738,7 @@
                 android:id="@+id/rowSpeedTest"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_glass_card"
                 android:orientation="vertical"
                 android:padding="14dp">
 
@@ -764,7 +764,7 @@
                 android:id="@+id/rowCache"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_glass_card"
                 android:orientation="vertical"
                 android:padding="14dp">
 
@@ -789,7 +789,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_glass_card"
                 android:orientation="vertical"
                 android:padding="14dp">
 
@@ -814,7 +814,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_glass_card"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="14dp">
@@ -830,7 +830,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_glass_card"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="14dp">
