@@ -496,8 +496,13 @@ class DownloadService : Service() {
             val rawReason = e.message?.trim().orEmpty().ifEmpty {
                 lastOutputLine.ifEmpty { e.javaClass.simpleName }
             }
-            val detail = DiagnosticRedaction.redact(rawReason)
+            var detail = DiagnosticRedaction.redact(rawReason)
                 .replace('\n', ' ').take(350)
+            // Provide helpful message for Instagram photo-only posts
+            val isInstagram = job.url.contains("instagram.com", ignoreCase = true)
+            if (isInstagram && detail.contains("No video formats found", ignoreCase = true)) {
+                detail = "This Instagram post contains only photos and requires login to access. Only public photo posts can be downloaded."
+            }
             Diag.add("download", "job ${job.id.take(8)} failed after ${System.currentTimeMillis() - startedAt}ms: $detail")
             JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = detail) else it }
             DownloadAttempt(false, usedAria2, exitCode, usedSnapshot = handoff != null,

@@ -132,7 +132,7 @@ class GalleryActivity : AppCompatActivity() {
         val navigation = LinearLayout(this).apply {
             setBackgroundResource(R.drawable.bg_glass_nav)
             setPadding(dp(4), dp(4), dp(4), dp(4))
-            (this as? android.view.View)?.let { LiquidGlass.applyBackdropBlur(it, 42f) }
+            (this as? android.view.View)?.let { LiquidGlass.applyBackdropBlur(it, 24f) }
         }
         listOf(R.string.nav_grab, R.string.nav_browse, R.string.nav_gallery, R.string.nav_downloads).forEachIndexed { index, label ->
             navigation.addView(button(getString(label)) { navigate(TabNavigation.order[index]) }.apply {
