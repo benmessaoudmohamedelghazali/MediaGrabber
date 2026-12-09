@@ -40,6 +40,9 @@ class PickActivity : AppCompatActivity() {
 
         LiquidGlass.enableEdgeToEdge(this, b.rootContainer)
         LiquidGlass.attachPressSpring(b.back, b.tabVideo, b.tabAudio, b.tabPhoto, b.mp3Row, b.btnDownload, b.refineCancel)
+        // MeetTube-style glass blur on key surfaces
+        LiquidGlass.applyBackdropBlur(b.thumbBox, 36f)
+        LiquidGlass.applyBackdropBlur(b.tabs, 36f)
 
         val media = Selection.media
         val url = Selection.url

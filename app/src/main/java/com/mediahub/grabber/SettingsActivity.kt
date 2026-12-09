@@ -50,6 +50,8 @@ class SettingsActivity : AppCompatActivity() {
             b.rowHistory, b.rowMp3, b.rowWifiOnly, b.rowEmbedSubs, b.rowEmbedThumb,
             b.rowSponsorBlock, b.rowCache, b.rowEngine, b.rowEngineMode, b.rowSpeedTest, b.rowPushLogs, b.rowTelegram, b.rowCheckUpdates, b.btnDonate
         )
+        // MeetTube-style glass blur on search input
+        LiquidGlass.applyBackdropBlur(b.settingsSearch, 24f)
 
         b.rowMotion.setOnClickListener {
             val sp = getSharedPreferences("motion", MODE_PRIVATE)
