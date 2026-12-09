@@ -9,9 +9,9 @@
     <color name="glass_stroke_bright">#D1D1D6</color>
     <color name="glass_stroke_dim">#E5E5EA</color>
     <color name="glass_stroke_active">#FF453A</color>
-    <color name="accent">#FF453A</color>
-    <color name="accent_deep">#D63030</color>
-    <color name="accent2">#FF6B5E</color>
+    <color name="accent">#C82828</color>
+    <color name="accent_deep">#A82020</color>
+    <color name="accent2">#B54545</color>
     <color name="danger">#D63030</color>
     <color name="text">#1C1C1E</color>
     <color name="muted">#636366</color>
