@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Media Grabber — Home redesign</title>
+<style>
+  /* ============================================================
+     Design tokens (mirror app/src/main/res/values + values-night)
+     ============================================================ */
+  :root {
+    --bg: #F5F5F7;
+    --surface: #FFFFFF;
+    --glass-fill: #FFFFFF;
+    --glass-fill-elevated: #F9F9FB;
+    --glass-fill-active: #FFF0EE;
+    --glass-stroke-bright: #D1D1D6;
+    --glass-stroke-dim: #E5E5EA;
+    --glass-stroke-active: #FF453A;
+    --accent: #C82828;
+    --accent-deep: #A82020;
+    --accent2: #B54545;
+    --brand-start: #E0392B;
+    --brand-end: #FF6B5E;
+    --success: #1E9E6A;
+    --success-text: #0E7A52;
+    --info: #1F6FEB;
+    --danger: #D63030;
+    --text: #1C1C1E;
+    --muted: #636366;
+    --text-disabled: #9A9AA0;
+    --pill: #E5E5EA;
+    --divider: #E5E5EA;
+    --scrim: rgba(0,0,0,.4);
+    --glass-highlight: rgba(255,255,255,.8);
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s7:32px;
+    --r-chip:10px; --r-pill:12px; --r-cta:16px; --r-card:20px;
+    --elev-1:2px; --elev-2:6px; --elev-3:12px; --elev-nav:16px;
+    --shadow-card: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.06);
+    --shadow-nav: 0 8px 30px rgba(0,0,0,.14);
+    --shadow-cta: 0 6px 16px rgba(224,57,43,.32);
+  }
+  [data-theme="dark"] {
+    --bg: #0B0B0E;
+    --surface: #161618;
+    --glass-fill: #1C1C1F;
+    --glass-fill-elevated: #242428;
+    --glass-fill-active: #2C2C30;
+    --glass-stroke-bright: #3A3A3F;
+    --glass-stroke-dim: #2A2A2F;
+    --glass-stroke-active: #FF453A;
+    --accent: #FF453A;
+    --accent-deep: #D63030;
+    --accent2: #FF6B5E;
+    --brand-start: #FF453A;
+    --brand-end: #FF8066;
+    --success: #34D399;
+    --success-text: #6EE7B7;
+    --info: #60A5FA;
+    --danger: #FF453A;
+    --text: #F5F5F7;
+    --muted: #8E8E93;
+    --text-disabled: #5A5A60;
+    --pill: #242428;
+    --divider: #2A2A2F;
+    --glass-highlight: rgba(255,255,255,.10);
+    --shadow-card: 0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.45);
+    --shadow-nav: 0 10px 34px rgba(0,0,0,.6);
+    --shadow-cta: 0 6px 18px rgba(255,69,58,.40);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    background: #000;
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Phone frame on wide screens */
+  .phone {
+    position: relative;
+    width: 100%; max-width: 412px; height: 100vh; max-height: 892px;
+    background: var(--bg);
+    overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  @media (min-width: 480px) {
+    .phone { border-radius: 44px; border: 10px solid #111; box-shadow: 0 30px 80px rgba(0,0,0,.5); height: 860px; }
+  }
+
+  /* Aurora backdrop */
+  .aurora {
+    position: absolute; inset: 0; z-index: 0; overflow: hidden;
+    background: var(--bg);
+  }
+  .aurora::before, .aurora::after {
+    content: ""; position: absolute; border-radius: 50%; filter: blur(60px); opacity: .55;
+  }
+  .aurora::before {
+    width: 320px; height: 320px; left: -70px; top: -90px;
+    background: radial-gradient(circle at center, rgba(255,69,58,.34), transparent 70%);
+  }
+  .aurora::after {
+    width: 320px; height: 320px; right: -70px; bottom: -90px;
+    background: radial-gradient(circle at center, rgba(96,165,250,.22), transparent 70%);
+  }
+
+  .scrim-top { position: absolute; left: 0; right: 0; top: 0; height: 90px; z-index: 1;
+    background: linear-gradient(to bottom, rgba(0,0,0,.05), transparent); }
+  [data-theme="dark"] .scrim-top { background: linear-gradient(to bottom, rgba(0,0,0,.30), transparent); }
+
+  .scroll {
+    position: relative; z-index: 2;
+    flex: 1; overflow-y: auto; overflow-x: hidden;
+    padding: 0 var(--s4) calc(var(--s6) + 88px);
+    scrollbar-width: none;
+  }
+  .scroll::-webkit-scrollbar { display: none; }
+
+  /* Header */
+  .header { padding: var(--s5) var(--s4) var(--s3); display: flex; align-items: flex-start; gap: var(--s3); }
+  .logo {
+    width: 44px; height: 44px; border-radius: 14px; flex: none;
+    background: var(--accent-deep);
+    display: grid; place-items: center;
+    box-shadow: var(--shadow-card);
+  }
+  .brand-wrap { flex: 1; min-width: 0; }
+  .brand { font-size: 24px; font-weight: 700; letter-spacing: -.02em; color: var(--text); line-height: 1.1; }
+  .brand-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .settings-pill {
+    display: inline-flex; align-items: center; gap: 5px; height: 40px; padding: 0 var(--s4);
+    border-radius: var(--r-pill); background: var(--pill); color: var(--text);
+    font-size: 13px; font-weight: 500; white-space: nowrap;
+  }
+
+  /* Cards */
+  .card {
+    background: var(--glass-fill);
+    border: 1px solid var(--glass-stroke-dim);
+    border-radius: var(--r-card);
+    padding: var(--s5);
+    box-shadow: var(--shadow-card);
+  }
+  [data-theme="dark"] .card { background: rgba(28,28,31,.72); backdrop-filter: blur(18px); }
+  [data-theme="light"] .card { background: rgba(255,255,255,.82); backdrop-filter: blur(18px); }
+
+  .card-title { font-size: 20px; font-weight: 700; color: var(--text); letter-spacing: -.01em; }
+  .card-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* Status strip */
+  .status {
+    display: inline-flex; align-items: center; gap: var(--s2);
+    margin-top: var(--s4); padding: 6px var(--s3);
+    border-radius: var(--r-pill); background: var(--pill);
+    font-size: 11px; color: var(--muted);
+  }
+  .status svg { color: var(--success); flex: none; }
+
+  /* Input */
+  .field {
+    margin-top: var(--s4); width: 100%; min-height: 52px; padding: 0 var(--s4);
+    border-radius: 14px; border: 1px solid var(--glass-stroke-bright);
+    background: var(--glass-fill-elevated); color: var(--text);
+    font-size: 14px; outline: none;
+  }
+  .field::placeholder { color: var(--muted); }
+  .field:focus { border-color: var(--accent); }
+
+  .row { display: flex; gap: var(--s2); margin-top: var(--s4); }
+  .btn {
+    height: 52px; border: none; border-radius: var(--r-cta); cursor: pointer;
+    font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
+    transition: transform .12s ease, box-shadow .2s ease;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-secondary { flex: 1; background: var(--glass-fill-active); color: var(--accent); border: 1.5px solid var(--accent); }
+  .btn-cta { flex: 2; background: linear-gradient(135deg, var(--brand-start), var(--brand-end)); color: #fff; box-shadow: var(--shadow-cta); font-size: 15px; letter-spacing: .02em; }
+  .btn-block { width: 100%; margin-top: var(--s3); }
+
+  /* Chips */
+  .chip-row { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s4); }
+  .chip {
+    display: inline-flex; align-items: center; gap: var(--s2); height: 36px;
+    padding: 0 var(--s3); border-radius: var(--r-pill); background: var(--pill);
+    font-size: 11px; color: var(--muted);
+  }
+  .chip.dest { flex: 1; min-width: 0; }
+  .chip.dest svg { color: var(--accent2); flex: none; }
+  .chip .label { color: var(--accent2); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip.mp3 svg { color: var(--muted); }
+
+  /* Recent */
+  .recent { display: flex; gap: var(--s2); margin-top: var(--s4); overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .recent::-webkit-scrollbar { display: none; }
+  .recent .pill {
+    flex: none; padding: 7px var(--s3); border-radius: var(--r-pill); background: var(--pill);
+    font-size: 11px; color: var(--text); white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .section-gap { margin-top: var(--s4); }
+
+  /* Platform chips */
+  .platforms { display: flex; gap: var(--s2); margin-top: var(--s3); overflow-x: auto; scrollbar-width: none; }
+  .platforms::-webkit-scrollbar { display: none; }
+  .platforms .pc {
+    flex: none; padding: 8px var(--s3); border-radius: var(--r-pill); background: var(--pill);
+    font-size: 12px; color: var(--text); white-space: nowrap;
+  }
+
+  /* Bottom nav */
+  .nav {
+    position: absolute; left: var(--s4); right: var(--s4); bottom: var(--s4); z-index: 5;
+    height: 68px; border-radius: 26px; display: flex; align-items: center; padding: 4px;
+    background: var(--glass-fill); border: 1px solid var(--glass-stroke-bright);
+    box-shadow: var(--shadow-nav);
+    backdrop-filter: blur(20px);
+  }
+  [data-theme="dark"] .nav { background: rgba(28,28,31,.72); }
+  .nav-item {
+    flex: 1; height: 100%; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer; transition: color .2s ease;
+  }
+  .nav-item.active { background: var(--glass-fill-active); color: var(--text); border: 1px solid var(--glass-stroke-active); }
+  .nav-item svg { width: 22px; height: 22px; }
+  .nav-item.active svg { color: var(--accent); }
+  .nav-item.muted svg { color: var(--muted); }
+
+  /* Theme toggle */
+  .theme-toggle {
+    position: absolute; top: var(--s4); right: var(--s4); z-index: 6;
+    width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--glass-stroke-bright);
+    background: var(--glass-fill); color: var(--text); display: grid; place-items: center; cursor: pointer;
+    box-shadow: var(--shadow-card);
+  }
+</style>
+</head>
+<body>
+  <div class="phone">
+    <div class="aurora"></div>
+    <div class="scrim-top"></div>
+
+    <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
+      <svg id="themeIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
+    </button>
+
+    <div class="scroll">
+      <!-- Header -->
+      <div class="header">
+        <div class="logo">
+          <svg width="26" height="26" viewBox="0 0 108 108" fill="none">
+            <path d="M39 30 Q37 29 37 32 L37 57 Q37 60 40 58 L61 46 Q64 44 61 42 Z" fill="#fff"/>
+            <path d="M68 44 L68 65 M60 57 L68 65 L76 57" stroke="#60A5FA" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            <path d="M33 66 L33 75 L76 75 L76 70" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          </svg>
+        </div>
+        <div class="brand-wrap">
+          <div class="brand">Media Grabber</div>
+          <div class="brand-sub">Your media. Ready to go.</div>
+        </div>
+        <span class="settings-pill">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>
+          </svg>
+          Settings
+        </span>
+      </div>
+
+      <!-- Grab card -->
+      <div class="card">
+        <div class="card-title">Download any media</div>
+        <div class="card-sub">YouTube, TikTok, Instagram, X, Facebook, SoundCloud &amp; 1800+ sites</div>
+
+        <div class="status">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12.5l4.2 4.2L19 7"/>
+          </svg>
+          <span id="statusText">Ready to grab</span>
+        </div>
+
+        <input class="field" id="urlInput" placeholder="Paste any video, reel, short, or playlist link…" />
+
+        <div class="row">
+          <button class="btn btn-secondary">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="8" y="4" width="8" height="16" rx="2"/><path d="M9 2.6h6v2.4H9z"/>
+            </svg>
+            Paste
+          </button>
+          <button class="btn btn-cta">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2.6c.8 5 4.6 8.8 9.6 9.6-5 .8-8.8 4.6-9.6 9.6-.8-5-4.6-8.8-9.6-9.6 5-.8 8.8-4.6 9.6-9.6z"/>
+            </svg>
+            Get formats
+          </button>
+        </div>
+
+        <button class="btn btn-secondary btn-block">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 5.5h9a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5V7a1.5 1.5 0 0 1 1.5-1.5z"/>
+            <path d="M9.5 8h8a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H9.5a1.5 1.5 0 0 1-1.5-1.5V9.5a1.5 1.5 0 0 1 1.5-1.5z"/>
+          </svg>
+          Import CSV / M3U playlist
+        </button>
+      </div>
+
+      <!-- Destination + MP3 -->
+      <div class="chip-row">
+        <span class="chip dest">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
+          </svg>
+          Saving to <span class="label">Gallery › MediaGrabber</span>
+        </span>
+        <span class="chip mp3">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.5 4v9M10.5 13a2.6 2.2 0 1 1 5.2 0a2.6 2.2 0 1 1-5.2 0M14.5 4c1.8 1.6 1.8 4.4 0 6.2"/>
+          </svg>
+          + MP3
+        </span>
+      </div>
+
+      <!-- Recent links -->
+      <div class="recent">
+        <span class="pill">Lo-fi study mix · YouTube</span>
+        <span class="pill">Product demo walkthrough</span>
+        <span class="pill">Podcast · Ep. 142</span>
+      </div>
+
+      <!-- Browse & Grab card -->
+      <div class="card section-gap">
+        <div class="card-title">Browse &amp; Grab</div>
+        <div class="card-sub">Open any platform inside the built-in browser and tap Grab</div>
+        <div class="platforms">
+          <span class="pc">YouTube</span>
+          <span class="pc">TikTok</span>
+          <span class="pc">Instagram</span>
+          <span class="pc">X</span>
+          <span class="pc">Facebook</span>
+          <span class="pc">Reddit</span>
+          <span class="pc">SoundCloud</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom nav -->
+    <nav class="nav">
+      <div class="nav-item active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.6 13.4a4 4 0 0 0 5.6 0l3-3a4 4 0 0 0-5.6-5.6l-1.7 1.7M13.4 10.6a4 4 0 0 0-5.6 0l-3 3a4 4 0 0 0 5.6 5.6l1.7-1.7"/>
+        </svg>
+        Grab
+      </div>
+      <div class="nav-item muted">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18"/>
+        </svg>
+        Browse
+      </div>
+      <div class="nav-item muted">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 4h16v16h-16zM4 16l5-5l4 4l3-3l4 4M15 8h1"/>
+        </svg>
+        Gallery
+      </div>
+      <div class="nav-item muted">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v12M7 10l5 5l5-5M4 16v4h16v-4"/>
+        </svg>
+        Downloads
+      </div>
+    </nav>
+  </div>
+
+<script>
+  // Light/dark toggle
+  const root = document.documentElement;
+  const icon = document.getElementById('themeIcon');
+  const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+  const MOON = '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
+  function syncIcon(){ icon.innerHTML = root.getAttribute('data-theme') === 'dark' ? SUN : MOON; }
+  document.getElementById('themeToggle').addEventListener('click', () => {
+    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    syncIcon();
+  });
+  syncIcon();
+
+  // Lightweight status demo: detect a pasted http(s) link
+  const field = document.getElementById('urlInput');
+  const status = document.getElementById('statusText');
+  field.addEventListener('input', () => {
+    const v = field.value.trim();
+    if (!v) status.textContent = 'Ready to grab';
+    else if (/^https?:\/\/\S+$/i.test(v)) status.textContent = 'Detecting link…';
+    else status.textContent = 'Paste a valid http(s) link';
+  });
+</script>
+</body>
+</html>

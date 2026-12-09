@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ============================================================
+         Media Grabber — 4-pt spacing & radius grid
+         Every margin/padding derives from these tokens so the
+         layout keeps a strict, reproducible rhythm.
+         ============================================================ -->
+
+    <!-- Spacing scale (dp) -->
+    <dimen name="s1">4dp</dimen>
+    <dimen name="s2">8dp</dimen>
+    <dimen name="s3">12dp</dimen>
+    <dimen name="s4">16dp</dimen>
+    <dimen name="s5">20dp</dimen>
+    <dimen name="s6">24dp</dimen>
+    <dimen name="s7">32dp</dimen>
+
+    <!-- Page gutters -->
+    <dimen name="page_margin">16dp</dimen>
+    <dimen name="page_margin_wide">20dp</dimen>
+
+    <!-- Corner radius tokens -->
+    <dimen name="r_chip">10dp</dimen>
+    <dimen name="r_pill">12dp</dimen>
+    <dimen name="r_cta">16dp</dimen>
+    <dimen name="r_card">20dp</dimen>
+    <dimen name="r_sheet">28dp</dimen>
+
+    <!-- Elevation (dp) — surface elevation tokens -->
+    <dimen name="elev_1">2dp</dimen>
+    <dimen name="elev_2">6dp</dimen>
+    <dimen name="elev_3">12dp</dimen>
+    <dimen name="elev_nav">16dp</dimen>
+
+    <!-- Touch targets (44dp+ minimum) -->
+    <dimen name="touch_min">48dp</dimen>
+    <dimen name="touch_control">52dp</dimen>
+</resources>

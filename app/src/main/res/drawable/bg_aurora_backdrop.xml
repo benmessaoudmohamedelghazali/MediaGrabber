@@ -1,5 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/bg" />
-    <corners android:radius="0dp" />
-</shape>
+<!-- Aurora backdrop: opaque base + two soft brand glows that read
+     on both light (#F5F5F7) and AMOLED (#0B0B0E) backgrounds. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/bg" />
+
+    <!-- Top-left coral glow -->
+    <item android:left="-60dp" android:top="-90dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:startColor="#2BFF453A"
+                android:endColor="#00000000"
+                android:gradientRadius="440dp" />
+        </shape>
+    </item>
+
+    <!-- Bottom-right indigo glow -->
+    <item android:right="-60dp" android:bottom="-90dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:startColor="#1A5FC4FA"
+                android:endColor="#00000000"
+                android:gradientRadius="440dp" />
+        </shape>
+    </item>
+
+    <!-- Faint top sheen for glass depth -->
+    <item android:top="0dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="linear"
+                android:startColor="#0DFFFFFF"
+                android:endColor="#00000000"
+                android:angle="90" />
+        </shape>
+    </item>
+</layer-list>

@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="120dp" android:height="120dp" android:viewportWidth="120" android:viewportHeight="120">
+    <!-- Soft glass card -->
+    <path android:pathData="M26,30h68a14,14 0 0 1 14,14v52a14,14 0 0 1 -14,14H26a14,14 0 0 1 -14,-14V44a14,14 0 0 1 14,-14z" android:fillColor="#10161618" android:strokeColor="@color/glass_stroke_dim" android:strokeWidth="1.5" />
+    <!-- Chain link -->
+    <path android:pathData="M50,70a11,11 0 0 1 0,-15.56l7.7,-7.7a11,11 0 0 1 15.56,15.56l3.3,3.3" android:strokeColor="@color/accent" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="@android:color/transparent" />
+    <path android:pathData="M70,52a11,11 0 0 1 0,15.56l-7.7,7.7a11,11 0 0 1 -15.56,-15.56l-3.3,-3.3" android:strokeColor="@color/accent" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="@android:color/transparent" />
+    <!-- Floating sparkle -->
+    <path android:pathData="M90,36c0.6,4.2 3.6,7.2 7.8,7.8-4.2,0.6 -7.2,3.6 -7.8,7.8-0.6,-4.2 -3.6,-7.2 -7.8,-7.8 4.2,-0.6 7.2,-3.6 7.8,-7.8z" android:fillColor="@color/accent2" />
+</vector>
