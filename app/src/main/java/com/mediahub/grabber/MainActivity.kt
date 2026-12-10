@@ -104,7 +104,10 @@ class MainActivity : AppCompatActivity() {
             b.btnPasteFirst, b.navGrab, b.navBrowse, b.navDownloads, b.btnWebGrab
         )
         LiquidGlass.entranceFadeSlide(b.inputCard, 40L)
-        LiquidGlass.applyBackdropBlur(b.bottomGlassNav, 24f)
+        // Blur the ambient aurora backdrop so glass surfaces (nav, cards) get
+        // genuine frosted depth. Never blur the foreground nav itself — a
+        // RenderEffect on the nav smears its own icons and labels.
+        LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 30f)
 
         telegramEligible = savedInstanceState == null && intent?.action !in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE, Intent.ACTION_VIEW)
         askNotifications()
