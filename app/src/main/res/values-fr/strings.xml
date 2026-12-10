@@ -129,10 +129,10 @@ Les fichiers enregistrés par cette application apparaîtront ici. Essayez un au
     <string name="status_ready">Prêt à capturer</string>
     <string name="status_detecting">Détection du lien…</string>
     <string name="status_error">Collez un lien http(s) valide</string>
-    <string name="palette_title">Couleur d'accent</string>
-    <string name="palette_subtitle">Touchez une pastille pour changer instantanément — toute l'application glisse vers la nouvelle couleur.</string>
+    <string name="palette_title">Couleur d\'accent</string>
+    <string name="palette_subtitle">Touchez une pastille pour changer instantanément : toute l\'application glisse vers la nouvelle couleur.</string>
     <string name="setting_icon_cd">Réglage</string>
     <string name="donate_title">Soutenir Media Grabber</string>
-    <string name="donate_message">Media Grabber est gratuit — sans publicité, sans traçage, sans version premium. Si l'application vous aide, votre soutien permet de continuer.</string>
+    <string name="donate_message">Media Grabber est gratuit : sans publicité, sans traçage, sans version premium. Si l\'application vous aide, votre soutien permet de continuer.</string>
     <string name="donate_view_credentials">Voir les détails de don</string>
 </resources>
