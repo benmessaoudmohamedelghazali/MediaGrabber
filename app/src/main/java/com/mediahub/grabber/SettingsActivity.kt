@@ -50,8 +50,9 @@ class SettingsActivity : AppCompatActivity() {
             b.rowHistory, b.rowMp3, b.rowWifiOnly, b.rowEmbedSubs, b.rowEmbedThumb,
             b.rowSponsorBlock, b.rowCache, b.rowEngine, b.rowEngineMode, b.rowSpeedTest, b.rowPushLogs, b.rowTelegram, b.rowCheckUpdates, b.btnDonate
         )
-        // MeetTube-style glass blur on search input
-        LiquidGlass.applyBackdropBlur(b.settingsSearch, 24f)
+        // The search field itself must stay sharp: RenderEffect blurs the whole
+        // subtree, including the hint and the text the user is typing.
+        LiquidGlass.entranceFadeSlide(b.settingsSearch, 60L)
 
         b.rowMotion.setOnClickListener {
             val sp = getSharedPreferences("motion", MODE_PRIVATE)

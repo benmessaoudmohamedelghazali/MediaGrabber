@@ -60,13 +60,44 @@ object LiquidGlass {
     /**
      * Applies real GPU RenderEffect blur on Android 12+ (API 31+) to background
      * ambient layers so foreground glass cards sit over genuine frosted depth.
+     *
+     * CONTRACT — pass a purely decorative layer only (aurora backdrop, gradient
+     * scrim, image-only diffusion layer). RenderEffect blurs the *entire subtree*
+     * of a ViewGroup, so blurring a container that holds text, icons, chips or an
+     * EditText smears that content and destroys legibility. This was the v3.9.1
+     * regression on Home (PR #14) and is guarded twice from v3.9.2 on:
+     *  - at runtime by [hostsTextualContent], which refuses the effect and logs;
+     *  - at review time by `scripts/liquid_glass_test.py`, which fails CI when a
+     *    text-bearing binding is passed here.
      */
     fun applyBackdropBlur(view: View, radiusPx: Float = 42f) {
+        if (hostsTextualContent(view)) {
+            val name = if (view.id != View.NO_ID) {
+                runCatching { view.resources.getResourceEntryName(view.id) }.getOrNull()
+            } else null
+            android.util.Log.w(
+                "LiquidGlass",
+                "Refusing backdrop blur on ${name ?: view.javaClass.simpleName}: " +
+                    "the view hosts text/icons and RenderEffect would smear them."
+            )
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             view.setRenderEffect(
                 RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.CLAMP)
             )
         }
+    }
+
+    /** True when [view] is, or contains, any text-bearing widget. */
+    private fun hostsTextualContent(view: View): Boolean {
+        if (view is android.widget.TextView) return true
+        if (view is android.view.ViewGroup) {
+            for (index in 0 until view.childCount) {
+                if (hostsTextualContent(view.getChildAt(index))) return true
+            }
+        }
+        return false
     }
 
     /**

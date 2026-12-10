@@ -40,9 +40,9 @@ class PickActivity : AppCompatActivity() {
 
         LiquidGlass.enableEdgeToEdge(this, b.rootContainer)
         LiquidGlass.attachPressSpring(b.back, b.tabVideo, b.tabAudio, b.tabPhoto, b.mp3Row, b.btnDownload, b.refineCancel)
-        // MeetTube-style glass blur on key surfaces
-        LiquidGlass.applyBackdropBlur(b.thumbBox, 20f)
-        LiquidGlass.applyBackdropBlur(b.tabs, 20f)
+        // No RenderEffect here: `thumbBox` holds the poster preview and `tabs` holds
+        // the Video/Audio/Photos labels, so blurring either would smear content the
+        // user needs to read. Glass depth comes from the aurora backdrop instead.
 
         val media = Selection.media
         val url = Selection.url

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — v3.9.2 (backlog: blur regression audit)
+- Backdrop blur is now contract-bound: `LiquidGlass.applyBackdropBlur` refuses any view that hosts text or icons and logs instead of smearing content. New `scripts/liquid_glass_test.py` fails CI if a text-bearing binding is passed.
+- Removed RenderEffect from the Settings search field, the Pick Video/Audio/Photos tabs, the Pick poster card and the Gallery nav capsule (v3.9.1 fixed only Home).
+- Repository hygiene: stopped tracking `.DS_Store` files and `scripts/__pycache__`; ignore rules added.
+- Device validation matrix from `docs/device-validation-matrix.md` is still outstanding — v3.9.2 is not a release candidate until it is executed.
+
+## v3.9.1 — Blur fix (version code 51)
+- PR #14: the GPU backdrop blur now targets the ambient aurora layer on Home instead of the floating navigation capsule, so nav icons and labels stay sharp.
+- Repairs the v3.9.0 follow-up colour fix path; `versionCode 51`, `versionName 3.9.1`, package/signer and R8-off policy unchanged.
+- CI: Android & Rust CI green; Release APK workflow published `v3.9.1` from the signed tag.
+
+## v3.9.0 — Design tokens, icon set & Home refresh (version code 50)
+- PR #13: refreshed design tokens (colour, spacing, type), new inline SVG-derived drawable icon set (`ic_nav_*`, `ic_import`, `ic_paste`, `ic_spark`, `ill_empty_grab`), and a rebuilt Grab/Home screen.
+- Adaptive and monochrome launcher icons packaged for API 26+/33; `ui_resource_test.py` checks monochrome packaging and AA contrast.
+- Follow-up fix: invalid `#EFFFFFF` colour in the light glass card drawable corrected to `#E6FFFFFF`; the first tagged build failed, the corrected build passed.
+- Known defect carried forward: RenderEffect applied to text-bearing surfaces on Settings, Pick and Gallery (fixed in v3.9.2 above).
+
 ## v3.8.0 — Liquid Glass redesign & photo diagnostics
 - MeetTube-inspired liquid glass UI: AMOLED black dark theme (#0B0B0E) with red accent (#FF453A), floating glass navigation capsule with GPU backdrop blur (API 31+), frosted glass cards across all screens.
 - Instagram photo extraction diagnostics: detailed logging throughout the photo detection pipeline, plus oEmbed API fallback for public single-photo posts when HTML/GraphQL extraction fails.
