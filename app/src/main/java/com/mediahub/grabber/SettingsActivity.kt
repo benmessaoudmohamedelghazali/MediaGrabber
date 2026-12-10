@@ -1,5 +1,6 @@
 package com.mediahub.grabber
 
+import android.animation.ObjectAnimator
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -45,21 +46,41 @@ class SettingsActivity : AppCompatActivity() {
         setContentView(b.root)
 
         LiquidGlass.enableEdgeToEdge(this, b.root)
+        LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 30f)
         LiquidGlass.attachPressSpring(
-            b.back, b.rowFolder, b.rowFolderReset, b.rowAsk, b.rowClip,
-            b.rowHistory, b.rowMp3, b.rowWifiOnly, b.rowEmbedSubs, b.rowEmbedThumb,
-            b.rowSponsorBlock, b.rowCache, b.rowEngine, b.rowEngineMode, b.rowSpeedTest, b.rowPushLogs, b.rowTelegram, b.rowCheckUpdates, b.btnDonate
+            b.back, b.rowTheme, b.rowPalette, b.rowMotion, b.rowFolder, b.rowFolderReset,
+            b.rowAsk, b.rowClip, b.rowHistory, b.rowParallel, b.rowMp3, b.rowWifiOnly, b.rowEmbedSubs,
+            b.rowEmbedThumb, b.rowSponsorBlock, b.rowCache, b.rowEngine, b.rowEngineMode, b.rowSpeedTest,
+            b.rowTransferInfo, b.rowPushLogs, b.rowTelegram, b.rowCheckUpdates, b.btnDonate,
+            b.btnCopyRip, b.btnCopyCcp
         )
-        // The search field itself must stay sharp: RenderEffect blurs the whole
-        // subtree, including the hint and the text the user is typing.
+        // The search field stays sharp: RenderEffect blurs the whole subtree
+        // (hint + typed query). Glass depth comes from the aurora backdrop.
         LiquidGlass.entranceFadeSlide(b.settingsSearch, 60L)
+        b.settingsSearch.setOnFocusChangeListener { _, hasFocus ->
+            val anim = ObjectAnimator.ofFloat(b.searchGradientRing, "alpha", if (hasFocus) 1f else 0f)
+            anim.duration = 280
+            anim.start()
+            val spin = ObjectAnimator.ofFloat(b.searchGradientRing, "rotation", 0f, 360f)
+            spin.duration = 900
+            if (hasFocus) spin.start()
+        }
 
+        var motionSyncing = false
+        b.switchMotion.setOnCheckedChangeListener { _, isChecked ->
+            if (motionSyncing) return@setOnCheckedChangeListener
+            motionSyncing = true
+            getSharedPreferences("motion", MODE_PRIVATE).edit().putBoolean("reduce", isChecked).apply()
+            render()
+            motionSyncing = false
+        }
         b.rowMotion.setOnClickListener {
             val sp = getSharedPreferences("motion", MODE_PRIVATE)
             sp.edit().putBoolean("reduce", !sp.getBoolean("reduce", false)).apply()
             render()
         }
         b.rowTheme.setOnClickListener { showThemePicker() }
+        b.back.setOnClickListener { finish() }
         b.rowTransferInfo.setOnClickListener {
             val parallel = Prefs.parallelDownloads(this)
             val connections = if (parallel == 1) 16 else (40 / parallel).coerceIn(4, 16)
@@ -68,7 +89,6 @@ class SettingsActivity : AppCompatActivity() {
                 .setMessage(getString(R.string.transfer_details, connections, parallel))
                 .setPositiveButton(android.R.string.ok, null).show()
         }
-        b.back.setOnClickListener { finish() }
         b.rowFolder.setOnClickListener { pickFolder.launch(null) }
         b.rowFolderReset.setOnClickListener {
             Prefs.setTree(this, null, "")
@@ -102,24 +122,28 @@ class SettingsActivity : AppCompatActivity() {
         b.rowEngine.setOnClickListener { showEngineInfo() }
         b.rowPushLogs.visibility = if (LogReporter.isConfigured) View.VISIBLE else View.GONE
         b.rowPushLogs.setOnClickListener { confirmPushLogs() }
-        b.rowTelegram.setOnClickListener {
-            CommunityLinks.openTelegram(this)
-        }
+        b.rowTelegram.setOnClickListener { showTelegramPopup() }
         b.rowCheckUpdates.setOnClickListener { checkUpdates() }
         b.version.setOnClickListener { checkUpdates() }
 
-        b.btnDonate.setOnClickListener { openDonation() }
+        b.btnDonate.setOnClickListener { showDonationPopup() }
         b.btnCopyRip.setOnClickListener { copy("RIP", Support.RIP) }
         b.btnCopyCcp.setOnClickListener { copy("CCP + clé", Support.ccpPretty) }
         b.btnCopyRedot.setOnClickListener { copy("RedotPay UID", Support.REDOTPAY_ID) }
         buildParallelChips()
         b.rowEngineMode.setOnClickListener { showEngineModePicker() }
         b.rowSpeedTest.setOnClickListener { runSpeedTest() }
+        b.rowPalette.setOnClickListener { scrollTo(b.paletteSwatches) }
         renderEngineMode()
         renderSpeedTest()
         renderDonation()
+        buildPaletteSwatches()
         render()
         setupDiscovery()
+    }
+
+    private fun scrollTo(view: View) {
+        b.settingsScroll.post { b.settingsScroll.smoothScrollTo(0, view.top); view.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED) }
     }
 
     private fun setupDiscovery() {
@@ -131,7 +155,6 @@ class SettingsActivity : AppCompatActivity() {
             is android.view.ViewGroup -> (0 until view.childCount).joinToString(" ") { words(view.getChildAt(it)) }
             else -> ""
         }
-        // Snapshot labels, not dynamic On/Off values; search does not change any stored preference.
         val index = children.associateWith { words(it).lowercase(java.util.Locale.ROOT) }
         fun filter(value: String) {
             val tokens = value.trim().lowercase(java.util.Locale.ROOT).split(Regex("\\s+")).filter { it.isNotEmpty() }
@@ -155,7 +178,7 @@ class SettingsActivity : AppCompatActivity() {
                     b.settingsSearch.setText("")
                     (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(b.settingsSearch.windowToken, 0)
                     b.settingsSearch.clearFocus()
-                    b.settingsScroll.post { b.settingsScroll.smoothScrollTo(0, target.top); target.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED) }
+                    scrollTo(target)
                 }
             }
             b.settingsCategories.addView(chip)
@@ -200,26 +223,69 @@ class SettingsActivity : AppCompatActivity() {
             .setNegativeButton(android.R.string.cancel, null).show()
     }
 
-    private fun render() {
-        b.motionValue.setText(if (getSharedPreferences("motion", MODE_PRIVATE).getBoolean("reduce", false)) R.string.motion_on else R.string.motion_off)
+    // ---- Palette picker ----
 
-        b.themeValue.text = themeLabels()[ThemeChoice.values.indexOf(AppTheme.selected(this))]
-        b.folderValue.text = Prefs.destinationLabel(this)
-        switch(b.askIcon, b.askLabel, Prefs.askOnLink(this))
-        switch(b.clipIcon, b.clipLabel, Prefs.watchClipboard(this))
-        switch(b.historyIcon, b.historyLabel, Prefs.keepHistory(this))
-        switch(b.mp3Icon, b.mp3Label, Prefs.mp3Default(this))
-        switch(b.wifiIcon, b.wifiLabel, Prefs.wifiOnly(this))
-        switch(b.subsIcon, b.subsLabel, Prefs.embedSubs(this))
-        switch(b.thumbIcon, b.thumbLabel, Prefs.embedThumbnail(this))
-        switch(b.sponsorIcon, b.sponsorLabel, Prefs.sponsorBlock(this))
-        b.version.text = "Media Grabber v${BuildInfo.version} · vc${BuildInfo.code}"
+    private fun buildPaletteSwatches() {
+        b.paletteSwatches.removeAllViews()
+        val key = PalettePrefs.selected(this).key
+        Palettes.ALL.forEach { p ->
+            val swatch = TextView(this)
+            swatch.text = p.name
+            swatch.textSize = 11f
+            swatch.gravity = android.view.Gravity.CENTER
+            swatch.setPadding((14 * resources.displayMetrics.density).toInt(), (9 * resources.displayMetrics.density).toInt(), (14 * resources.displayMetrics.density).toInt(), (9 * resources.displayMetrics.density).toInt())
+            val lp = LinearLayout.LayoutParams(0, (38 * resources.displayMetrics.density).toInt(), 1f)
+            lp.marginEnd = (5 * resources.displayMetrics.density).toInt()
+            swatch.layoutParams = lp
+            val selected = p.key == key
+            swatch.setTextColor(getColor(if (selected) R.color.cta_text else R.color.text))
+            val bg = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(p.gradientStart, p.gradientEnd)
+            )
+            bg.cornerRadius = 19 * resources.displayMetrics.density
+            swatch.background = bg
+            LiquidGlass.attachPressSpring(swatch)
+            swatch.setOnClickListener {
+                PalettePrefs.setSelected(this, p.key)
+                buildPaletteSwatches()
+                toast("Accent: ${p.name}")
+            }
+            b.paletteSwatches.addView(swatch)
+        }
     }
 
-    private fun switch(icon: ImageView, label: TextView, on: Boolean) {
-        icon.setImageResource(if (on) R.drawable.ic_radio_on else R.drawable.ic_radio_off)
-        label.text = if (on) "On" else "Off"
-        label.setTextColor(getColor(if (on) R.color.accent2 else R.color.muted))
+    private fun render() {
+        val reduceMotion = getSharedPreferences("motion", MODE_PRIVATE).getBoolean("reduce", false)
+        b.motionValue.setText(if (reduceMotion) R.string.motion_on else R.string.motion_off)
+        b.switchMotion.isChecked = reduceMotion
+        b.themeValue.text = themeLabels()[ThemeChoice.values.indexOf(AppTheme.selected(this))]
+        b.folderValue.text = Prefs.destinationLabel(this)
+        applyToggle(b.rowAsk, R.drawable.ic_link, Prefs.askOnLink(this))
+        applyToggle(b.rowClip, R.drawable.ic_paste, Prefs.watchClipboard(this))
+        applyToggle(b.rowHistory, R.drawable.ic_history, Prefs.keepHistory(this))
+        applyToggle(b.rowMp3, R.drawable.ic_music, Prefs.mp3Default(this))
+        applyToggle(b.rowWifiOnly, R.drawable.ic_wifi, Prefs.wifiOnly(this))
+        applyToggle(b.rowEmbedSubs, R.drawable.ic_subs, Prefs.embedSubs(this))
+        applyToggle(b.rowEmbedThumb, R.drawable.ic_image, Prefs.embedThumbnail(this))
+        applyToggle(b.rowSponsorBlock, R.drawable.ic_shield, Prefs.sponsorBlock(this))
+        b.version.text = "Media Grabber v${BuildInfo.version} · vc${BuildInfo.code}"
+        b.paletteName.text = PalettePrefs.selected(this).name
+    }
+
+    /** Animated on/off switcher: the row owns the tap, the switch mirrors the state. */
+    private fun applyToggle(root: View, icon: Int, on: Boolean) {
+        val sw = root.findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.rowSwitch)
+        val label = root.findViewById<TextView>(R.id.rowTitle)
+        sw.isChecked = on
+        // accent2 is theme-resolved and AA-safe in both modes (see Palette.kt / AppColors).
+        val onTint = AppColors.currentAccent2()
+        label.setTextColor(if (on) onTint else getColor(R.color.text))
+        val ic = root.findViewById<ImageView>(R.id.rowIcon)
+        ic.setImageResource(icon)
+        ic.imageTintList = android.content.res.ColorStateList.valueOf(
+            if (on) onTint else getColor(R.color.muted)
+        )
     }
 
     private fun buildParallelChips() {
@@ -265,6 +331,45 @@ class SettingsActivity : AppCompatActivity() {
         b.ccpValue.text = Support.ccpPretty
         b.redotRow.visibility = if (Support.hasRedot) View.VISIBLE else View.GONE
         b.redotValue.text = Support.REDOTPAY_ID
+    }
+
+    /** Designed donation popup card that lights up the credentials. */
+    private fun showDonationPopup() {
+        val view = layoutInflater.inflate(R.layout.dialog_donation_card, null)
+        val dlg = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setView(view)
+            .setCancelable(true)
+            .create()
+        (view.findViewById<TextView>(R.id.btnDonationView)).setOnClickListener {
+            dlg.dismiss()
+            scrollTo(b.ripRow)
+            toast("Donation details are shown below")
+        }
+        (view.findViewById<TextView>(R.id.btnDonationClose)).setOnClickListener { dlg.dismiss() }
+        dlg.show()
+    }
+
+    /** Designed Telegram community popup card. */
+    private fun showTelegramPopup() {
+        val view = layoutInflater.inflate(R.layout.dialog_telegram_card, null)
+        val dlg = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setView(view)
+            .setCancelable(true)
+            .create()
+        (view.findViewById<TextView>(R.id.btnTelegramJoin)).setOnClickListener {
+            dlg.dismiss()
+            CommunityLinks.openTelegram(this)
+            Prefs.setTelegramPromptDismissed(this, true)
+        }
+        (view.findViewById<TextView>(R.id.btnTelegramNever)).setOnClickListener {
+            dlg.dismiss()
+            Prefs.setTelegramPromptDismissed(this, true)
+            toast("Telegram invite won't appear again")
+        }
+        if (Prefs.telegramPromptDismissed(this)) {
+            view.findViewById<TextView>(R.id.btnTelegramNever).text = getString(R.string.telegram_never_ask)
+        }
+        dlg.show()
     }
 
     private fun copy(label: String, value: String) {
@@ -391,4 +496,12 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+
+    private fun human(bps: Long): String {
+        if (bps <= 0) return "0"
+        val units = arrayOf("B/s", "KB/s", "MB/s", "GB/s")
+        var v = bps.toDouble(); var i = 0
+        while (v >= 1024 && i < units.lastIndex) { v /= 1024; i++ }
+        return "%.1f ${units[i]}".format(v)
+    }
 }

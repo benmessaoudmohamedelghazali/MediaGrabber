@@ -129,4 +129,10 @@
     <string name="status_ready">جاهز للتحميل</string>
     <string name="status_detecting">جارٍ تحليل الرابط…</string>
     <string name="status_error">الصق رابط http(s) صالح</string>
+    <string name="palette_title">لون التمييز</string>
+    <string name="palette_subtitle">اضغط على لون لتغيير المظهر فورًا — ينتقل التطبيق بالكامل إلى اللون الجديد.</string>
+    <string name="setting_icon_cd">إعداد</string>
+    <string name="donate_title">ادعم Media Grabber</string>
+    <string name="donate_message">Media Grabber مجاني — بدون إعلانات، بدون تتبع، وبدون نسخة مدفوعة. إذا كان التطبيق مفيدًا لك، فإن دعمك يساعد على استمراره.</string>
+    <string name="donate_view_credentials">عرض تفاصيل الدعم</string>
 </resources>

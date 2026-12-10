@@ -1,8 +1,15 @@
 # Changelog
 
-## Unreleased — v3.9.2 (backlog: blur regression audit)
-- Backdrop blur is now contract-bound: `LiquidGlass.applyBackdropBlur` refuses any view that hosts text or icons and logs instead of smearing content. New `scripts/liquid_glass_test.py` fails CI if a text-bearing binding is passed.
+## Unreleased — v3.9.2 (blur audit + design refresh, code 52)
+- Backdrop blur is contract-bound: `LiquidGlass.applyBackdropBlur` refuses any view that hosts text or icons and logs instead of smearing content. `scripts/liquid_glass_test.py` fails CI if a text-bearing binding is passed.
 - Removed RenderEffect from the Settings search field, the Pick Video/Audio/Photos tabs, the Pick poster card and the Gallery nav capsule (v3.9.1 fixed only Home).
+- Design refresh folded in from the `feat(ui)` branch, with the build blockers repaired before merge:
+  - six live accent palettes with animated 420 ms transitions, now shipping **separate light-theme pairs** so every accent clears WCAG AA on both backgrounds (`scripts/palette_contrast_test.py` enforces it);
+  - glass Settings screen: rotating-gradient search bar, palette picker, animated switch rows, restored transfer-engine row, per-setting icons actually wired;
+  - fluid nav drag gesture, now motion-gated (reduced motion / low-RAM / battery-saver) and no longer translating the whole capsule off-screen;
+  - designed Telegram-join and donation cards, new launcher mark, dedicated notification icon, standalone `docs/preview/settings.html`;
+  - browser section swipes now switch tabs instead of being swallowed by the WebView.
+- `AppColors` listeners are unregistered on `onDestroy` and its animators are cancelled, so rotating the app no longer leaks the Activity.
 - Repository hygiene: stopped tracking `.DS_Store` files and `scripts/__pycache__`; ignore rules added.
 - Device validation matrix from `docs/device-validation-matrix.md` is still outstanding — v3.9.2 is not a release candidate until it is executed.
 
