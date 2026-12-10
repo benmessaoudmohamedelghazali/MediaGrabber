@@ -49,8 +49,8 @@ class SettingsActivity : AppCompatActivity() {
         LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 30f)
         LiquidGlass.attachPressSpring(
             b.back, b.rowTheme, b.rowPalette, b.rowMotion, b.rowFolder, b.rowFolderReset,
-            b.rowAsk, b.rowClip, b.rowHistory, b.rowParallel, b.rowMp3, b.rowWifiOnly, b.rowEmbedSubs,
-            b.rowEmbedThumb, b.rowSponsorBlock, b.rowCache, b.rowEngine, b.rowEngineMode, b.rowSpeedTest,
+            b.rowAsk.root, b.rowClip.root, b.rowHistory.root, b.rowParallel, b.rowMp3.root, b.rowWifiOnly.root, b.rowEmbedSubs.root,
+            b.rowEmbedThumb.root, b.rowSponsorBlock.root, b.rowCache, b.rowEngine, b.rowEngineMode, b.rowSpeedTest,
             b.rowTransferInfo, b.rowPushLogs, b.rowTelegram, b.rowCheckUpdates, b.btnDonate,
             b.btnCopyRip, b.btnCopyCcp
         )
@@ -95,8 +95,8 @@ class SettingsActivity : AppCompatActivity() {
             render()
             toast("Back to Gallery")
         }
-        b.rowAsk.setOnClickListener { Prefs.setAskOnLink(this, !Prefs.askOnLink(this)); render() }
-        b.rowClip.setOnClickListener {
+        b.rowAsk.root.setOnClickListener { Prefs.setAskOnLink(this, !Prefs.askOnLink(this)); render() }
+        b.rowClip.root.setOnClickListener {
             Prefs.setWatchClipboard(this, !Prefs.watchClipboard(this)).also {
                 if (!Prefs.watchClipboard(this)) {
                     ClipWatch.stop(this)
@@ -105,12 +105,12 @@ class SettingsActivity : AppCompatActivity() {
             }
             render()
         }
-        b.rowHistory.setOnClickListener { Prefs.setKeepHistory(this, !Prefs.keepHistory(this)); render() }
-        b.rowMp3.setOnClickListener { Prefs.setMp3Default(this, !Prefs.mp3Default(this)); render() }
-        b.rowWifiOnly.setOnClickListener { Prefs.setWifiOnly(this, !Prefs.wifiOnly(this)); render() }
-        b.rowEmbedSubs.setOnClickListener { Prefs.setEmbedSubs(this, !Prefs.embedSubs(this)); render() }
-        b.rowEmbedThumb.setOnClickListener { Prefs.setEmbedThumbnail(this, !Prefs.embedThumbnail(this)); render() }
-        b.rowSponsorBlock.setOnClickListener { Prefs.setSponsorBlock(this, !Prefs.sponsorBlock(this)); render() }
+        b.rowHistory.root.setOnClickListener { Prefs.setKeepHistory(this, !Prefs.keepHistory(this)); render() }
+        b.rowMp3.root.setOnClickListener { Prefs.setMp3Default(this, !Prefs.mp3Default(this)); render() }
+        b.rowWifiOnly.root.setOnClickListener { Prefs.setWifiOnly(this, !Prefs.wifiOnly(this)); render() }
+        b.rowEmbedSubs.root.setOnClickListener { Prefs.setEmbedSubs(this, !Prefs.embedSubs(this)); render() }
+        b.rowEmbedThumb.root.setOnClickListener { Prefs.setEmbedThumbnail(this, !Prefs.embedThumbnail(this)); render() }
+        b.rowSponsorBlock.root.setOnClickListener { Prefs.setSponsorBlock(this, !Prefs.sponsorBlock(this)); render() }
 
         b.rowCache.setOnClickListener {
             InfoCache.clear(this)
@@ -274,14 +274,14 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     /** Animated on/off switcher: the row owns the tap, the switch mirrors the state. */
-    private fun applyToggle(root: View, icon: Int, on: Boolean) {
-        val sw = root.findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.rowSwitch)
-        val label = root.findViewById<TextView>(R.id.rowTitle)
+    private fun applyToggle(row: com.mediahub.grabber.databinding.ItemToggleBinding, icon: Int, on: Boolean) {
+        val sw = row.rowSwitch
+        val label = row.rowTitle
         sw.isChecked = on
         // accent2 is theme-resolved and AA-safe in both modes (see Palette.kt / AppColors).
         val onTint = AppColors.currentAccent2()
         label.setTextColor(if (on) onTint else getColor(R.color.text))
-        val ic = root.findViewById<ImageView>(R.id.rowIcon)
+        val ic = row.rowIcon
         ic.setImageResource(icon)
         ic.imageTintList = android.content.res.ColorStateList.valueOf(
             if (on) onTint else getColor(R.color.muted)
