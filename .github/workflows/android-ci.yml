@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -63,6 +64,20 @@ jobs:
             exit "$status"
           fi
           python3 scripts/test_summary.py app/build/test-results/testDebugUnitTest
+      - name: Report JVM/compile failure on the PR
+        if: failure() && github.event.pull_request.number != null
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo '### 🔴 android-build diagnostics'
+            echo 'The job log host is not reachable from some tooling, so the tail is mirrored here.'
+            echo '```'
+            tail -40 "$RUNNER_TEMP/jvm.log" 2>/dev/null || echo 'no jvm.log captured'
+            echo '```'
+          } > "$RUNNER_TEMP/diag.md"
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file "$RUNNER_TEMP/diag.md"
+
       - name: Scan resolved Maven dependencies
         run: |
           ./gradlew :app:securityDependencyInventory --no-daemon
