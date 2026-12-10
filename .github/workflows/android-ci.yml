@@ -51,10 +51,12 @@ jobs:
           if [ "$status" -ne 0 ]; then
             # Surface compiler/test errors as annotations: the job log is not always
             # reachable from tooling, but check-run annotations always are.
-            grep -E "^e: |error:|FAILED|Execution failed|Caused by" "$RUNNER_TEMP/jvm.log" \
-              | head -25 | while IFS= read -r line; do
-                  echo "::error title=JVM::$(printf '%s' "$line" | tr -d '%' | cut -c1-800)"
-                done
+            grep -E "^e: |error:|FAILED|FAILURE|What went wrong|Caused by|Could not|Unresolved|> Task .*FAILED" \
+              <(tail -200 "$RUNNER_TEMP/jvm.log") > "$RUNNER_TEMP/errs.txt" || true
+            if [ ! -s "$RUNNER_TEMP/errs.txt" ]; then tail -25 "$RUNNER_TEMP/jvm.log" > "$RUNNER_TEMP/errs.txt"; fi
+            head -25 "$RUNNER_TEMP/errs.txt" | while IFS= read -r line; do
+              echo "::error title=JVM::$(printf '%s' "$line" | tr -d '%' | cut -c1-800)"
+            done
             exit "$status"
           fi
           python3 scripts/test_summary.py app/build/test-results/testDebugUnitTest
