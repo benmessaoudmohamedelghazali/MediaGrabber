@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Donation credential "light up" pulse: scales + fades the glow ring. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android" android:constantPadding="true">
+    <item android:drawable="@drawable/bg_donate_glow" android:state_pressed="true" />
+    <item android:drawable="@drawable/bg_donate_glow" />
+</selector>

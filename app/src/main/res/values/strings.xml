@@ -122,6 +122,13 @@ Media saved by this app will appear here. Try another filter if you already have
     <string name="settings_subtitle">Search by name, or jump to a category.</string>
     <string name="settings_no_results">No matching settings. Try folder, Wi-Fi, MP3 or updates.</string>
     <string name="settings_appearance">Appearance</string>
+    <string name="appearance_heading">Appearance</string>
+    <string name="palette_title">App accent color</string>
+    <string name="palette_subtitle">Tap a swatch to switch instantly — the whole app glides to the new color.</string>
+    <string name="setting_icon_cd">Setting</string>
+    <string name="donate_title">Support Media Grabber</string>
+    <string name="donate_message">Media Grabber is free — no ads, no tracking, no premium. If it helps you, support keeps it building.</string>
+    <string name="donate_view_credentials">View donation details</string>
     <string name="settings_downloads">Downloads</string>
     <string name="settings_engine">Engine &amp; storage</string>
     <string name="settings_help">Help &amp; updates</string>

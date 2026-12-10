@@ -55,7 +55,10 @@ class TabSwipe(private val root: View, private val enabled: () -> Boolean = { tr
     }
     private fun blocked(view: View, rawX: Float, rawY: Float): Boolean {
         if (!hit(view,rawX,rawY)) return false
-        if (view is WebView || view is EditText || view is HorizontalScrollView || view is SeekBar) return true
+        // WebView is intentionally NOT blocked: horizontal swipes on the browser
+        // switch tabs, while vertical scrolling still passes through because
+        // TabSwipe only captures horizontal-dominant gestures.
+        if (view is EditText || view is HorizontalScrollView || view is SeekBar) return true
         if (view is ViewGroup) for (i in view.childCount-1 downTo 0) {
             val v=view.getChildAt(i)
             if (v.visibility==View.VISIBLE && hit(v,rawX,rawY)) return blocked(v,rawX,rawY)

@@ -13,6 +13,7 @@ import android.view.animation.OvershootInterpolator
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import kotlin.math.roundToInt
 
 /**
  * Liquid Glass Design System Helpers.
@@ -119,5 +120,68 @@ object LiquidGlass {
             .setDuration(180L)
             .setInterpolator(DecelerateInterpolator(1.5f))
             .start()
+    }
+}
+
+/**
+ * Fluid, finger-following glass navigation bar (Apple liquid-glass style).
+ *
+ * The bottom pill translates smoothly with the finger while dragging, then
+ * springs back to rest and "drops" onto the nearest section — so the motion
+ * always follows the swipe direction. A tap (no drag) is left untouched so the
+ * normal press-spring + click handling still works.
+ */
+class LiquidNavBar(
+    private val container: View,
+    private val tabs: List<View>,
+    private val onStep: (Int) -> Unit
+) {
+    private var startX = 0f
+    private var dragging = false
+    private var offsetX = 0f
+    private var current = 0
+    private val tabWidth: Float get() = (container.width.coerceAtLeast(1) / tabs.size.coerceAtLeast(1)).toFloat()
+    private val maxOffset: Float get() = tabWidth * 1.4f
+
+    fun setCurrent(index: Int) { current = index.coerceIn(0, tabs.size - 1) }
+
+    @SuppressLint("ClickableViewAccessibility")
+    fun attach() {
+        container.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    startX = event.rawX
+                    offsetX = 0f
+                    dragging = false
+                    v.animate().cancel()
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - startX
+                    if (!dragging && kotlin.math.abs(dx) > 10f) dragging = true
+                    offsetX = dx.coerceIn(-maxOffset, maxOffset)
+                    v.translationX = offsetX
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val wasDragging = dragging
+                    if (dragging) {
+                        // Dragging right pulls the next section in; dragging left
+                        // pulls the previous one. Snap to the section reached.
+                        val steps = (offsetX / tabWidth).roundToInt()
+                        val target = (current + steps).coerceIn(0, tabs.size - 1)
+                        v.animate()
+                            .translationX(0f)
+                            .setDuration(280L)
+                            .setInterpolator(OvershootInterpolator(1.5f))
+                            .start()
+                        offsetX = 0f
+                        dragging = false
+                        if (target != current) onStep(target)
+                    }
+                    dragging = false
+                    return wasDragging
+                }
+            }
+            dragging
+        }
     }
 }
