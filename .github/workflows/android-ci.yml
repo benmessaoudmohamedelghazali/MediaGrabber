@@ -45,7 +45,18 @@ jobs:
         run: ./build.sh --rust-only
       - name: Run JVM unit tests
         run: |
-          ./gradlew :app:testDebugUnitTest --no-daemon
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest --no-daemon 2>&1 | tee "$RUNNER_TEMP/jvm.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            # Surface compiler/test errors as annotations: the job log is not always
+            # reachable from tooling, but check-run annotations always are.
+            grep -E "^e: |error:|FAILED|Execution failed|Caused by" "$RUNNER_TEMP/jvm.log" \
+              | head -25 | while IFS= read -r line; do
+                  echo "::error title=JVM::$(printf '%s' "$line" | tr -d '%' | cut -c1-800)"
+                done
+            exit "$status"
+          fi
           python3 scripts/test_summary.py app/build/test-results/testDebugUnitTest
       - name: Scan resolved Maven dependencies
         run: |
