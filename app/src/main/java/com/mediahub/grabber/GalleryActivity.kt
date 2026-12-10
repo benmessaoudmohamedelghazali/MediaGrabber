@@ -132,7 +132,9 @@ class GalleryActivity : AppCompatActivity() {
         val navigation = LinearLayout(this).apply {
             setBackgroundResource(R.drawable.bg_glass_nav)
             setPadding(dp(4), dp(4), dp(4), dp(4))
-            (this as? android.view.View)?.let { LiquidGlass.applyBackdropBlur(it, 24f) }
+            // No RenderEffect on the capsule: it carries the nav icons and labels,
+            // and Gallery has no ambient backdrop to blur (flat @color/bg root).
+            // Same class of defect PR #14 fixed on Home; guarded by liquid_glass_test.
         }
         listOf(R.string.nav_grab, R.string.nav_browse, R.string.nav_gallery, R.string.nav_downloads).forEachIndexed { index, label ->
             navigation.addView(button(getString(label)) { navigate(TabNavigation.order[index]) }.apply {

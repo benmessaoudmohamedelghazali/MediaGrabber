@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Media Grabber — Settings redesign</title>
+<style>
+  /* ============================================================
+     Design tokens (mirror app/src/main/res/values + values-night)
+     8pt grid, WCAG AA+, physics-based motion curves.
+     ============================================================ */
+  :root {
+    --bg: #F5F5F7;
+    --surface: #FFFFFF;
+    --glass-fill: #FFFFFF;
+    --glass-fill-elevated: #F9F9FB;
+    --glass-fill-active: #FFF0EE;
+    --glass-stroke-bright: #D1D1D6;
+    --glass-stroke-dim: #E5E5EA;
+    --glass-stroke-active: var(--accent);
+    --accent: #E0392B;
+    --accent-deep: #A82020;
+    --accent2: #FF6B5E;
+    --brand-start: #E0392B;
+    --brand-end: #FF6B5E;
+    --success: #1E9E6A;
+    --info: #1F6FEB;
+    --danger: #D63030;
+    --text: #1C1C1E;
+    --muted: #636366;
+    --text-disabled: #9A9AA0;
+    --pill: #E5E5EA;
+    --divider: #E5E5EA;
+    --scrim: rgba(0,0,0,.4);
+    --glass-highlight: rgba(255,255,255,.9);
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s7:32px;
+    --r-chip:10px; --r-pill:12px; --r-cta:16px; --r-card:20px;
+    --elev-1:2px; --elev-2:6px; --elev-3:12px;
+    --shadow-card: 0 1px 2px rgba(0,0,0,.05), 0 10px 28px rgba(0,0,0,.07);
+    --shadow-nav: 0 8px 30px rgba(0,0,0,.14);
+    --shadow-cta: 0 6px 16px color-mix(in srgb, var(--accent) 34%, transparent);
+    --ease: cubic-bezier(.32,.72,.3,1);
+    --spring: cubic-bezier(.34,1.56,.64,1);
+  }
+  [data-theme="dark"] {
+    --bg: #0B0B0E;
+    --surface: #161618;
+    --glass-fill: #1C1C1F;
+    --glass-fill-elevated: #242428;
+    --glass-fill-active: #2C2C30;
+    --glass-stroke-bright: #3A3A3F;
+    --glass-stroke-dim: #2A2A2F;
+    --accent: #FF453A;
+    --accent-deep: #D63030;
+    --accent2: #FF6B5E;
+    --brand-start: #FF453A;
+    --brand-end: #FF8066;
+    --success: #34D399;
+    --info: #60A5FA;
+    --danger: #FF453A;
+    --text: #F2F2F5;
+    --muted: #9A9AA0;
+    --pill: #2A2A2F;
+    --divider: #2A2A2F;
+    --glass-highlight: rgba(255,255,255,.08);
+    --shadow-card: 0 1px 2px rgba(0,0,0,.4), 0 12px 32px rgba(0,0,0,.5);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 400 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background .4s var(--ease), color .4s var(--ease);
+  }
+  /* ---- phone frame ---- */
+  .stage { display: flex; gap: 48px; align-items: flex-start; justify-content: center; padding: 32px 20px 64px; flex-wrap: wrap; }
+  .phone {
+    width: 390px; max-width: 100%; border-radius: 46px; padding: 12px;
+    background: #050507; box-shadow: 0 40px 80px rgba(0,0,0,.28); position: relative;
+  }
+  .screen {
+    position: relative; overflow: hidden; border-radius: 36px; height: 780px;
+    background: var(--bg); display: flex; flex-direction: column;
+    transition: background .4s var(--ease);
+  }
+  /* aurora backdrop (the blurry-bar fix: blur sits behind everything, not on the bar) */
+  .aurora {
+    position: absolute; inset: -40px; z-index: 0; filter: blur(46px) saturate(1.4);
+    background:
+      radial-gradient(60% 40% at 80% 8%, color-mix(in srgb, var(--accent2) 46%, transparent), transparent 70%),
+      radial-gradient(50% 40% at 12% 22%, color-mix(in srgb, var(--accent) 40%, transparent), transparent 70%);
+    opacity: .55; transition: background .6s var(--ease);
+  }
+  .scroll { position: relative; z-index: 1; flex: 1; overflow-y: auto; overflow-x: hidden; padding: 0 16px 36px; scroll-behavior: smooth; }
+  .scroll::-webkit-scrollbar { width: 0; }
+
+  /* ---- header ---- */
+  .header { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; position: relative; z-index: 2; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; border: none; background: transparent; color: var(--text); cursor: pointer; }
+  .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hdr-title { font-size: 16px; font-weight: 700; }
+
+  .discovery { padding: 4px 0 10px; }
+  .discovery h1 { margin: 0; font-size: 27px; font-weight: 800; letter-spacing: -.02em; }
+  .discovery p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+
+  /* ---- glass search bar with rotating gradient ring ---- */
+  .search {
+    display: flex; align-items: center; gap: 8px; height: 48px; margin-top: 12px;
+    padding: 0 12px 0 10px; border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--glass-fill) 86%, transparent);
+    border: 1px solid var(--glass-stroke-bright);
+    box-shadow: var(--shadow-card); backdrop-filter: blur(22px) saturate(1.4);
+    transition: border-color .3s var(--ease), box-shadow .3s var(--ease);
+  }
+  .search:focus-within { border-color: color-mix(in srgb, var(--accent) 60%, var(--glass-stroke-bright)); }
+  .search-ring { position: relative; width: 34px; height: 34px; display: grid; place-items: center; }
+  .ring-grad {
+    position: absolute; inset: 0; border-radius: 50%; opacity: 0; pointer-events: none;
+    background: conic-gradient(from 0deg, var(--brand-start), var(--brand-end), var(--accent2), var(--brand-start));
+    transition: opacity .28s var(--ease);
+  }
+  .search:focus-within .ring-grad { opacity: .9; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .ring-grad::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--glass-fill); }
+  .search svg { position: relative; z-index: 1; color: var(--muted); }
+  .search:focus-within svg { color: var(--accent); }
+  .search input { flex: 1; border: none; outline: none; background: transparent; font: inherit; color: var(--text); }
+  .search input::placeholder { color: var(--muted); }
+
+  .cats { display: flex; gap: 8px; overflow-x: auto; margin-top: 12px; padding-bottom: 4px; }
+  .cats::-webkit-scrollbar { height: 0; }
+  .chip {
+    flex: none; padding: 8px 16px; min-height: 48px; border-radius: var(--r-pill);
+    background: var(--pill); color: var(--accent); font-size: 13px; font-weight: 700;
+    display: grid; place-items: center; cursor: pointer; border: none;
+    transition: transform .2s var(--spring), background .2s var(--ease);
+  }
+  .chip:active { transform: scale(.94); }
+  .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---- sections ---- */
+  .sec-label { font-size: 11px; font-weight: 800; letter-spacing: .08em; color: var(--muted); margin: 26px 4px 10px; }
+  .card {
+    border-radius: var(--r-card); padding: 16px; margin-bottom: 12px;
+    background: color-mix(in srgb, var(--glass-fill) 88%, transparent);
+    border: 1px solid var(--glass-stroke-bright); box-shadow: var(--shadow-card);
+    backdrop-filter: blur(18px) saturate(1.3);
+    transition: transform .18s var(--spring), background .4s var(--ease), border-color .4s var(--ease);
+  }
+  .card.tap { cursor: pointer; }
+  .card.tap:active { transform: scale(.985); }
+  .card.tap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .row { display: flex; align-items: center; gap: 14px; }
+  .row .ic { width: 24px; height: 24px; color: var(--muted); flex: none; }
+  .row .grow { flex: 1; }
+  .row .title { font-size: 15px; font-weight: 700; }
+  .row .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .chev { color: var(--muted); font-size: 11px; font-weight: 700; }
+  .value { color: var(--accent); font-size: 13px; font-weight: 700; }
+
+  /* palette swatches */
+  .swatches { display: flex; gap: 5px; margin-top: 12px; }
+  .swatch {
+    flex: 1; height: 38px; border-radius: 19px; border: none; cursor: pointer;
+    color: var(--text); font-size: 11px; font-weight: 700; display: grid; place-items: center;
+    transition: transform .2s var(--spring);
+  }
+  .swatch:active { transform: scale(.92); }
+  .swatch.active { color: #fff; box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent); }
+
+  /* animated switch */
+  .switch {
+    width: 48px; height: 28px; border-radius: 14px; border: none; cursor: pointer; flex: none;
+    background: var(--glass-stroke-bright); position: relative; padding: 0;
+    transition: background .32s var(--ease);
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--surface); box-shadow: 0 2px 6px rgba(0,0,0,.25);
+    transition: transform .32s var(--spring), background .32s var(--ease);
+  }
+  .switch[aria-checked="true"] { background: var(--accent); }
+  .switch[aria-checked="true"]::after { transform: translateX(20px); background: #fff; }
+  .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* CTA + pills */
+  .cta {
+    height: 48px; border-radius: var(--r-cta); border: none; cursor: pointer; font-weight: 700; font-size: 14px;
+    color: #fff; background: linear-gradient(135deg, var(--brand-start), var(--brand-end));
+    box-shadow: var(--shadow-cta); width: 100%; margin-top: 14px;
+    transition: transform .2s var(--spring);
+  }
+  .cta:active { transform: scale(.97); }
+  .cta.soft { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); box-shadow: none; }
+  .pill-btn {
+    border: none; cursor: pointer; background: var(--pill); color: var(--accent2);
+    font-size: 11px; font-weight: 700; padding: 7px 12px; border-radius: var(--r-pill);
+  }
+  .pill-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .cred {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--glass-fill-elevated); border: 1px solid var(--glass-stroke-bright);
+    border-radius: var(--r-pill); padding: 10px 12px; margin-top: 8px;
+  }
+  .cred .k { font-size: 9px; font-weight: 800; letter-spacing: .05em; color: var(--muted); text-transform: uppercase; }
+  .cred .v { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .brand { text-align: center; color: var(--muted); font-size: 11px; margin-top: 26px; }
+
+  /* ---- popup overlay ---- */
+  .overlay {
+    position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; padding: 24px;
+    background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .25s var(--ease);
+  }
+  .overlay.open { opacity: 1; pointer-events: auto; }
+  .pop {
+    width: 100%; border-radius: var(--r-card); padding: 22px; text-align: center;
+    background: color-mix(in srgb, var(--glass-fill) 92%, transparent);
+    border: 1px solid var(--glass-stroke-bright); box-shadow: var(--shadow-nav);
+    backdrop-filter: blur(28px) saturate(1.5);
+    transform: scale(.9) translateY(8px); transition: transform .3s var(--spring);
+  }
+  .overlay.open .pop { transform: scale(1) translateY(0); }
+  .pop .badge {
+    width: 52px; height: 52px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--brand-start), var(--brand-end)); color: #fff;
+  }
+  .pop h3 { margin: 14px 0 0; font-size: 17px; font-weight: 800; }
+  .pop p { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+  .pop .actions { display: flex; gap: 8px; margin-top: 18px; }
+  .pop .actions button { flex: 1; height: 48px; border-radius: var(--r-pill); border: none; cursor: pointer; font-weight: 700; font-size: 13px; }
+  .pop .primary { color: #fff; background: linear-gradient(135deg, var(--brand-start), var(--brand-end)); box-shadow: var(--shadow-cta); }
+  .pop .ghost { color: var(--accent); background: var(--pill); }
+
+  .legend { max-width: 320px; }
+  .legend h2 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; margin: 0 0 6px; }
+  .legend p { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
+  .legend ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  .legend li { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; }
+  .legend li b { color: var(--text); }
+  .legend li span { color: var(--muted); }
+  .swatches.row-inline { display: flex; gap: 6px; margin-top: 8px; }
+
+  @media (max-width: 460px) { .legend { display: none; } .stage { padding-top: 12px; } }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="legend">
+    <h2>Settings — redesigned</h2>
+    <p>Live palette switching, glass search with a rotating gradient ring, animated color-state switches, and designed Telegram + donation cards.</p>
+    <ul>
+      <li><b>App accent</b><br><span>Tap a swatch — the whole screen glides to the new color.</span></li>
+      <li><b>Glass search</b><br><span>Focus the field to see the circular gradient spin on the icon.</span></li>
+      <li><b>Color switches</b><br><span>Each toggle springs and shifts its color state.</span></li>
+      <li><b>Cards</b><br><span>Join Telegram and Support cards pop with physics.</span></li>
+    </ul>
+    <div class="swatches row-inline" id="legendSwatches"></div>
+  </div>
+
+  <div class="phone">
+    <div class="screen">
+      <div class="aurora"></div>
+      <div class="header">
+        <button class="icon-btn" aria-label="Back">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="hdr-title">Settings</div>
+      </div>
+
+      <div class="scroll" id="scroll">
+        <div class="discovery">
+          <h1>Make it yours</h1>
+          <p>Search by name, or jump to a category.</p>
+
+          <div class="search" id="search">
+            <div class="search-ring">
+              <div class="ring-grad"></div>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            </div>
+            <input id="searchInput" type="text" placeholder="Find a setting…" aria-label="Find a setting" />
+          </div>
+
+          <div class="cats">
+            <button class="chip">Appearance</button>
+            <button class="chip">Downloads</button>
+            <button class="chip">Engine</button>
+            <button class="chip">Help</button>
+          </div>
+        </div>
+
+        <div class="sec-label">Appearance</div>
+
+        <div class="card tap">
+          <div class="row">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>
+            <div class="grow"><div class="title">Theme</div><div class="sub">System · Light · Dark</div></div>
+            <span class="value">System</span><span class="chev">›</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 4.6L19 8l-3.6 3.4L16.4 16 12 13l-4.4 3L8.6 11.4 5 8l4.8-.4z"/></svg>
+            <div class="grow"><div class="title">App accent color</div><div class="sub" id="paletteSub">Tap a swatch to switch instantly.</div></div>
+            <span class="value" id="paletteName">Crimson</span>
+          </div>
+          <div class="swatches" id="swatches"></div>
+        </div>
+
+        <div class="card tap">
+          <div class="row">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 9 9"/><path d="M3 12h4M3 12l2-2"/></svg>
+            <div class="grow"><div class="title">Reduce motion</div><div class="sub" id="motionSub">Off · subtle transitions</div></div>
+            <button class="switch" id="motionSwitch" role="switch" aria-checked="false" aria-label="Reduce motion"></button>
+          </div>
+        </div>
+
+        <div class="sec-label">Downloads</div>
+
+        <div class="card tap">
+          <div class="row">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8 9h8M8 12h8M8 15h5"/></svg>
+            <div class="grow"><div class="title">Download folder</div><div class="sub">Gallery › MediaGrabber</div></div>
+            <span class="chev">›</span>
+          </div>
+        </div>
+
+        <div class="sec-label">Behaviour</div>
+
+        <div class="card tap"><div class="row"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg><div class="grow"><div class="title">Ask before grabbing a link</div></div><button class="switch" role="switch" aria-checked="false" aria-label="Ask before grabbing"></button></div></div>
+        <div class="card tap"><div class="row"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v12H4z"/><path d="M8 6V4h8v2"/></svg><div class="grow"><div class="title">Auto-detect clipboard links</div></div><button class="switch" role="switch" aria-checked="true" aria-label="Auto-detect clipboard"></button></div></div>
+        <div class="card tap"><div class="row"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><div class="grow"><div class="title">Keep download history</div></div><button class="switch" role="switch" aria-checked="true" aria-label="Keep history"></button></div></div>
+        <div class="card tap"><div class="row"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11M12 3l-4 4M12 3l4 4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg><div class="grow"><div class="title">Wi-Fi only downloads</div></div><button class="switch" role="switch" aria-checked="false" aria-label="Wi-Fi only"></button></div></div>
+        <div class="card tap"><div class="row"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v10H4z"/><path d="M2 19h20"/></svg><div class="grow"><div class="title">Skip sponsor segments</div></div><button class="switch" role="switch" aria-checked="true" aria-label="Skip sponsor segments"></button></div></div>
+
+        <div class="sec-label">Support</div>
+
+        <div class="card">
+          <div class="row">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent2)"><path d="M12 20.3l-1.1-1C6.2 14.9 3.5 12.3 3.5 9.1A3.6 3.6 0 0 1 7.1 5.5c1 0 2 .5 2.6 1.3l2.3 2.4l2.3-2.4c.6-.8 1.6-1.3 2.6-1.3a3.6 3.6 0 0 1 3.6 3.6c0 3.2-2.7 5.8-7.4 10.2z"/></svg>
+            <div class="grow"><div class="title" style="color:var(--accent2)">Support Media Grabber</div><div class="sub">Free · no ads · no tracking</div></div>
+          </div>
+          <button class="cta" id="donateCta">Open Ko-fi</button>
+          <div class="cred"><div><div class="k">RIP · 20 digits</div><div class="v">0000 0000 0000 0000 0000</div></div><button class="pill-btn">Copy</button></div>
+          <div class="cred"><div><div class="k">CCP + clé</div><div class="v">0000 0000 0000</div></div><button class="pill-btn">Copy</button></div>
+        </div>
+
+        <div class="card tap">
+          <div class="row">
+            <svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 4.3l-3.3 15.4c-.25 1-.9 1.4-1.85.95L15 17l-3 3.6-1.8-1.2l-.6 13.4c-.05.8.6 1.45 1.4 1.1l2-1 .9 1.5 2.1-1.2c.8-.5 1.7-.3 2 .5l1.2 3.3l3.3-1.7c.9-.5 1.5-1.4 1.25-2.35L22.5 6c.4-1.4-.5-2.7-2.1-3z"/></svg>
+            <div class="grow"><div class="title">Telegram community group</div><div class="sub">Updates, help, and bug reports</div></div>
+            <span class="value">Join</span><span class="chev">›</span>
+          </div>
+        </div>
+
+        <div class="brand">Media Grabber · v3.9.0</div>
+      </div>
+
+      <div class="overlay" id="overlay">
+        <div class="pop" id="pop"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const PALETTE = {
+    crimson: { name: "Crimson", accent: "#E0392B", accent2: "#FF6B5E" },
+    aurora:  { name: "Aurora",  accent: "#0EA5A4", accent2: "#2DD4BF" },
+    sunset:  { name: "Sunset",  accent: "#F97316", accent2: "#FB7185" },
+    indigo:  { name: "Indigo",  accent: "#6366F1", accent2: "#818CF8" },
+    mint:    { name: "Mint",    accent: "#10B981", accent2: "#34D399" },
+    graphite:{ name: "Graphite",accent: "#64748B", accent2: "#94A3B8" }
+  };
+  let current = "crimson";
+
+  function applyPalette(key) {
+    const p = PALETTE[key];
+    current = key;
+    const root = document.documentElement.style;
+    root.setProperty("--accent", p.accent);
+    root.setProperty("--accent-deep", p.accent);
+    root.setProperty("--accent2", p.accent2);
+    root.setProperty("--brand-start", p.accent);
+    root.setProperty("--brand-end", p.accent2);
+    document.getElementById("paletteName").textContent = p.name;
+    document.querySelectorAll(".swatch").forEach(s =>
+      s.classList.toggle("active", s.dataset.key === key));
+  }
+
+  function buildSwatches(hostId) {
+    const host = document.getElementById(hostId);
+    host.innerHTML = "";
+    Object.entries(PALETTE).forEach(([key, p]) => {
+      const b = document.createElement("button");
+      b.className = "swatch" + (hostId === "swatches" ? " active" : "");
+      b.dataset.key = key;
+      b.textContent = p.name;
+      b.style.background = "linear-gradient(135deg," + p.accent + "," + p.accent2 + ")";
+      if (hostId === "swatches") {
+        b.addEventListener("click", () => applyPalette(key));
+      } else {
+        b.addEventListener("click", () => applyPalette(key));
+      }
+      host.appendChild(b);
+    });
+    if (hostId === "swatches") applyPalette("crimson");
+  }
+
+  buildSwatches("swatches");
+  buildSwatches("legendSwatches");
+  document.querySelectorAll("#legendSwatches .swatch").forEach(s => s.classList.remove("active"));
+
+  // animated on/off switches
+  document.querySelectorAll('.switch').forEach(sw => {
+    sw.addEventListener("click", () => {
+      const on = sw.getAttribute("aria-checked") === "true";
+      sw.setAttribute("aria-checked", String(!on));
+      const title = sw.closest(".row").querySelector(".title").textContent;
+      const sub = sw.closest(".card").querySelector(".sub");
+      if (sub && title.includes("motion")) {
+        sub.textContent = !on ? "On · minimal motion" : "Off · subtle transitions";
+      }
+    });
+  });
+
+  // popups
+  const overlay = document.getElementById("overlay");
+  const pop = document.getElementById("pop");
+  function openPopup(html) { pop.innerHTML = html; overlay.classList.add("open"); }
+  function closePopup() { overlay.classList.remove("open"); }
+  overlay.addEventListener("click", e => { if (e.target === overlay) closePopup(); });
+
+  document.querySelector("[aria-label='Back']").addEventListener("click", () =>
+    document.getElementById("scroll").scrollTo({ top: 0, behavior: "smooth" }));
+
+  document.querySelector('[aria-label="Telegram"]')?.addEventListener("click", openPopup);
+  // wire the telegram card
+  document.querySelectorAll(".card.tap").forEach(card => {
+    const t = card.querySelector(".title")?.textContent || "";
+    if (t.includes("Telegram")) card.addEventListener("click", () => {
+      openPopup(`
+        <div class="badge"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M21.9 4.3l-3.3 15.4c-.25 1-.9 1.4-1.85.95L15 17l-3 3.6-1.8-1.2l-.6 13.4c-.05.8.6 1.45 1.4 1.1l2-1 .9 1.5 2.1-1.2c.8-.5 1.7-.3 2 .5l1.2 3.3l3.3-1.7c.9-.5 1.5-1.4 1.25-2.35L22.5 6c.4-1.4-.5-2.7-2.1-3z"/></svg></div>
+        <h3>Join our Telegram group</h3>
+        <p>Get update alerts, report bugs, and share feedback with the Media Grabber community.</p>
+        <div class="actions">
+          <button class="ghost" onclick="this.closest('.overlay').classList.remove('open')">Never ask</button>
+          <button class="primary" onclick="this.closest('.overlay').classList.remove('open')">Join</button>
+        </div>`);
+    });
+  });
+  document.getElementById("donateCta").addEventListener("click", () => {
+    openPopup(`
+      <div class="badge"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M12 20.3l-1.1-1C6.2 14.9 3.5 12.3 3.5 9.1A3.6 3.6 0 0 1 7.1 5.5c1 0 2 .5 2.6 1.3l2.3 2.4l2.3-2.4c.6-.8 1.6-1.3 2.6-1.3a3.6 3.6 0 0 1 3.6 3.6c0 3.2-2.7 5.8-7.4 10.2z"/></svg></div>
+      <h3>Support Media Grabber</h3>
+      <p>Media Grabber is free — no ads, no tracking, no premium. If it helps you, support keeps it building.</p>
+      <div class="actions">
+        <button class="primary" onclick="this.closest('.overlay').classList.remove('open')">View donation details</button>
+      </div>`);
+  });
+
+  // category chips scroll to sections
+  document.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => {
+    const map = { Appearance: "Appearance", Downloads: "Downloads", Engine: "Behaviour", Help: "Support" };
+    const target = Array.from(document.querySelectorAll(".sec-label")).find(s => s.textContent.trim() === map[c.textContent]);
+    if (target) document.getElementById("scroll").scrollTo({ top: target.offsetTop - 8, behavior: "smooth" });
+  }));
+</script>
+</body>
+</html>

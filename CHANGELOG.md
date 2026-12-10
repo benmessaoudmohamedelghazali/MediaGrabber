@@ -1,5 +1,32 @@
 # Changelog
 
+## v3.9.2 — Blur audit + design refresh (version code 52)
+- Backdrop blur is contract-bound: `LiquidGlass.applyBackdropBlur` refuses any view that hosts text or icons and logs instead of smearing content. `scripts/liquid_glass_test.py` fails CI if a text-bearing binding is passed.
+- Removed RenderEffect from the Settings search field, the Pick Video/Audio/Photos tabs, the Pick poster card and the Gallery nav capsule (v3.9.1 fixed only Home).
+- Design refresh folded in from the `feat(ui)` branch, with the build blockers repaired before merge:
+  - six live accent palettes with animated 420 ms transitions, now shipping **separate light-theme pairs** so every accent clears WCAG AA on both backgrounds (`scripts/palette_contrast_test.py` enforces it);
+  - glass Settings screen: rotating-gradient search bar, palette picker, animated switch rows, restored transfer-engine row, per-setting icons actually wired;
+  - fluid nav drag gesture, now motion-gated (reduced motion / low-RAM / battery-saver) and no longer translating the whole capsule off-screen;
+  - designed Telegram-join and donation cards, new launcher mark, dedicated notification icon, standalone `docs/preview/settings.html`;
+  - browser section swipes now switch tabs instead of being swallowed by the WebView.
+- Two build blockers only surfaced once the merged resources actually compiled; both are fixed and pinned by tests: unescaped French apostrophes broke AAPT2 `mergeDebugResources` (`scripts/strings_test.py`), and the eight `item_toggle` includes were treated as `View`s instead of `ItemToggleBinding`s (`scripts/viewbinding_test.py`).
+- CI now mirrors the tail of a failed Gradle run onto the pull request, so a compile failure is diagnosable even when the job log host is unreachable.
+- `AppColors` listeners are unregistered on `onDestroy` and its animators are cancelled, so rotating the app no longer leaks the Activity.
+- Repository hygiene: stopped tracking `.DS_Store` files and `scripts/__pycache__`; ignore rules added.
+- CI: Android & Rust CI green on the release commit; signed Release APK published from the annotated `v3.9.2` tag.
+- Release gate stays `HOLD`: the device validation matrix in `docs/device-validation-matrix.md` has not been executed on physical hardware.
+
+## v3.9.1 — Blur fix (version code 51)
+- PR #14: the GPU backdrop blur now targets the ambient aurora layer on Home instead of the floating navigation capsule, so nav icons and labels stay sharp.
+- Repairs the v3.9.0 follow-up colour fix path; `versionCode 51`, `versionName 3.9.1`, package/signer and R8-off policy unchanged.
+- CI: Android & Rust CI green; Release APK workflow published `v3.9.1` from the signed tag.
+
+## v3.9.0 — Design tokens, icon set & Home refresh (version code 50)
+- PR #13: refreshed design tokens (colour, spacing, type), new inline SVG-derived drawable icon set (`ic_nav_*`, `ic_import`, `ic_paste`, `ic_spark`, `ill_empty_grab`), and a rebuilt Grab/Home screen.
+- Adaptive and monochrome launcher icons packaged for API 26+/33; `ui_resource_test.py` checks monochrome packaging and AA contrast.
+- Follow-up fix: invalid `#EFFFFFF` colour in the light glass card drawable corrected to `#E6FFFFFF`; the first tagged build failed, the corrected build passed.
+- Known defect carried forward: RenderEffect applied to text-bearing surfaces on Settings, Pick and Gallery (fixed in v3.9.2 above).
+
 ## v3.8.0 — Liquid Glass redesign & photo diagnostics
 - MeetTube-inspired liquid glass UI: AMOLED black dark theme (#0B0B0E) with red accent (#FF453A), floating glass navigation capsule with GPU backdrop blur (API 31+), frosted glass cards across all screens.
 - Instagram photo extraction diagnostics: detailed logging throughout the photo detection pipeline, plus oEmbed API fallback for public single-photo posts when HTML/GraphQL extraction fails.

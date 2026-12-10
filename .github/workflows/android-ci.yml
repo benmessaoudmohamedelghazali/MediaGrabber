@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -45,8 +46,38 @@ jobs:
         run: ./build.sh --rust-only
       - name: Run JVM unit tests
         run: |
-          ./gradlew :app:testDebugUnitTest --no-daemon
+          # The runner's default shell is `bash -eo pipefail`, so a failing pipeline would
+          # abort here before the diagnostics below could run. Disable -e for this step.
+          set +e
+          ./gradlew :app:testDebugUnitTest --no-daemon 2>&1 | tee "$RUNNER_TEMP/jvm.log"
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then
+            # Surface compiler/test errors as annotations: the job log is not always
+            # reachable from tooling, but check-run annotations always are.
+            grep -E "^e: |error:|FAILED|FAILURE|What went wrong|Caused by|Could not|Unresolved|> Task .*FAILED" \
+              <(tail -200 "$RUNNER_TEMP/jvm.log") > "$RUNNER_TEMP/errs.txt" || true
+            if [ ! -s "$RUNNER_TEMP/errs.txt" ]; then tail -25 "$RUNNER_TEMP/jvm.log" > "$RUNNER_TEMP/errs.txt"; fi
+            head -25 "$RUNNER_TEMP/errs.txt" | while IFS= read -r line; do
+              echo "::error title=JVM::$(printf '%s' "$line" | tr -d '%' | cut -c1-800)"
+            done
+            exit "$status"
+          fi
           python3 scripts/test_summary.py app/build/test-results/testDebugUnitTest
+      - name: Report JVM/compile failure on the PR
+        if: failure() && github.event.pull_request.number != null
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo '### 🔴 android-build diagnostics'
+            echo 'The job log host is not reachable from some tooling, so the tail is mirrored here.'
+            echo '```'
+            tail -40 "$RUNNER_TEMP/jvm.log" 2>/dev/null || echo 'no jvm.log captured'
+            echo '```'
+          } > "$RUNNER_TEMP/diag.md"
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file "$RUNNER_TEMP/diag.md"
+
       - name: Scan resolved Maven dependencies
         run: |
           ./gradlew :app:securityDependencyInventory --no-daemon

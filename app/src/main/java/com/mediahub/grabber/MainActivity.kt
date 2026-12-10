@@ -57,6 +57,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var selectionBar: com.mediahub.grabber.ui.SelectionBar
     private lateinit var retryAll: TextView
     private var tabSwipe: com.mediahub.grabber.ui.TabSwipe? = null
+    private var liquidNav: com.mediahub.grabber.ui.LiquidNavBar? = null
+    private var accentListener: ((Int, Int) -> Unit)? = null
+
+    /** nav order [Grab, Browse, Gallery, Downloads] -> switchNav index. Self-inverse. */
+    private val navSwap = intArrayOf(0, 1, 3, 2)
     private val selectionBack = object : androidx.activity.OnBackPressedCallback(false) {
         override fun handleOnBackPressed() { clearJobSelection() }
     }
@@ -109,6 +114,20 @@ class MainActivity : AppCompatActivity() {
         // RenderEffect on the nav smears its own icons and labels.
         LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 30f)
 
+        // Live accent color. AppColors.init() already ran in GrabberApp; here we only
+        // subscribe, keeping the exact reference so onDestroy can unregister it (the
+        // listener captures this Activity — leaking it in the static list would keep
+        // the whole screen alive after rotation/back).
+        accentListener = AppColors.register { accent, accent2 -> applyNavAccent(accent, accent2) }
+
+        // Fluid finger-following glass nav: drag the pill to a section and it
+        // springs back, dropping onto the section reached (Apple liquid-glass).
+        liquidNav = com.mediahub.grabber.ui.LiquidNavBar(
+            b.bottomGlassNav,
+            listOf(b.navGrab, b.navBrowse, b.navGallery, b.navDownloads),
+            { navIdx -> switchNav(navSwap[navIdx]) }
+        ).apply { attach() }
+
         telegramEligible = savedInstanceState == null && intent?.action !in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE, Intent.ACTION_VIEW)
         askNotifications()
         JobQueue.load(this)
@@ -128,10 +147,10 @@ class MainActivity : AppCompatActivity() {
         b.tabActive.setOnClickListener { clearJobSelection(); showActive = true; renderDownloadTabs() }
         b.tabDone.setOnClickListener { clearJobSelection(); showActive = false; renderDownloadTabs() }
         setupQueueTools(savedInstanceState)
-        tabSwipe = com.mediahub.grabber.ui.TabSwipe(b.root, { !selectingJobs }) { step, x, y ->
-            // Website owns its content gestures; its header and bottom bar remain swipeable.
-            if (currentNav != 1 || !com.mediahub.grabber.ui.TabSwipe.hit(b.webView, x, y))
-                switchNav(TabNavigation.next(currentNav, step))
+        tabSwipe = com.mediahub.grabber.ui.TabSwipe(b.root, { !selectingJobs }) { step, _, _ ->
+            // Browser swipes switch tabs too. The WebView keeps vertical scroll
+            // because TabSwipe only captures horizontal-dominant gestures.
+            switchNav(TabNavigation.next(currentNav, step))
         }
 
         b.btnPaste.setOnClickListener { pasteFromClipboard() }
@@ -226,6 +245,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun switchNav(index: Int) {
+        liquidNav?.setCurrent(navSwap[index])
         if (index == 3) {
             clearJobSelection()
             galleryLauncher.launch(Intent(this, GalleryActivity::class.java))
@@ -253,6 +273,16 @@ class MainActivity : AppCompatActivity() {
         if (index == 1 && !webInitialized) {
             initBrowser()
         }
+    }
+
+    /** Apply the live interpolated accent color to the nav icons + destination label. */
+    private fun applyNavAccent(accent: Int, accent2: Int) {
+        val activeTab = navSwap[currentNav]
+        listOf(b.navGrab, b.navBrowse, b.navGallery, b.navDownloads).forEachIndexed { i, tv ->
+            val col = if (i == activeTab) accent else getColor(R.color.muted)
+            tv.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(col)
+        }
+        b.destLabel.setTextColor(accent2)
     }
 
     private fun setupPlatformShortcuts() {
@@ -788,6 +818,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        accentListener?.let { AppColors.unregister(it) }
+        accentListener = null
+        liquidNav = null
         b.root.removeCallbacks(communityPrompt)
         telegramDialog?.dismiss()
         telegramDialog = null

@@ -16,3 +16,9 @@ rustlib/.cargo/
 *.keystore
 keystore.properties
 support.properties
+
+# OS / tooling noise (never commit)
+.DS_Store
+Thumbs.db
+__pycache__/
+*.py[cod]
