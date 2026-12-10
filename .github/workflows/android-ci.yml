@@ -45,9 +45,12 @@ jobs:
         run: ./build.sh --rust-only
       - name: Run JVM unit tests
         run: |
-          set -o pipefail
+          # The runner's default shell is `bash -eo pipefail`, so a failing pipeline would
+          # abort here before the diagnostics below could run. Disable -e for this step.
+          set +e
           ./gradlew :app:testDebugUnitTest --no-daemon 2>&1 | tee "$RUNNER_TEMP/jvm.log"
-          status=${PIPESTATUS[0]}
+          status=$?
+          set -e
           if [ "$status" -ne 0 ]; then
             # Surface compiler/test errors as annotations: the job log is not always
             # reachable from tooling, but check-run annotations always are.
