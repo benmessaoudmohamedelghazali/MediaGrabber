@@ -175,20 +175,18 @@ class GalleryActivity : AppCompatActivity() {
         // ---- Bottom nav (V7): one surface, inset inner-pill active indicator, intrinsic height ----
         val navigation = LinearLayout(this).apply {
             setBackgroundResource(R.drawable.bg_glass_nav)
-            minimumHeight = dp(56)
+            minimumHeight = dp(24)
             setPadding(dp(4), dp(4), dp(4), dp(4))
             // No RenderEffect on the capsule: it carries the nav icons and labels. Same class of
             // defect PR #14 fixed on Home; guarded by liquid_glass_test.
         }
         listOf(R.string.nav_grab, R.string.nav_browse, R.string.nav_gallery, R.string.nav_downloads).forEachIndexed { index, label ->
             navigation.addView(button(getString(label)) { navigate(TabNavigation.order[index]) }.apply {
-                val icons = listOf(R.drawable.ic_nav_grab, R.drawable.ic_nav_browse, R.drawable.ic_nav_gallery, R.drawable.ic_nav_downloads)
-                setCompoundDrawablesWithIntrinsicBounds(0, icons[index], 0, 0)
-                compoundDrawablePadding = dp(3); textSize = 12f; maxLines = 1
+                textSize = 10f; maxLines = 1
                 isSelected = index == 2
-                compoundDrawableTintList = android.content.res.ColorStateList.valueOf(getColor(if (index == 2) R.color.accent else R.color.muted))
+                setTextColor(getColor(if (index == 2) R.color.accent else R.color.muted))
                 if (index == 2) setBackgroundResource(R.drawable.bg_nav_tab_active) else setBackgroundResource(R.drawable.bg_pill)
-            }, LinearLayout.LayoutParams(0, dp(56), 1f).apply { if (index > 0) marginStart = dp(4) })
+            }, LinearLayout.LayoutParams(0, dp(24), 1f).apply { if (index > 0) marginStart = dp(4) })
         }
         root.addView(navigation, FrameLayout.LayoutParams(-1, -2).apply { gravity = Gravity.BOTTOM })
         // Keep the content clear of the nav even if the bar grows at fontScale 1.3/2.0:

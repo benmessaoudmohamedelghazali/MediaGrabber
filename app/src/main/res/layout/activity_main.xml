@@ -60,7 +60,7 @@
         android:paddingEnd="@dimen/s4"
         android:text="@string/nav_settings"
         android:textColor="@color/text"
-        android:textSize="@dimen/text_body"
+        android:textSize="10sp"
         app:layout_constraintBottom_toBottomOf="@id/brand"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="@id/brand" />
@@ -73,7 +73,7 @@
         android:layout_marginTop="@dimen/s1"
         android:text="@string/design_tagline"
         android:textColor="@color/muted"
-        android:textSize="@dimen/text_body"
+        android:textSize="10sp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toBottomOf="@id/brand" />
@@ -139,8 +139,8 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:paddingStart="@dimen/s3"
-                        android:paddingTop="@dimen/s1"
-                        android:paddingBottom="@dimen/s1"
+                        android:paddingTop="0dp"
+                        android:paddingBottom="0dp"
                         android:paddingEnd="@dimen/s3">
 
                         <ImageView
@@ -175,7 +175,7 @@
                         android:paddingEnd="@dimen/s4"
                         android:textColor="@color/text"
                         android:textColorHint="@color/muted"
-                        android:textSize="@dimen/text_body" />
+                        android:textSize="10sp" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -196,7 +196,7 @@
                             android:paddingEnd="@dimen/s3"
                             android:text="@string/action_paste"
                             android:textColor="@color/accent"
-                            android:textSize="@dimen/text_body"
+                            android:textSize="10sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -232,7 +232,7 @@
                         android:paddingEnd="@dimen/s3"
                         android:text="@string/action_import_playlist"
                         android:textColor="@color/accent"
-                        android:textSize="@dimen/text_body"
+                        android:textSize="10sp"
                         android:textStyle="bold" />
 
                     <!-- Destination & MP3 quick pills (inside the card so the row never
@@ -453,7 +453,7 @@
                         android:text="https://m.youtube.com"
                         android:textColor="@color/text"
                         android:textColorHint="@color/muted"
-                        android:textSize="@dimen/text_body" />
+                        android:textSize="10sp" />
 
                     <TextView
                         android:id="@+id/webReload"
@@ -497,7 +497,7 @@
                 android:paddingEnd="@dimen/s5"
                 android:text="@string/action_grab_page"
                 android:textColor="@color/cta_text"
-                android:textSize="@dimen/text_body"
+                android:textSize="10sp"
                 android:textStyle="bold"
                 android:letterSpacing="0.02" />
         </FrameLayout>
@@ -571,7 +571,7 @@
                     android:gravity="center"
                     android:text="@string/tab_active"
                     android:textColor="@color/text"
-                    android:textSize="@dimen/text_body"
+                    android:textSize="10sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -583,7 +583,7 @@
                     android:gravity="center"
                     android:text="@string/tab_downloaded"
                     android:textColor="@color/muted"
-                    android:textSize="@dimen/text_body" />
+                    android:textSize="10sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -652,7 +652,7 @@
                         android:paddingEnd="@dimen/s5"
                         android:text="@string/action_paste_clipboard"
                         android:textColor="@color/accent"
-                        android:textSize="@dimen/text_body"
+                        android:textSize="10sp"
                         android:textStyle="bold" />
                 </LinearLayout>
             </FrameLayout>
@@ -673,7 +673,7 @@
             android:layout_marginBottom="@dimen/s4"
             android:background="@drawable/bg_glass_nav"
             android:elevation="@dimen/elev_nav"
-            android:padding="@dimen/s1"
+            android:padding="0dp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent">
@@ -695,10 +695,8 @@
 
         <TextView
             android:id="@+id/navGrab"
-            android:drawableTop="@drawable/ic_nav_grab"
-            android:drawablePadding="@dimen/s1"
-            android:paddingTop="@dimen/s1"
-            android:paddingBottom="@dimen/s1"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
             android:maxLines="1"
             android:ellipsize="end"
             android:layout_width="0dp"
@@ -708,15 +706,13 @@
             android:gravity="center"
             android:text="@string/nav_grab"
             android:textColor="@color/text"
-            android:textSize="@dimen/text_body"
+            android:textSize="10sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/navBrowse"
-            android:drawableTop="@drawable/ic_nav_browse"
-            android:drawablePadding="@dimen/s1"
-            android:paddingTop="@dimen/s1"
-            android:paddingBottom="@dimen/s1"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
             android:maxLines="1"
             android:ellipsize="end"
             android:layout_width="0dp"
@@ -727,14 +723,12 @@
             android:gravity="center"
             android:text="@string/nav_browse"
             android:textColor="@color/muted"
-            android:textSize="@dimen/text_body" />
+            android:textSize="10sp" />
 
         <TextView
             android:id="@+id/navGallery"
-            android:drawableTop="@drawable/ic_nav_gallery"
-            android:drawablePadding="@dimen/s1"
-            android:paddingTop="@dimen/s1"
-            android:paddingBottom="@dimen/s1"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
             android:maxLines="1"
             android:ellipsize="end"
             android:layout_width="0dp"
@@ -745,16 +739,14 @@
             android:gravity="center"
             android:text="@string/nav_gallery"
             android:textColor="@color/muted"
-            android:textSize="@dimen/text_body"
+            android:textSize="10sp"
             android:focusable="true"
             android:clickable="true" />
 
         <TextView
             android:id="@+id/navDownloads"
-            android:drawableTop="@drawable/ic_nav_downloads"
-            android:drawablePadding="@dimen/s1"
-            android:paddingTop="@dimen/s1"
-            android:paddingBottom="@dimen/s1"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
             android:maxLines="1"
             android:ellipsize="end"
             android:layout_width="0dp"
@@ -765,7 +757,7 @@
             android:gravity="center"
             android:text="@string/nav_downloads"
             android:textColor="@color/muted"
-            android:textSize="@dimen/text_body" />
+            android:textSize="10sp" />
     </LinearLayout>
         </FrameLayout>
 
