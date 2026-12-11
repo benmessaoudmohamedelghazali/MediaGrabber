@@ -94,7 +94,7 @@ class GalleryActivity : AppCompatActivity() {
         top.addView(button("‹") { finish() }.apply { contentDescription = getString(R.string.action_back) }, LinearLayout.LayoutParams(dp(48), dp(48)))
         top.addView(text(getString(R.string.gallery_title), 25f).apply {
             setTypeface(null, 1); setPadding(dp(12), 0, 0, 0)
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { baselineAlignBottom = true })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(button("↻") { refresh() }.apply { contentDescription = getString(R.string.gallery_refresh) }, LinearLayout.LayoutParams(dp(48), dp(48)))
         top.addView(button("") { startActivity(android.content.Intent(this, SettingsActivity::class.java)) }.apply {
             contentDescription = getString(R.string.nav_settings)
