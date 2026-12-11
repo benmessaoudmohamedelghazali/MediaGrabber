@@ -55,7 +55,7 @@ TASK_BOARD = [
     ['MG-008', 'Manager', 'Repository hygiene: untrack .DS_Store x2 and scripts/__pycache__, add ignore rules', 'P2', 'Done', D, D, BRANCH,
      'git rm --cached; .gitignore extended.'],
     ['MG-009', 'Backend Developer', 'Triage 11 open Dependabot PRs into isolated same-major PRs', 'P1', 'In Progress', '2026-12-11', '2026-12-17', 'main (Dependabot branches)',
-     'Triage run 2026-12-11 (docs/dependency-triage-2026-12.md): merged #6/#7/#9/#12 (CI-exercised action bumps; #12 flagged as tag-only validation), #10 conflicts -> rebase requested. Root cause of the red library PRs is strict dependency verification, proven: bumped versions have 0 checksum rows. #1/#2/#4 blocked on metadata; #3 material 1.14 parked until the UI freeze; #5 Gradle 9 and #11 jni 0.22 need migration plans.'],
+     'Triage run 2026-12-11 (docs/dependency-triage-2026-12.md): merged #6/#7/#9/#12 (CI-exercised action bumps; #12 flagged as tag-only validation). #10 rebased then FAILED at JVM tests: strict verification rejects the Kotlin plugin marker POM under setup-gradle v6 -> parked until the metadata refresh. Root cause of the red library PRs is strict dependency verification, proven: bumped versions have 0 checksum rows. #1/#2/#4 blocked on metadata; #3 material 1.14 parked until the UI freeze; #5 Gradle 9 and #11 jni 0.22 need migration plans.'],
     ['MG-010', 'Tester', 'Execute docs/device-validation-matrix.md on API 29 and API 34 ARM64', 'P0', 'Backlog', D, '2026-12-19', 'none yet',
      'REL-01: never executed since 3.0.1. The single reason the gate is still HOLD.'],
     ['MG-011', 'Tester', 'Branch CI green after the blur fixes', 'P1', 'Done', D, D, 'PR #15',
