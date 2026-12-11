@@ -55,6 +55,19 @@ jobs:
           if [ "$status" -ne 0 ]; then
             # Surface compiler/test errors as annotations: the job log is not always
             # reachable from tooling, but check-run annotations always are.
+            # Strict dependency verification can fail before anything is compiled: the recorded
+            # checksum for an artifact may not match what a given repository serves (the Gradle
+            # Plugin Portal rewrites POMs, so a cold cache resolving from the portal can disagree
+            # with a checksum recorded from Maven Central). Regenerate the metadata from what this
+            # runner actually resolved and publish it — the failure is then actionable instead of a
+            # dead end, and the fix is a reviewed checksum diff rather than a disabled check.
+            if grep -q "Dependency verification failed" "$RUNNER_TEMP/jvm.log"; then
+              echo "::warning title=Dependency verification::Regenerating metadata from this runner's resolution for review."
+              ./gradlew --write-verification-metadata sha256 :app:dependencies --no-daemon \
+                -Dorg.gradle.dependency.verification=off > "$RUNNER_TEMP/refresh.log" 2>&1 || true
+              git diff gradle/verification-metadata.xml > "$RUNNER_TEMP/vm.diff" 2>/dev/null || true
+              git diff --stat gradle/verification-metadata.xml || true
+            fi
             grep -E "^e: |error:|FAILED|FAILURE|What went wrong|Caused by|Could not|Unresolved|> Task .*FAILED" \
               <(tail -200 "$RUNNER_TEMP/jvm.log") > "$RUNNER_TEMP/errs.txt" || true
             if [ ! -s "$RUNNER_TEMP/errs.txt" ]; then tail -25 "$RUNNER_TEMP/jvm.log" > "$RUNNER_TEMP/errs.txt"; fi
@@ -64,6 +77,15 @@ jobs:
             exit "$status"
           fi
           python3 scripts/test_summary.py app/build/test-results/testDebugUnitTest
+      - name: Upload regenerated verification metadata
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-metadata-on-failure
+          path: gradle/verification-metadata.xml
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Report JVM/compile failure on the PR
         if: failure() && github.event.pull_request.number != null
         env:
@@ -75,6 +97,17 @@ jobs:
             echo '```'
             tail -40 "$RUNNER_TEMP/jvm.log" 2>/dev/null || echo 'no jvm.log captured'
             echo '```'
+            # Artifacts cannot be fetched by every client (the download host is blocked for
+            # some tooling), so the verification-metadata diff has to travel as text too.
+            if [ -s "$RUNNER_TEMP/vm.diff" ]; then
+              echo ''
+              echo '### Regenerated dependency verification metadata (needs review)'
+              echo 'The recorded checksum did not match what this runner actually resolved. Review this diff'
+              echo 'before committing it: a checksum change must be explainable, never waved through.'
+              echo '```diff'
+              head -80 "$RUNNER_TEMP/vm.diff"
+              echo '```'
+            fi
           } > "$RUNNER_TEMP/diag.md"
           gh pr comment "${{ github.event.pull_request.number }}" --body-file "$RUNNER_TEMP/diag.md"
 
@@ -88,3 +121,44 @@ jobs:
         with:
           name: MediaGrabber-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+
+  # Report-only on purpose: lint has never run in CI, so promoting it to a blocking gate
+  # without first measuring the current baseline would red-line every branch. The `NewApi`
+  # count is the one number that matters here - it is the only API 29 coverage we can get
+  # without Android 10 hardware (see docs/rel-01-run-sheet-v3.9.2.md).
+  static-api:
+    name: static API compatibility (report only)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - name: lintDebug
+        run: |
+          set +e
+          ./gradlew :app:lintDebug --no-daemon > "$RUNNER_TEMP/lint.log" 2>&1
+          echo "exit=$?"
+          set -e
+          tail -30 "$RUNNER_TEMP/lint.log"
+          xml=app/build/reports/lint-results-debug.xml
+          if [ -f "$xml" ]; then
+            total=$(grep -c "<issue" "$xml" || true)
+            newapi=$(grep -c 'id="NewApi"' "$xml" || true)
+            echo "::warning title=Lint baseline::total=$total NewApi=$newapi"
+            grep -o 'id="[A-Za-z]*"' "$xml" | sort | uniq -c | sort -rn | head -12
+          else
+            echo "::warning title=Lint::no report produced, see log"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lint-report
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.xml
+          if-no-files-found: ignore
+          retention-days: 7

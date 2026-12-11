@@ -135,4 +135,20 @@ Les fichiers enregistrés par cette application apparaîtront ici. Essayez un au
     <string name="donate_title">Soutenir Media Grabber</string>
     <string name="donate_message">Media Grabber est gratuit : sans publicité, sans traçage, sans version premium. Si l\'application vous aide, votre soutien permet de continuer.</string>
     <string name="donate_view_credentials">Voir les détails de don</string>
+    <string name="set_ask_title">Demander avant de télécharger</string>
+    <string name="set_ask_sub">Choisissez le format au lieu de prendre le premier résultat</string>
+    <string name="set_clip_title">Surveiller le presse-papiers</string>
+    <string name="set_clip_sub">Proposer le lien que vous venez de copier</string>
+    <string name="set_history_title">Garder les terminés</string>
+    <string name="set_history_sub">Laisser les téléchargements terminés dans la liste</string>
+    <string name="set_mp3_title">MP3 par défaut</string>
+    <string name="set_mp3_sub">Enregistrer l\'audio en MP3 au lieu du format source</string>
+    <string name="set_wifi_title">Wi-Fi uniquement</string>
+    <string name="set_wifi_sub">Suspendre les téléchargements sur données mobiles</string>
+    <string name="set_subs_title">Intégrer les sous-titres</string>
+    <string name="set_subs_sub">Écrire les sous-titres dans la vidéo</string>
+    <string name="set_thumb_title">Intégrer la vignette</string>
+    <string name="set_thumb_sub">Utiliser l\'affiche comme pochette</string>
+    <string name="set_sponsor_title">SponsorBlock</string>
+    <string name="set_sponsor_sub">Sauter les segments sponsorisés quand le moteur le permet</string>
 </resources>

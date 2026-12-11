@@ -1,0 +1,97 @@
+name: Refresh dependency verification metadata
+
+# Why this exists
+# --------------
+# `gradle/verification-metadata.xml` runs in Gradle's default **strict** mode with
+# `verify-metadata=true`: every resolved artifact needs a recorded checksum. That is the right
+# policy, but it means *any* dependency bump fails CI at resolution time until the metadata is
+# regenerated — which is why Dependabot PRs #1 (commons-io), #2 (commons-lang3), #3 (material)
+# and #4 (org.json) are red even though the version numbers are fine.
+#
+# Regenerating needs a JDK + Android SDK + the native core, none of which exist in the manager
+# workspace, so the work happens here instead. This workflow **never commits**: it regenerates the
+# file and publishes it as an artifact, and a human reviews the diff before applying it.
+#
+# Procedure (docs/dependency-triage-2026-12.md):
+#   1. Run this workflow from the branch that carries the dependency bump (or from main to prove
+#      that the current metadata is complete).
+#   2. Download the `verification-metadata` artifact.
+#   3. `git diff gradle/verification-metadata.xml` — every added line must be a checksum for a
+#      version named in the bump. Any unrelated addition is a supply-chain signal: stop and ask.
+#   4. Commit the metadata together with the version bump in ONE commit, so CI proves the pair.
+
+on:
+  workflow_dispatch:
+    inputs:
+      purpose:
+        description: 'Why are you regenerating? (recorded in the artifact name)'
+        required: true
+        default: 'dependency bump'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: refresh-verification-metadata-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Regenerate verification metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: aarch64-linux-android
+
+      # The Rust core is a build dependency of :app, so it must exist before Gradle configures.
+      - name: Build native Rust core
+        run: ./build.sh --rust-only
+
+      - name: Record the current dependency versions
+        run: |
+          {
+            echo '### Declared dependency versions'
+            grep -nE 'implementation\(|testImplementation\(|androidTestImplementation\(' app/build.gradle.kts \
+              | grep -E ':[0-9]' || true
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Regenerate metadata
+        run: |
+          # Verification is disabled for this invocation only: it is the thing being regenerated.
+          ./gradlew --write-verification-metadata sha256 :app:dependencies --no-daemon \
+            -Dorg.gradle.dependency.verification=off
+
+      - name: Show what changed
+        run: |
+          {
+            echo '### verification-metadata.xml diff'
+            echo '```'
+            git diff --stat gradle/verification-metadata.xml
+            echo
+            git diff --unified=0 gradle/verification-metadata.xml | head -200
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail if nothing changed
+        run: |
+          if git diff --quiet gradle/verification-metadata.xml; then
+            echo "::warning title=No change::The metadata already covers the resolved dependencies; the bump may not be applied on this branch."
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-metadata-${{ github.ref_name }}
+          path: gradle/verification-metadata.xml
+          if-no-files-found: error
+          retention-days: 14

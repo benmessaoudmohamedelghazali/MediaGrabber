@@ -22,3 +22,6 @@ support.properties
 Thumbs.db
 __pycache__/
 *.py[cod]
+
+# Tracker workbook scratch copy (regenerate with scripts/tracker_gen.py, never commit the binary)
+tracker_upload.xlsx

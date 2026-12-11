@@ -40,7 +40,7 @@ class GalleryActivity : AppCompatActivity() {
     private lateinit var adapter: GalleryAdapter
     private lateinit var list: RecyclerView
     private lateinit var summary: TextView
-    private lateinit var empty: TextView
+    private lateinit var empty: LinearLayout
     private lateinit var layoutButton: TextView
     private val prefs by lazy { getSharedPreferences("gallery", Context.MODE_PRIVATE) }
     private var type = "all"
@@ -73,31 +73,50 @@ class GalleryActivity : AppCompatActivity() {
         sort = prefs.getString("sort", "newest") ?: "newest"
         grid = prefs.getBoolean("grid", true)
         search = savedInstanceState?.getString("search").orEmpty()
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), 0)
-            setBackgroundColor(getColor(R.color.bg))
-        }
+
+        // Root is a FrameLayout: content scrolls above the nav, the nav owns the bottom edge (V2).
+        // Nothing is ever drawn under the bar — content is inset by nav_reserve, the nav is
+        // anchored to the bottom as the single owner of the safe area.
+        val root = FrameLayout(this).apply { setBackgroundColor(getColor(R.color.bg)) }
         setContentView(root); LiquidGlass.enableEdgeToEdge(this, root)
+
         tabSwipe = com.mediahub.grabber.ui.TabSwipe(root, { !selecting }) { step, _, _ -> navigate(TabNavigation.next(3, step)) }
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            // Clear the bottom nav so the last grid row is never hidden behind it (V2).
+            setPadding(dp(16), dp(8), dp(16), dp(88))
+        }
+        root.addView(content, FrameLayout.LayoutParams(-1, -1).apply { gravity = Gravity.TOP })
+
+        // ---- Header (V11): baseline-aligned title, equal touch_min icon buttons, centred glyphs ----
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         top.addView(button("‹") { finish() }.apply { contentDescription = getString(R.string.action_back) }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        top.addView(text(getString(R.string.gallery_title), 25f).apply { setTypeface(null, 1); setPadding(dp(12), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(button("↻") { refresh() }.apply { contentDescription = getString(R.string.gallery_refresh) })
+        top.addView(text(getString(R.string.gallery_title), 25f).apply {
+            setTypeface(null, 1); setPadding(dp(12), 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(button("↻") { refresh() }.apply { contentDescription = getString(R.string.gallery_refresh) }, LinearLayout.LayoutParams(dp(48), dp(48)))
         top.addView(button("") { startActivity(android.content.Intent(this, SettingsActivity::class.java)) }.apply {
             contentDescription = getString(R.string.nav_settings)
             setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_nav_settings, 0, 0, 0)
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        root.addView(top)
-        root.addView(text(getString(R.string.gallery_subtitle), 13f, true).apply { setPadding(0, dp(8), 0, dp(8)) })
-        summary = text("", 12f, true); root.addView(summary)
+        content.addView(top)
+        content.addView(text(getString(R.string.gallery_subtitle), 13f, true).apply { setPadding(0, dp(8), 0, dp(8)) })
+        summary = text("", 12f, true); content.addView(summary)
+
         val searchView = EditText(this).apply {
             hint = getString(R.string.gallery_search); setTextColor(getColor(R.color.text)); setHintTextColor(getColor(R.color.muted))
             setSingleLine(); setBackgroundResource(R.drawable.bg_input); setPadding(dp(14), dp(8), dp(14), dp(8))
             setText(search)
         }
-        root.addView(searchView, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(12) })
+        content.addView(searchView, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(12) })
         searchView.doAfterTextChanged { clearSelection(); search = it?.toString().orEmpty(); render(160) }
-        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+
+        // ---- Filter chips (V6): edge-to-edge scroll with clipToPadding + edge fades ----
+        val scroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false; isFillViewport = true; clipToPadding = false
+            setPadding(dp(16), 0, dp(16), 0)
+        }
         val filters = LinearLayout(this)
         listOf("all" to R.string.gallery_all, "video" to R.string.gallery_video, "audio" to R.string.gallery_audio,
             "image" to R.string.photos_tab, "favorites" to R.string.gallery_favorites).forEach { (key, res) ->
@@ -105,7 +124,13 @@ class GalleryActivity : AppCompatActivity() {
             filterButtons[key] = btn
             filters.addView(btn, LinearLayout.LayoutParams(-2, dp(48)).apply { marginEnd = dp(6) })
         }
-        scroll.addView(filters); root.addView(scroll, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(10) })
+        scroll.addView(filters)
+        // Edge fades so a cut chip reads as scrollable, not broken.
+        scroll.addView(View(this).apply { setBackgroundResource(R.drawable.bg_fade_left); layoutParams = FrameLayout.LayoutParams(dp(28), -1).apply { gravity = Gravity.START } }, 0)
+        scroll.addView(View(this).apply { setBackgroundResource(R.drawable.bg_fade_right); layoutParams = FrameLayout.LayoutParams(dp(28), -1).apply { gravity = Gravity.END } }, 1)
+        content.addView(scroll, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(10) })
+
+        // ---- Compact tools row (V12): sort menu + view toggle, chip height, equal weight ----
         val tools = LinearLayout(this)
         tools.addView(button(getString(R.string.gallery_sort)) {
             val ids = listOf("newest", "oldest", "name", "size")
@@ -113,28 +138,47 @@ class GalleryActivity : AppCompatActivity() {
             MaterialAlertDialogBuilder(this).setTitle(R.string.gallery_sort).setSingleChoiceItems(labels, ids.indexOf(sort)) { dialog, which ->
                 sort = ids[which]; remember(); render(); dialog.dismiss()
             }.setNegativeButton(android.R.string.cancel, null).show()
-        }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
         layoutButton = button("") { grid = !grid; remember(); updateLayout(); render() }
-        tools.addView(layoutButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(8) })
-        root.addView(tools)
+        tools.addView(layoutButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+        content.addView(tools)
+
         selectionBar = com.mediahub.grabber.ui.SelectionBar(this,
             { selecting = true; updateSelection() },
             { selection.all(CatalogRules.query(MediaCatalog.items.value, type, search, sort).map { it.id }); updateSelection() },
             { bulkMenu() }, { clearSelection() })
-        root.addView(selectionBar)
+        content.addView(selectionBar)
+
         val frame = FrameLayout(this)
         list = RecyclerView(this).apply { clipToPadding = false; setPadding(0, dp(8), 0, dp(12)); itemAnimator = null }
         adapter = GalleryAdapter(); list.adapter = adapter
         frame.addView(list, FrameLayout.LayoutParams(-1, -1))
-        empty = text(getString(R.string.gallery_empty), 16f, true).apply { gravity = Gravity.CENTER; setPadding(dp(16), dp(20), dp(16), dp(20)) }
+
+        // ---- Empty state (V9): one centred composition — illustration → headline → body → filled CTA ----
+        empty = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            setPadding(dp(24), dp(28), dp(24), dp(28))
+        }
+        empty.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ill_empty_grab); contentDescription = getString(R.string.gallery_empty)
+        })
+        empty.addView(text(getString(R.string.empty_title), 18f).apply {
+            gravity = Gravity.CENTER; setTypeface(null, 1); setPadding(0, dp(16), 0, dp(4))
+        })
+        empty.addView(text(getString(R.string.empty_sub), 13f, true).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(16)) })
+        empty.addView(button(getString(R.string.action_paste_clipboard)) {
+            finish()
+        }.apply { setBackgroundResource(R.drawable.bg_pill_active); setTextColor(getColor(R.color.accent)) })
         frame.addView(empty, FrameLayout.LayoutParams(-1, -1))
-        root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
+        content.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        // ---- Bottom nav (V7): one surface, inset inner-pill active indicator, intrinsic height ----
         val navigation = LinearLayout(this).apply {
             setBackgroundResource(R.drawable.bg_glass_nav)
+            minimumHeight = dp(68)
             setPadding(dp(4), dp(4), dp(4), dp(4))
-            // No RenderEffect on the capsule: it carries the nav icons and labels,
-            // and Gallery has no ambient backdrop to blur (flat @color/bg root).
-            // Same class of defect PR #14 fixed on Home; guarded by liquid_glass_test.
+            // No RenderEffect on the capsule: it carries the nav icons and labels. Same class of
+            // defect PR #14 fixed on Home; guarded by liquid_glass_test.
         }
         listOf(R.string.nav_grab, R.string.nav_browse, R.string.nav_gallery, R.string.nav_downloads).forEachIndexed { index, label ->
             navigation.addView(button(getString(label)) { navigate(TabNavigation.order[index]) }.apply {
@@ -143,10 +187,16 @@ class GalleryActivity : AppCompatActivity() {
                 compoundDrawablePadding = dp(3); textSize = 12f; maxLines = 1
                 isSelected = index == 2
                 compoundDrawableTintList = android.content.res.ColorStateList.valueOf(getColor(if (index == 2) R.color.accent else R.color.muted))
-                if (index == 2) setBackgroundResource(R.drawable.bg_pill_active)
+                if (index == 2) setBackgroundResource(R.drawable.bg_nav_tab_active) else setBackgroundResource(R.drawable.bg_pill)
             }, LinearLayout.LayoutParams(0, dp(68), 1f).apply { if (index > 0) marginStart = dp(4) })
         }
-        root.addView(navigation, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        root.addView(navigation, FrameLayout.LayoutParams(-1, -2).apply { gravity = Gravity.BOTTOM })
+        // Keep the content clear of the nav even if the bar grows at fontScale 1.3/2.0:
+        // bottom-inset = nav height (bottom - top) + s4 gutter, recomputed on every re-layout.
+        navigation.addOnLayoutChangeListener { _, _, _, _, bottom, _, _, top, _ ->
+            content.setPadding(dp(16), dp(8), dp(16), ((bottom - top) + dp(8)).coerceAtLeast(dp(88)))
+        }
+
         updateSelection()
         updateLayout(); LiquidGlass.entranceFadeSlide(top)
         lifecycleScope.launch {
@@ -193,14 +243,19 @@ class GalleryActivity : AppCompatActivity() {
             }
             selection.retain(selected.map { it.id })
             selectionBar.render(selecting, selection.ids.size); selectionBack.isEnabled = selecting
+            // V9: the Select bar only exists when there is something to select.
+            selectionBar.visibility = if (selected.isEmpty()) View.GONE else View.VISIBLE
             adapter.submitList(rows) { adapter.notifyDataSetChanged() }
             empty.visibility = if (selected.isEmpty()) View.VISIBLE else View.GONE
             list.visibility = if (selected.isEmpty()) View.GONE else View.VISIBLE
         }
     }
     override fun onSaveInstanceState(outState: Bundle) {
-        actions.save(outState); outState.putString("search", search)
-        outState.putBoolean("selecting", selecting); outState.putStringArrayList("selection", ArrayList(selection.ids)); super.onSaveInstanceState(outState)
+        super.onSaveInstanceState(outState)
+        actions.save(outState)
+        outState.putBoolean("selecting", selecting)
+        outState.putStringArrayList("selection", ArrayList(selection.ids))
+        outState.putString("search", search)
     }
     override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean =
         tabSwipe?.dispatch(event) { super.dispatchTouchEvent(it) } ?: super.dispatchTouchEvent(event)
@@ -248,10 +303,15 @@ class GalleryActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = RecyclerView.LayoutParams(-1, -2).apply { setMargins(dp(3), dp(6), dp(3), dp(6)) }
                 setPadding(dp(12), dp(12), dp(12), dp(12))
-                if (viewType == 1) setBackgroundResource(R.drawable.bg_card)
+                if (viewType == 1) setBackgroundResource(R.drawable.bg_glass_card)
             }
-            val title = text("", if (viewType == 0) 13f else 15f, viewType == 0).apply { maxLines = 2; setTypeface(null, 1) }
-            val image = ImageView(this@GalleryActivity).apply { scaleType = ImageView.ScaleType.CENTER_CROP; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+            if (viewType == 1) LiquidGlass.attachCardRipple(box)
+            val title = text("", if (viewType == 0) 13f else 15f, viewType == 0).apply {
+                maxLines = 2; setTypeface(null, 1); ellipsize = android.text.TextUtils.TruncateAt.END
+            }
+            val image = ImageView(this@GalleryActivity).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
             val detail = text("", 12f, true)
             val more = button(getString(R.string.media_actions)) {}
             if (viewType == 1) box.addView(image, LinearLayout.LayoutParams(-1, dp(if (grid) 104 else 72)).apply { bottomMargin = dp(8) })
@@ -273,8 +333,9 @@ class GalleryActivity : AppCompatActivity() {
             box.isActivated = m.id in selection.ids
             more.visibility = if (selecting) View.GONE else View.VISIBLE
             detail.text = "${if (m.audio) getString(R.string.gallery_audio) else if (m.image) getString(R.string.photos_tab) else getString(R.string.gallery_video)} · ${human(m.bytes)}"
-            image.setImageResource(if (m.audio) android.R.drawable.ic_media_play else android.R.drawable.ic_media_ff)
-            image.setBackgroundResource(R.drawable.bg_pill)
+            // V5: sharp placeholder (gradient + crisp glyph), never a blurred fast-forward glyph.
+            image.setImageResource(R.drawable.ic_placeholder_media)
+            image.setBackgroundResource(R.drawable.bg_placeholder)
             more.setOnClickListener { actions.menu(m) }
             box.setOnClickListener { if (selecting) toggle(m) else actions.open(m) }; box.setOnLongClickListener { toggle(m); true }
             work = lifecycleScope.launch {

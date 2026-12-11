@@ -13,7 +13,6 @@ import android.view.animation.OvershootInterpolator
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import kotlin.math.roundToInt
 
 /**
  * Liquid Glass Design System Helpers.
@@ -151,6 +150,28 @@ object LiquidGlass {
             .setInterpolator(DecelerateInterpolator(1.5f))
             .start()
     }
+
+    /**
+     * Adds a ripple clipped to the view's corner radius, layered over its existing card
+     * background. The mask is a rounded shape so the ripple never bleeds past `r_card`/`r_pill`.
+     * No-op when motion is gated off, so reduced-motion devices keep the plain surface.
+     *
+     * Composes with [attachPressSpring] (scale + haptics) rather than replacing it.
+     */
+    fun attachCardRipple(view: View, radiusDp: Float = 20f) {
+        if (!motionAllowed(view)) return
+        if (view.background is android.graphics.drawable.RippleDrawable) return
+        val density = view.resources.displayMetrics.density
+        val mask = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            setCornerRadius(radiusDp * density)
+        }
+        val base = view.background
+        val ripple = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x33FFFFFF), base, mask
+        )
+        view.background = ripple
+    }
 }
 
 /**
@@ -161,21 +182,37 @@ object LiquidGlass {
  * moving the whole capsule slid it off-screen mid-drag (v3.9.2 fix), so the drag now gives tactile
  * scale feedback and the section snaps on release.
  *
+ * Direction is resolved by the pure [com.mediahub.grabber.TabNavigation.navDragStep] so the sign
+ * convention (the finger travels with the content: dragging right reveals the *previous* section)
+ * is fixed in one place and unit tested, never re-derived here. RTL mirrors the step. Drag targets
+ * are restricted to real pager pages — [dragTargets] excludes tap-only surfaces (Gallery) so a
+ * drag can never launch one or jump across it. Rubber-band resistance is applied at the first/last
+ * drag target so the user sees the boundary instead of the offset being silently swallowed.
+ *
  * Respects the app-wide motion policy via [LiquidGlass.motionAllowed] (reduced motion, low-RAM and
  * battery-saver devices get no scale animation, only the section switch).
  */
 class LiquidNavBar(
     private val container: View,
     private val tabs: List<View>,
-    private val onStep: (Int) -> Unit
+    private val onStep: (Int) -> Unit,
+    private val dragTargets: Set<Int> = tabs.indices.toSet()
 ) {
     private var startX = 0f
     private var dragging = false
     private var offsetX = 0f
     private var current = 0
     private val tabWidth: Float get() = (container.width.coerceAtLeast(1) / tabs.size.coerceAtLeast(1)).toFloat()
+    private val rtl: Boolean get() = container.layoutDirection == View.LAYOUT_DIRECTION_RTL
+
+    /** Ordered drag targets — Gallery (tap-only) is excluded so a drag can never launch it. */
+    private val targets: List<Int> get() = dragTargets.toList().sorted()
 
     fun setCurrent(index: Int) { current = index.coerceIn(0, tabs.size - 1) }
+
+    /** Nearest drag target to [current], so a stale index snaps onto a real pager page. */
+    private fun resolveCurrent(): Int =
+        com.mediahub.grabber.TabNavigation.resolveNearestTarget(current, targets)
 
     @SuppressLint("ClickableViewAccessibility")
     fun attach() {
@@ -194,15 +231,32 @@ class LiquidNavBar(
                     if (!dragging && kotlin.math.abs(dx) > 10f) dragging = true
                     offsetX = dx
                     if (dragging && LiquidGlass.motionAllowed(v)) {
-                        v.scaleX = 1f - (0.02f * (kotlin.math.abs(dx) / tabWidth).coerceIn(0f, 1f))
+                        val t = targets
+                        val first = t.firstOrNull() ?: 0
+                        val last = t.lastOrNull() ?: 0
+                        val cur = resolveCurrent()
+                        // Rubber-band: at the ends the scale compresses instead of jumping past.
+                        // dx > 0 is a rightward drag, and rightward means "previous" (see
+                        // navDragStep). So over-dragging past the first target is dx > 0 and past
+                        // the last target is dx < 0. The inverse resisted only the *valid*
+                        // direction and never the ends, so nothing actually felt rubber-banded.
+                        val atFirst = cur == first && dx > 0f
+                        val atLast = cur == last && dx < 0f
+                        val resist = if (atFirst || atLast) 0.4f else 1f
+                        val mag = (kotlin.math.abs(dx) / tabWidth).coerceIn(0f, 1f) * resist
+                        v.scaleX = 1f - (0.02f * mag)
                         v.scaleY = v.scaleX
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     val wasDragging = dragging
                     if (dragging) {
-                        val steps = (offsetX / tabWidth).roundToInt()
-                        val target = (current + steps).coerceIn(0, tabs.size - 1)
+                        // Pure, unit-tested direction maths: right => previous, RTL mirrored.
+                        val step = com.mediahub.grabber.TabNavigation.navDragStep(offsetX, tabWidth, rtl)
+                        val cur = resolveCurrent()
+                        // Step by position in the sorted target list so an excluded index
+                        // (Gallery = 2) is stepped *over*, not treated as a neighbour.
+                        val target = com.mediahub.grabber.TabNavigation.stepTarget(cur, step, targets)
                         if (LiquidGlass.motionAllowed(v)) {
                             v.animate()
                                 .scaleX(1f).scaleY(1f)
@@ -213,7 +267,7 @@ class LiquidNavBar(
                             v.scaleX = 1f; v.scaleY = 1f
                         }
                         offsetX = 0f
-                        if (target != current) onStep(target)
+                        if (target != cur) onStep(target)
                     }
                     dragging = false
                     consumed = wasDragging

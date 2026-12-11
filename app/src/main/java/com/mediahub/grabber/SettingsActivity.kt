@@ -54,6 +54,26 @@ class SettingsActivity : AppCompatActivity() {
             b.rowTransferInfo, b.rowPushLogs, b.rowTelegram, b.rowCheckUpdates, b.btnDonate,
             b.btnCopyRip, b.btnCopyCcp
         )
+        // Radius-masked ripple on every tappable settings card (clipped to r_card), composing
+        // with the press-spring. No RenderEffect on these — the blur contract keeps blur on the
+        // decorative aurora backdrop only.
+        LiquidGlass.attachCardRipple(b.rowTheme)
+        LiquidGlass.attachCardRipple(b.rowPalette)
+        LiquidGlass.attachCardRipple(b.rowMotion)
+        LiquidGlass.attachCardRipple(b.rowFolder)
+        LiquidGlass.attachCardRipple(b.rowParallel)
+        LiquidGlass.attachCardRipple(b.rowDonate)
+        LiquidGlass.attachCardRipple(b.rowTelegram)
+        LiquidGlass.attachCardRipple(b.rowEngineMode)
+        LiquidGlass.attachCardRipple(b.rowSpeedTest)
+        LiquidGlass.attachCardRipple(b.rowAsk.root)
+        LiquidGlass.attachCardRipple(b.rowClip.root)
+        LiquidGlass.attachCardRipple(b.rowHistory.root)
+        LiquidGlass.attachCardRipple(b.rowMp3.root)
+        LiquidGlass.attachCardRipple(b.rowWifiOnly.root)
+        LiquidGlass.attachCardRipple(b.rowEmbedSubs.root)
+        LiquidGlass.attachCardRipple(b.rowEmbedThumb.root)
+        LiquidGlass.attachCardRipple(b.rowSponsorBlock.root)
         // The search field stays sharp: RenderEffect blurs the whole subtree
         // (hint + typed query). Glass depth comes from the aurora backdrop.
         LiquidGlass.entranceFadeSlide(b.settingsSearch, 60L)
@@ -248,8 +268,12 @@ class SettingsActivity : AppCompatActivity() {
             LiquidGlass.attachPressSpring(swatch)
             swatch.setOnClickListener {
                 PalettePrefs.setSelected(this, p.key)
-                buildPaletteSwatches()
-                toast("Accent: ${p.name}")
+                // Persisting the choice was all v3.9.2 did: nothing re-themed the visible views,
+                // so the accent only changed after a full restart (issue #23). Apply it to the
+                // process-wide palette, then rebuild the screen so every row, switch and button
+                // picks up the new colours.
+                AppColors.init(applicationContext)
+                recreate()
             }
             b.paletteSwatches.addView(swatch)
         }
@@ -261,22 +285,38 @@ class SettingsActivity : AppCompatActivity() {
         b.switchMotion.isChecked = reduceMotion
         b.themeValue.text = themeLabels()[ThemeChoice.values.indexOf(AppTheme.selected(this))]
         b.folderValue.text = Prefs.destinationLabel(this)
-        applyToggle(b.rowAsk, R.drawable.ic_link, Prefs.askOnLink(this))
-        applyToggle(b.rowClip, R.drawable.ic_paste, Prefs.watchClipboard(this))
-        applyToggle(b.rowHistory, R.drawable.ic_history, Prefs.keepHistory(this))
-        applyToggle(b.rowMp3, R.drawable.ic_music, Prefs.mp3Default(this))
-        applyToggle(b.rowWifiOnly, R.drawable.ic_wifi, Prefs.wifiOnly(this))
-        applyToggle(b.rowEmbedSubs, R.drawable.ic_subs, Prefs.embedSubs(this))
-        applyToggle(b.rowEmbedThumb, R.drawable.ic_image, Prefs.embedThumbnail(this))
-        applyToggle(b.rowSponsorBlock, R.drawable.ic_shield, Prefs.sponsorBlock(this))
+        applyToggle(b.rowAsk, R.drawable.ic_link, R.string.set_ask_title, R.string.set_ask_sub, Prefs.askOnLink(this))
+        applyToggle(b.rowClip, R.drawable.ic_paste, R.string.set_clip_title, R.string.set_clip_sub, Prefs.watchClipboard(this))
+        applyToggle(b.rowHistory, R.drawable.ic_history, R.string.set_history_title, R.string.set_history_sub, Prefs.keepHistory(this))
+        applyToggle(b.rowMp3, R.drawable.ic_music, R.string.set_mp3_title, R.string.set_mp3_sub, Prefs.mp3Default(this))
+        applyToggle(b.rowWifiOnly, R.drawable.ic_wifi, R.string.set_wifi_title, R.string.set_wifi_sub, Prefs.wifiOnly(this))
+        applyToggle(b.rowEmbedSubs, R.drawable.ic_subs, R.string.set_subs_title, R.string.set_subs_sub, Prefs.embedSubs(this))
+        applyToggle(b.rowEmbedThumb, R.drawable.ic_image, R.string.set_thumb_title, R.string.set_thumb_sub, Prefs.embedThumbnail(this))
+        applyToggle(b.rowSponsorBlock, R.drawable.ic_shield, R.string.set_sponsor_title, R.string.set_sponsor_sub, Prefs.sponsorBlock(this))
         b.version.text = "Media Grabber v${BuildInfo.version} · vc${BuildInfo.code}"
         b.paletteName.text = PalettePrefs.selected(this).name
     }
 
-    /** Animated on/off switcher: the row owns the tap, the switch mirrors the state. */
-    private fun applyToggle(row: com.mediahub.grabber.databinding.ItemToggleBinding, icon: Int, on: Boolean) {
+    /**
+     * Animated on/off switcher: the row owns the tap, the switch mirrors the state.
+     *
+     * The title and subtitle are passed in rather than baked into `item_toggle.xml`, because the
+     * same layout is included eight times. v3.9.2 shipped without setting them at all, so every
+     * toggle row rendered as an icon and a switch with no text (issue #23).
+     */
+    private fun applyToggle(
+        row: com.mediahub.grabber.databinding.ItemToggleBinding,
+        icon: Int,
+        titleRes: Int,
+        subtitleRes: Int,
+        on: Boolean
+    ) {
         val sw = row.rowSwitch
         val label = row.rowTitle
+        label.setText(titleRes)
+        row.rowSubtitle.setText(subtitleRes)
+        row.rowTitle.visibility = android.view.View.VISIBLE
+        row.rowSubtitle.visibility = android.view.View.VISIBLE
         sw.isChecked = on
         // accent2 is theme-resolved and AA-safe in both modes (see Palette.kt / AppColors).
         val onTint = AppColors.currentAccent2()

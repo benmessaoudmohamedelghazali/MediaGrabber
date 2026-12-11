@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebChromeClient
@@ -109,6 +110,10 @@ class MainActivity : AppCompatActivity() {
             b.btnPasteFirst, b.navGrab, b.navBrowse, b.navDownloads, b.btnWebGrab
         )
         LiquidGlass.entranceFadeSlide(b.inputCard, 40L)
+        // Radius-masked ripple on the main card (clipped to r_card), composing with the
+        // press-spring. No RenderEffect here — the blur contract keeps blur on auroraBackdrop.
+        // Pills that swap backgrounds at runtime (destChip / btnMp3Quick) keep the press-spring.
+        LiquidGlass.attachCardRipple(b.inputCard)
         // Blur the ambient aurora backdrop so glass surfaces (nav, cards) get
         // genuine frosted depth. Never blur the foreground nav itself — a
         // RenderEffect on the nav smears its own icons and labels.
@@ -125,8 +130,14 @@ class MainActivity : AppCompatActivity() {
         liquidNav = com.mediahub.grabber.ui.LiquidNavBar(
             b.bottomGlassNav,
             listOf(b.navGrab, b.navBrowse, b.navGallery, b.navDownloads),
-            { navIdx -> switchNav(navSwap[navIdx]) }
+            { navIdx -> switchNav(navSwap[navIdx]) },
+            // Gallery (visual index 2) is tap-only: a drag can never launch it or jump across it.
+            dragTargets = setOf(0, 1, 3)
         ).apply { attach() }
+
+        // Place the sliding indicator on the initial tab once the nav has laid out (the pill
+        // must start over the active tab, not at width 0).
+        b.bottomGlassNav.post { moveNavIndicator(navSwap[currentNav], animate = false) }
 
         telegramEligible = savedInstanceState == null && intent?.action !in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE, Intent.ACTION_VIEW)
         askNotifications()
@@ -253,25 +264,87 @@ class MainActivity : AppCompatActivity() {
         }
         if (index !in 0..2) return
         if (currentNav != index) clearJobSelection()
+        val fromIndex = currentNav
         currentNav = index
         val changed = b.viewFlipper.displayedChild != index
+        // Swap the page first (the state change), then slide it in. The new screen enters from
+        // the side of the destination: forward (higher index) from the right, backward (lower
+        // index) from the left, mirrored for RTL. Reduced-motion keeps the swap, drops the movement.
         b.viewFlipper.displayedChild = index
-        if (changed) LiquidGlass.entranceFadeSlide(b.viewFlipper, 0L)
-        val tabs = listOf(b.navGrab, b.navBrowse, b.navDownloads)
+        if (changed) slideContentTo(b.viewFlipper, fromIndex, index)
+        // The glass pill slides to the destination tab on every switch, both directions.
+        // Reduced-motion jumps it (state change kept, movement dropped).
+        moveNavIndicator(navSwap[index], animate = changed && LiquidGlass.motionAllowed(b.bottomGlassNav))
+        val tabs = listOf(b.navGrab, b.navBrowse, b.navGallery, b.navDownloads)
+        val activeVisual = navSwap[index]
         tabs.forEachIndexed { i, tv ->
-            val on = i == index
+            val on = i == activeVisual
             tv.isSelected = on
             tv.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(getColor(if (on) R.color.accent else R.color.muted))
-            tv.setBackgroundResource(if (on) R.drawable.bg_pill_active else R.drawable.bg_pill)
+            // All tab backgrounds are transparent: the sliding indicator (navIndicator) carries the
+            // single active pill, so it stays visible over the glass bar while it slides.
             tv.setTextColor(getColor(if (on) R.color.text else R.color.muted))
         }
-        b.brandSubtitle.setText(when (index) {
-            1 -> R.string.nav_hint
-            2 -> R.string.multi_hint
-            else -> R.string.design_tagline
-        })
+        // Brand line stays brand-level (V10); each screen owns its own subtitle.
+        b.brandSubtitle.setText(R.string.design_tagline)
         if (index == 1 && !webInitialized) {
             initBrowser()
+        }
+    }
+
+    /**
+     * Slide [flipper] to the page shown at [toIndex]. The new page enters from the side of the
+     * destination: forward (toIndex > fromIndex) slides in from the right, backward from the left,
+     * mirrored for RTL. Reduced-motion (or an unlaid-out view) keeps the instant page swap and
+     * drops the movement — the state change always happens, the slide never does.
+     */
+    private fun slideContentTo(flipper: android.widget.ViewFlipper, fromIndex: Int, toIndex: Int) {
+        if (!LiquidGlass.motionAllowed(flipper) || flipper.width <= 0) {
+            flipper.translationX = 0f
+            return
+        }
+        flipper.animate().cancel()
+        val forward = if (toIndex > fromIndex) 1 else -1
+        val rtl = flipper.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val sign = if (rtl) -forward else forward
+        flipper.translationX = sign * flipper.width.toFloat()
+        flipper.animate()
+            .translationX(0f)
+            .setDuration(200L)
+            .setInterpolator(DecelerateInterpolator(1.5f))
+            .start()
+    }
+
+    /**
+     * Move the sliding glass pill to the nav tab at [visualIndex] (0=Grab, 1=Browse, 2=Gallery,
+     * 3=Downloads). Sizes the indicator to the tab cell and translates it to the tab's left edge so
+     * it slides to the destination every time, in both directions. [animate] false (or reduced
+     * motion) jumps it to the destination — the indicator still arrives, just without movement.
+     */
+    private fun moveNavIndicator(visualIndex: Int, animate: Boolean) {
+        val nav = b.bottomGlassNav
+        val indicator = b.navIndicator
+        val tabs = listOf(b.navGrab, b.navBrowse, b.navGallery, b.navDownloads)
+        if (visualIndex !in tabs.indices) return
+        runCatching {
+            val tab = tabs[visualIndex]
+            // Fresh LayoutParams (reassigning the same object is a setLayoutParams no-op, so the
+            // width would never update). Preserve start|center_vertical so the base position and
+            // the tab's left edge share the same origin — translationX then aligns them.
+            indicator.layoutParams = android.widget.FrameLayout.LayoutParams(
+                tab.width, android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            ).apply { gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL }
+            val targetX = tab.left.toFloat()
+            indicator.animate().cancel()
+            if (animate && LiquidGlass.motionAllowed(nav)) {
+                indicator.animate()
+                    .translationX(targetX)
+                    .setDuration(200L)
+                    .setInterpolator(DecelerateInterpolator(1.5f))
+                    .start()
+            } else {
+                indicator.translationX = targetX
+            }
         }
     }
 
@@ -489,6 +562,9 @@ class MainActivity : AppCompatActivity() {
             maybeStartClipWatcher()
             maybeShowClipboardPopup()
             queueCommunityPrompt()
+            // Re-sync the fluid indicator after returning from GalleryActivity (or any
+            // recreate) so its internal index cannot go stale vs the visible section.
+            liquidNav?.setCurrent(navSwap[currentNav])
         }
     }
 

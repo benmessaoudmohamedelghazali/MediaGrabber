@@ -35,4 +35,12 @@
     <!-- Touch targets (44dp+ minimum) -->
     <dimen name="touch_min">48dp</dimen>
     <dimen name="touch_control">52dp</dimen>
+
+    <!-- Bottom navigation surface (v3.9.3)
+         The nav is the single owner of the bottom safe area. nav_bar_height is the
+         intrinsic minimum bar height; nav_reserve (bar + s4 gutter) is the bottom
+         inset every scrollable content container must clear so nothing is ever drawn
+         under the bar. -->
+    <dimen name="nav_bar_height">68dp</dimen>
+    <dimen name="nav_reserve">88dp</dimen>
 </resources>

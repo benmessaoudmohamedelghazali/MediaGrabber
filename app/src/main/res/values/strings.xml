@@ -136,4 +136,22 @@ Media saved by this app will appear here. Try another filter if you already have
     <string name="status_ready">Ready to grab</string>
     <string name="status_detecting">Detecting link…</string>
     <string name="status_error">Paste a valid http(s) link</string>
+
+    <!-- Settings rows: these were rendered with no label at all in v3.9.2 -->
+    <string name="set_ask_title">Ask before downloading</string>
+    <string name="set_ask_sub">Pick the format yourself instead of grabbing the first match</string>
+    <string name="set_clip_title">Watch clipboard</string>
+    <string name="set_clip_sub">Offer the link you just copied</string>
+    <string name="set_history_title">Keep finished</string>
+    <string name="set_history_sub">Leave completed downloads in the list</string>
+    <string name="set_mp3_title">MP3 by default</string>
+    <string name="set_mp3_sub">Save audio as MP3 instead of the source format</string>
+    <string name="set_wifi_title">Wi-Fi only</string>
+    <string name="set_wifi_sub">Pause downloads while on mobile data</string>
+    <string name="set_subs_title">Embed subtitles</string>
+    <string name="set_subs_sub">Write subtitles into the video file</string>
+    <string name="set_thumb_title">Embed thumbnail</string>
+    <string name="set_thumb_sub">Use the poster as cover art</string>
+    <string name="set_sponsor_title">SponsorBlock</string>
+    <string name="set_sponsor_sub">Skip sponsor segments where the engine supports it</string>
 </resources>

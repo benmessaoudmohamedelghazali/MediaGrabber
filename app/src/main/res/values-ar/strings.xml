@@ -135,4 +135,20 @@
     <string name="donate_title">ادعم Media Grabber</string>
     <string name="donate_message">Media Grabber مجاني — بدون إعلانات، بدون تتبع، وبدون نسخة مدفوعة. إذا كان التطبيق مفيدًا لك، فإن دعمك يساعد على استمراره.</string>
     <string name="donate_view_credentials">عرض تفاصيل الدعم</string>
+    <string name="set_ask_title">اسأل قبل التنزيل</string>
+    <string name="set_ask_sub">اختر الصيغة بنفسك بدل تنزيل أول نتيجة</string>
+    <string name="set_clip_title">مراقبة الحافظة</string>
+    <string name="set_clip_sub">اقترح الرابط الذي نسخته للتو</string>
+    <string name="set_history_title">الاحتفاظ بالمكتملة</string>
+    <string name="set_history_sub">أبقِ التنزيلات المكتملة في القائمة</string>
+    <string name="set_mp3_title">MP3 افتراضيًا</string>
+    <string name="set_mp3_sub">احفظ الصوت بصيغة MP3 بدل الصيغة الأصلية</string>
+    <string name="set_wifi_title">Wi-Fi فقط</string>
+    <string name="set_wifi_sub">أوقف التنزيل عند استخدام بيانات الهاتف</string>
+    <string name="set_subs_title">دمج الترجمة</string>
+    <string name="set_subs_sub">اكتب الترجمة داخل ملف الفيديو</string>
+    <string name="set_thumb_title">دمج الصورة المصغّرة</string>
+    <string name="set_thumb_sub">استخدم الملصق كغلاف</string>
+    <string name="set_sponsor_title">SponsorBlock</string>
+    <string name="set_sponsor_sub">تخطَّ مقاطع الرعاية حيث يدعمها المحرك</string>
 </resources>
