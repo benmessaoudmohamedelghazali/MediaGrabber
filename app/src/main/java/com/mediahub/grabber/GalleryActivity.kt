@@ -87,14 +87,14 @@ class GalleryActivity : AppCompatActivity() {
             // Clear the bottom nav so the last grid row is never hidden behind it (V2).
             setPadding(dp(16), dp(8), dp(16), dp(88))
         }
-        root.addView(content, FrameLayout.LayoutParams(-1, -1).apply { layoutGravity = Gravity.TOP })
+        root.addView(content, FrameLayout.LayoutParams(-1, -1).apply { gravity = Gravity.TOP })
 
         // ---- Header (V11): baseline-aligned title, equal touch_min icon buttons, centred glyphs ----
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         top.addView(button("‹") { finish() }.apply { contentDescription = getString(R.string.action_back) }, LinearLayout.LayoutParams(dp(48), dp(48)))
         top.addView(text(getString(R.string.gallery_title), 25f).apply {
-            setTypeface(null, 1); setPadding(dp(12), 0, 0, 0); baselineAlignBottom = true
-        }, LinearLayout.LayoutParams(0, -2, 1f))
+            setTypeface(null, 1); setPadding(dp(12), 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { baselineAlignBottom = true })
         top.addView(button("↻") { refresh() }.apply { contentDescription = getString(R.string.gallery_refresh) }, LinearLayout.LayoutParams(dp(48), dp(48)))
         top.addView(button("") { startActivity(android.content.Intent(this, SettingsActivity::class.java)) }.apply {
             contentDescription = getString(R.string.nav_settings)
@@ -126,8 +126,8 @@ class GalleryActivity : AppCompatActivity() {
         }
         scroll.addView(filters)
         // Edge fades so a cut chip reads as scrollable, not broken.
-        scroll.addView(View(this).apply { setBackgroundResource(R.drawable.bg_fade_left); layoutParams = FrameLayout.LayoutParams(dp(28), -1).apply { layoutGravity = Gravity.START } }, 0)
-        scroll.addView(View(this).apply { setBackgroundResource(R.drawable.bg_fade_right); layoutParams = FrameLayout.LayoutParams(dp(28), -1).apply { layoutGravity = Gravity.END } }, 1)
+        scroll.addView(View(this).apply { setBackgroundResource(R.drawable.bg_fade_left); layoutParams = FrameLayout.LayoutParams(dp(28), -1).apply { gravity = Gravity.START } }, 0)
+        scroll.addView(View(this).apply { setBackgroundResource(R.drawable.bg_fade_right); layoutParams = FrameLayout.LayoutParams(dp(28), -1).apply { gravity = Gravity.END } }, 1)
         content.addView(scroll, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(10) })
 
         // ---- Compact tools row (V12): sort menu + view toggle, chip height, equal weight ----
@@ -175,7 +175,7 @@ class GalleryActivity : AppCompatActivity() {
         // ---- Bottom nav (V7): one surface, inset inner-pill active indicator, intrinsic height ----
         val navigation = LinearLayout(this).apply {
             setBackgroundResource(R.drawable.bg_glass_nav)
-            minHeight = dp(68)
+            minimumHeight = dp(68)
             setPadding(dp(4), dp(4), dp(4), dp(4))
             // No RenderEffect on the capsule: it carries the nav icons and labels. Same class of
             // defect PR #14 fixed on Home; guarded by liquid_glass_test.
@@ -190,7 +190,7 @@ class GalleryActivity : AppCompatActivity() {
                 if (index == 2) setBackgroundResource(R.drawable.bg_nav_tab_active) else setBackgroundResource(R.drawable.bg_pill)
             }, LinearLayout.LayoutParams(0, dp(68), 1f).apply { if (index > 0) marginStart = dp(4) })
         }
-        root.addView(navigation, FrameLayout.LayoutParams(-1, -2).apply { layoutGravity = Gravity.BOTTOM })
+        root.addView(navigation, FrameLayout.LayoutParams(-1, -2).apply { gravity = Gravity.BOTTOM })
         // Keep the content clear of the nav even if the bar grows at fontScale 1.3/2.0:
         // bottom-inset = nav height (bottom - top) + s4 gutter, recomputed on every re-layout.
         navigation.addOnLayoutChangeListener { _, _, _, _, bottom, _, _, top, _ ->

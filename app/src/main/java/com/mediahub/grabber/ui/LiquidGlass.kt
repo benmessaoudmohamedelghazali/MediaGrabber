@@ -163,7 +163,7 @@ object LiquidGlass {
         if (view.background is android.graphics.drawable.RippleDrawable) return
         val density = view.resources.displayMetrics.density
         val mask = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.Shape.RECTANGLE
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
             setCornerRadius(radiusDp * density)
         }
         val base = view.background
