@@ -54,14 +54,14 @@ TASK_BOARD = [
      'Extended for the release: CHANGELOG v3.9.2 section + docs/v3.9.2-design-refresh.md.'],
     ['MG-008', 'Manager', 'Repository hygiene: untrack .DS_Store x2 and scripts/__pycache__, add ignore rules', 'P2', 'Done', D, D, BRANCH,
      'git rm --cached; .gitignore extended.'],
-    ['MG-009', 'Backend Developer', 'Triage 11 open Dependabot PRs into isolated same-major PRs', 'P1', 'Backlog', D, '2026-12-17', 'none yet',
-     'Major bumps collide with strict gradle/verification-metadata.xml and AGP 8.x. Still open after v3.9.2.'],
+    ['MG-009', 'Backend Developer', 'Triage 11 open Dependabot PRs into isolated same-major PRs', 'P1', 'In Progress', '2026-12-11', '2026-12-17', 'main (Dependabot branches)',
+     'Triage run 2026-12-11 (docs/dependency-triage-2026-12.md): merged #6/#7/#9/#12 (CI-exercised action bumps; #12 flagged as tag-only validation), #10 conflicts -> rebase requested. Root cause of the red library PRs is strict dependency verification, proven: bumped versions have 0 checksum rows. #1/#2/#4 blocked on metadata; #3 material 1.14 parked until the UI freeze; #5 Gradle 9 and #11 jni 0.22 need migration plans.'],
     ['MG-010', 'Tester', 'Execute docs/device-validation-matrix.md on API 29 and API 34 ARM64', 'P0', 'Backlog', D, '2026-12-19', 'none yet',
      'REL-01: never executed since 3.0.1. The single reason the gate is still HOLD.'],
     ['MG-011', 'Tester', 'Branch CI green after the blur fixes', 'P1', 'Done', D, D, 'PR #15',
      'Run 48558222470 success; final release commit 8d94088 green in run 48572534795 (android-build 2m50s, rust-core 16s).'],
     ['MG-012', 'Backend Developer', 'Device-verify MP3 vs original audio output after 3.9.x UI work', 'P2', 'Backlog', D, '2026-12-19', 'none yet',
-     'Carry-over from BUG-01 acceptance; needs hardware.'],
+     'Folded into REL-01 block B1 (docs/rel-01-run-sheet-v3.9.2.md); needs hardware.'],
     ['MG-013', 'UI/UX Designer', 'Sweep remaining glass surfaces for the same blur defect class', 'P2', 'Done', D, D, BRANCH,
      'Swept: blur call sites are auroraBackdrop only (Home + Settings). No further misuse.'],
     ['MG-014', 'Manager', 'Cut v3.9.2 (versionCode 52) only after #15+#16 merge and CI is green', 'P0', 'Done', D, D, BRANCH,
@@ -118,6 +118,10 @@ TASK_BOARD = [
      'No child clipped by parent bounds; legible sharp placeholders (no RenderEffect); overlays anchored inside their owner; edge-to-edge chip rows with clipToPadding=false plus a peek/fade.'],
     ['MG-040', 'Manager', 'V4: Home quick pills (Saving to ... / + MP3) were 12dp tall because a radius token was used as a height; caption clipped', 'P1', 'Done', D, D, BRANCH,
      'Fixed in activity_main.xml (wrap_content + minHeight s7 + s2 padding). scripts/layout_token_test.py now fails CI if any r_* radius token is used as layout_width/height; it reproduces the defect on the pre-fix layout.'],
+    ['MG-041', 'Backend Developer', 'E1/E2 (issue #20): nav drag direction + RTL + one-section-per-gesture with unit tests, and the bottom-edge insets contract (nav_clearance)', 'P1', 'In Progress', '2026-12-11', '2026-12-15', 'branch from main',
+     'Split out of MG-035: the gesture maths and the insets contract are engineering, not design. Goes first so the designer rebases onto a fixed gesture. Owns .kt + the spacing token; Xenos owns the layouts.'],
+    ['MG-042', 'Manager', 'Dependency-verification refresh workflow so library bumps can be unblocked without a local JDK', 'P1', 'Done', '2026-12-11', '2026-12-11', BRANCH,
+     '.github/workflows/refresh-dependency-verification.yml: workflow_dispatch regenerates gradle/verification-metadata.xml and uploads it as an artifact, never commits. Human reviews the checksum diff and lands it with the version bump.'],
 ]
 
 DAILY_LOG = [
@@ -175,7 +179,7 @@ DAILY_LOG = [
 
 GATE = [
     ['All P0/P1 tasks Done', 'Manager', 'No',
-     'MG-010 and MG-034 (REL-01 device matrix, issue #19) are P0 Backlog; MG-035/MG-036/MG-038/MG-039 are P1 Backlog, MG-009 P1 (MG-037 withdrawn as not an app defect; MG-040 closed). Everything else is Done.',
+     'MG-010 and MG-034 (REL-01, issue #19) are P0 Backlog; MG-035/MG-036/MG-038/MG-039 (design) plus MG-041 (engineering, issue #20) are P1, and MG-009 is P1 In Progress (MG-037 withdrawn, MG-040/MG-042 closed). Everything else is Done.',
      'HOLD'],
     ['Static/resource test suite green', 'Tester', 'Yes',
      '39 tests OK (26 baseline + 4 blur + 5 palette + 3 strings + 1 view-binding) on 8d94088.',
