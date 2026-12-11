@@ -30,7 +30,7 @@
     <dimen name="elev_1">2dp</dimen>
     <dimen name="elev_2">6dp</dimen>
     <dimen name="elev_3">12dp</dimen>
-    <dimen name="elev_nav">6dp</dimen>
+    <dimen name="elev_nav">0dp</dimen>
 
     <!-- Touch targets (44dp+ minimum) -->
     <dimen name="touch_min">48dp</dimen>

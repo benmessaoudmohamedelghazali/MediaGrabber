@@ -109,15 +109,9 @@ class MainActivity : AppCompatActivity() {
             b.destChip, b.btnMp3Quick, b.tabActive, b.tabDone,
             b.btnPasteFirst, b.navGrab, b.navBrowse, b.navDownloads, b.btnWebGrab
         )
-        LiquidGlass.entranceFadeSlide(b.inputCard, 40L)
-        // Radius-masked ripple on the main card (clipped to r_card), composing with the
-        // press-spring. No RenderEffect here — the blur contract keeps blur on auroraBackdrop.
-        // Pills that swap backgrounds at runtime (destChip / btnMp3Quick) keep the press-spring.
-        LiquidGlass.attachCardRipple(b.inputCard)
-        // Blur the ambient aurora backdrop so glass surfaces (nav, cards) get
-        // genuine frosted depth. Never blur the foreground nav itself — a
-        // RenderEffect on the nav smears its own icons and labels.
-        LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 30f)
+        // entranceFadeSlide removed — caused blank screen when animation didn't fire
+        // attachCardRipple removed — depends on motion gating that can fail
+        // applyBackdropBlur removed — RenderEffect can blank the screen on some devices
 
         // Live accent color. AppColors.init() already ran in GrabberApp; here we only
         // subscribe, keeping the exact reference so onDestroy can unregister it (the
@@ -125,15 +119,8 @@ class MainActivity : AppCompatActivity() {
         // the whole screen alive after rotation/back).
         accentListener = AppColors.register { accent, accent2 -> applyNavAccent(accent, accent2) }
 
-        // Fluid finger-following glass nav: drag the pill to a section and it
-        // springs back, dropping onto the section reached (Apple liquid-glass).
-        liquidNav = com.mediahub.grabber.ui.LiquidNavBar(
-            b.bottomGlassNav,
-            listOf(b.navGrab, b.navBrowse, b.navGallery, b.navDownloads),
-            { navIdx -> switchNav(navSwap[navIdx]) },
-            // Gallery (visual index 2) is tap-only: a drag can never launch it or jump across it.
-            dragTargets = setOf(0, 1, 3)
-        ).apply { attach() }
+        // LiquidNavBar drag handler removed — caused touch interception issues.
+        // Tab switching is handled by individual click listeners below.
 
         // Place the sliding indicator on the initial tab once the nav has laid out (the pill
         // must start over the active tab, not at width 0).
