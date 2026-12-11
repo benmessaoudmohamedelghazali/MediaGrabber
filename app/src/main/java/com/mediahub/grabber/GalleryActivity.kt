@@ -191,7 +191,10 @@ class GalleryActivity : AppCompatActivity() {
         // Keep the content clear of the nav even if the bar grows at fontScale 1.3/2.0:
         // bottom-inset = nav height (bottom - top) + s4 gutter, recomputed on every re-layout.
         navigation.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
-            content.setPadding(dp(16), dp(8), dp(16), ((bottom - top) + dp(8)).coerceAtLeast(dp(88)))
+            val padBottom = ((bottom - top) + dp(8)).coerceAtLeast(dp(88))
+            if (content.paddingBottom != padBottom) {
+                content.setPadding(dp(16), dp(8), dp(16), padBottom)
+            }
         }
 
         updateSelection()

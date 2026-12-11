@@ -70,6 +70,9 @@ class MainActivity : AppCompatActivity() {
         if (destination in 0..2) switchNav(destination)
     }
     private var webInitialized = false
+    private var webView: WebView? = null
+    private var pendingWebUrl: String? = null
+    private var lastRecentLinks: List<Pair<String, String>> = emptyList()
     private var lastClipboardPrompted: String = ""
     private var lastHandled: String = ""
     private var importingBatch = false
@@ -110,7 +113,7 @@ class MainActivity : AppCompatActivity() {
         )
         // entranceFadeSlide removed — caused blank screen when animation didn't fire
         // attachCardRipple removed — depends on motion gating that can fail
-        LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 42f)
+        LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 24f)
 
         // Live accent color. AppColors.init() already ran in GrabberApp; here we only
         // subscribe, keeping the exact reference so onDestroy can unregister it (the
@@ -262,7 +265,7 @@ class MainActivity : AppCompatActivity() {
         // the side of the destination: forward (higher index) from the right, backward (lower
         // index) from the left, mirrored for RTL. Reduced-motion keeps the swap, drops the movement.
         b.viewFlipper.displayedChild = index
-        if (changed) slideContentTo(b.viewFlipper, fromIndex, index)
+        if (changed && fromIndex != 1 && index != 1) slideContentTo(b.viewFlipper, fromIndex, index) else if (changed) { b.viewFlipper.animate().cancel(); b.viewFlipper.translationX = 0f }
         // The glass pill slides to the destination tab on every switch, both directions.
         // Reduced-motion jumps it (state change kept, movement dropped).
         moveNavIndicator(navSwap[index], animate = changed && LiquidGlass.motionAllowed(b.bottomGlassNav))
@@ -279,7 +282,7 @@ class MainActivity : AppCompatActivity() {
         // Brand line stays brand-level (V10); each screen owns its own subtitle.
         b.brandSubtitle.setText(R.string.design_tagline)
         if (index == 1 && !webInitialized) {
-            b.webView.post {
+            b.webContainer.post {
                 if (!isFinishing && !isDestroyed && !webInitialized) initBrowser()
             }
         }
@@ -377,8 +380,9 @@ class MainActivity : AppCompatActivity() {
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { marginEnd = pad }
                 setOnClickListener {
+                    pendingWebUrl = url
                     switchNav(1)
-                    b.webView.loadUrl(url)
+                    webView?.loadUrl(url)
                 }
             }
             LiquidGlass.attachPressSpring(chip)
@@ -388,19 +392,35 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun initBrowser() {
+        if (webInitialized) return
         webInitialized = true
-        b.webView.settings.apply {
+        val wv = runCatching {
+            WebView(this).also {
+                b.webContainer.addView(
+                    it,
+                    android.widget.FrameLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                )
+            }
+        }.getOrElse {
+            toast("Browser engine unavailable on this device")
+            return
+        }
+        webView = wv
+        wv.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
         }
-        b.webView.webChromeClient = object : WebChromeClient() {
+        wv.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 b.webProgress.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
                 b.webProgress.progress = newProgress
             }
         }
-        b.webView.webViewClient = object : WebViewClient() {
+        wv.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
                 val host = request?.url?.host?.lowercase().orEmpty()
                 if (adHosts.any { host == it || host.endsWith(".$it") }) {
@@ -413,26 +433,28 @@ class MainActivity : AppCompatActivity() {
                 if (!url.isNullOrBlank()) b.webUrlInput.setText(url)
             }
         }
-        b.webBack.setOnClickListener { if (b.webView.canGoBack()) b.webView.goBack() }
-        b.webReload.setOnClickListener { b.webView.reload() }
+        b.webBack.setOnClickListener { if (wv.canGoBack()) wv.goBack() }
+        b.webReload.setOnClickListener { wv.reload() }
         b.webUrlInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
                 val raw = b.webUrlInput.text?.toString()?.trim().orEmpty()
                 val target = if (raw.startsWith("http")) raw else "https://$raw"
-                b.webView.loadUrl(target)
+                wv.loadUrl(target)
                 hideKeyboard()
                 true
             } else false
         }
         b.btnWebGrab.setOnClickListener {
-            val currentUrl = b.webView.url ?: b.webUrlInput.text?.toString()?.trim().orEmpty()
+            val currentUrl = wv.url ?: b.webUrlInput.text?.toString()?.trim().orEmpty()
             if (currentUrl.startsWith("http")) {
                 openUrlInPicker(currentUrl)
             } else {
                 toast("Open a video page first")
             }
         }
-        b.webView.post { if (!isFinishing && !isDestroyed) b.webView.loadUrl("https://m.youtube.com") }
+        val initialUrl = pendingWebUrl ?: "https://m.youtube.com"
+        pendingWebUrl = null
+        wv.post { if (!isFinishing && !isDestroyed) wv.loadUrl(initialUrl) }
     }
 
     private fun maybeStartClipWatcher() {
@@ -737,6 +759,8 @@ class MainActivity : AppCompatActivity() {
     private fun renderRecent() {
         val jobs = JobQueue.jobs.value
         val links = jobs.map { it.url to it.title }.distinctBy { it.first }.take(6)
+        if (links == lastRecentLinks) return
+        lastRecentLinks = links
         b.recentRow.removeAllViews()
         b.recentScroll.visibility = if (links.size < 2) View.GONE else View.VISIBLE
         if (links.size < 2) return
@@ -892,13 +916,15 @@ class MainActivity : AppCompatActivity() {
         b.root.removeCallbacks(communityPrompt)
         telegramDialog?.dismiss()
         telegramDialog = null
-        if (webInitialized) {
+        webView?.let { wv ->
             runCatching {
-                b.webView.stopLoading()
-                b.webView.removeAllViews()
-                b.webView.destroy()
+                wv.stopLoading()
+                b.webContainer.removeView(wv)
+                wv.removeAllViews()
+                wv.destroy()
             }
         }
+        webView = null
         super.onDestroy()
     }
 

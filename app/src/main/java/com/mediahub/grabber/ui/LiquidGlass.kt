@@ -24,13 +24,22 @@ import androidx.core.view.WindowInsetsCompat
  * - Tactile spring press physics and subtle haptics for every glass pill/card.
  */
 object LiquidGlass {
+    @Volatile private var cachedLowRam: Boolean? = null
+    @Volatile private var lastPowerCheckMs = 0L
+    @Volatile private var cachedPowerSave = false
+
     fun motionAllowed(view: View): Boolean {
-        val ctx = view.context
+        val ctx = view.context.applicationContext
         if (ctx.getSharedPreferences("motion", android.content.Context.MODE_PRIVATE).getBoolean("reduce", false)) return false
         if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return false
-        if (ctx.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == true) return false
-        if (ctx.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true) return false
-        return true
+        val lowRam = cachedLowRam ?: (ctx.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == true).also { cachedLowRam = it }
+        if (lowRam) return false
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastPowerCheckMs > 5_000L) {
+            lastPowerCheckMs = now
+            cachedPowerSave = ctx.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true
+        }
+        return !cachedPowerSave
     }
 
 

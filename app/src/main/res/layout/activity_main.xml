@@ -474,8 +474,8 @@
                     android:progressTint="@color/accent"
                     android:visibility="gone" />
 
-                <WebView
-                    android:id="@+id/webView"
+                <FrameLayout
+                    android:id="@+id/webContainer"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:layout_marginTop="@dimen/s2"
