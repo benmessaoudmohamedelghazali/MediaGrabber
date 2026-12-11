@@ -68,7 +68,6 @@ class GalleryActivity : AppCompatActivity() {
         selecting = savedInstanceState?.getBoolean("selecting") ?: false
         selection.all(savedInstanceState?.getStringArrayList("selection").orEmpty())
         onBackPressedDispatcher.addCallback(this, selectionBack)
-        JobQueue.load(this)
         type = prefs.getString("type", "all") ?: "all"
         sort = prefs.getString("sort", "newest") ?: "newest"
         grid = prefs.getBoolean("grid", true)
@@ -175,7 +174,7 @@ class GalleryActivity : AppCompatActivity() {
         // ---- Bottom nav (V7): one surface, inset inner-pill active indicator, intrinsic height ----
         val navigation = LinearLayout(this).apply {
             setBackgroundResource(R.drawable.bg_glass_nav)
-            minimumHeight = dp(24)
+            minimumHeight = dp(68)
             setPadding(dp(4), dp(4), dp(4), dp(4))
             // No RenderEffect on the capsule: it carries the nav icons and labels. Same class of
             // defect PR #14 fixed on Home; guarded by liquid_glass_test.
@@ -186,12 +185,12 @@ class GalleryActivity : AppCompatActivity() {
                 isSelected = index == 2
                 setTextColor(getColor(if (index == 2) R.color.accent else R.color.muted))
                 if (index == 2) setBackgroundResource(R.drawable.bg_nav_tab_active) else setBackgroundResource(R.drawable.bg_pill)
-            }, LinearLayout.LayoutParams(0, dp(24), 1f).apply { if (index > 0) marginStart = dp(4) })
+            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { if (index > 0) marginStart = dp(4) })
         }
         root.addView(navigation, FrameLayout.LayoutParams(-1, -2).apply { gravity = Gravity.BOTTOM })
         // Keep the content clear of the nav even if the bar grows at fontScale 1.3/2.0:
         // bottom-inset = nav height (bottom - top) + s4 gutter, recomputed on every re-layout.
-        navigation.addOnLayoutChangeListener { _, _, _, _, bottom, _, _, top, _ ->
+        navigation.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
             content.setPadding(dp(16), dp(8), dp(16), ((bottom - top) + dp(8)).coerceAtLeast(dp(88)))
         }
 
@@ -207,7 +206,7 @@ class GalleryActivity : AppCompatActivity() {
     private fun remember() { prefs.edit().putString("type", type).putString("sort", sort).putBoolean("grid", grid).apply() }
     private fun refresh() {
         lifecycleScope.launch {
-            runCatching { withContext(Dispatchers.IO) { MediaCatalog.backfill(this@GalleryActivity, JobQueue.jobs.value) } }
+            runCatching { withContext(Dispatchers.IO) { JobQueue.load(applicationContext); MediaCatalog.backfill(this@GalleryActivity, JobQueue.jobs.value) } }
                 .onFailure { Toast.makeText(this@GalleryActivity, R.string.catalog_failed, Toast.LENGTH_LONG).show() }
             images.evictAll(); adapter.notifyDataSetChanged(); render()
         }
@@ -243,7 +242,7 @@ class GalleryActivity : AppCompatActivity() {
             selectionBar.render(selecting, selection.ids.size); selectionBack.isEnabled = selecting
             // V9: the Select bar only exists when there is something to select.
             selectionBar.visibility = if (selected.isEmpty()) View.GONE else View.VISIBLE
-            adapter.submitList(rows) { adapter.notifyDataSetChanged() }
+            adapter.submitList(rows)
             empty.visibility = if (selected.isEmpty()) View.VISIBLE else View.GONE
             list.visibility = if (selected.isEmpty()) View.GONE else View.VISIBLE
         }

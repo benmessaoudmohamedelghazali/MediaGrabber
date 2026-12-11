@@ -41,6 +41,6 @@
          intrinsic minimum bar height; nav_reserve (bar + s4 gutter) is the bottom
          inset every scrollable content container must clear so nothing is ever drawn
          under the bar. -->
-    <dimen name="nav_bar_height">24dp</dimen>
-    <dimen name="nav_reserve">36dp</dimen>
+    <dimen name="nav_bar_height">68dp</dimen>
+    <dimen name="nav_reserve">88dp</dimen>
 </resources>

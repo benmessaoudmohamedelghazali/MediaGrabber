@@ -58,7 +58,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var selectionBar: com.mediahub.grabber.ui.SelectionBar
     private lateinit var retryAll: TextView
     private var tabSwipe: com.mediahub.grabber.ui.TabSwipe? = null
-    private var liquidNav: com.mediahub.grabber.ui.LiquidNavBar? = null
     private var accentListener: ((Int, Int) -> Unit)? = null
 
     /** nav order [Grab, Browse, Gallery, Downloads] -> switchNav index. Self-inverse. */
@@ -107,11 +106,11 @@ class MainActivity : AppCompatActivity() {
         LiquidGlass.attachPressSpring(
             b.btnPaste, b.btnBatchImport, b.btnFetch, b.btnSettings,
             b.destChip, b.btnMp3Quick, b.tabActive, b.tabDone,
-            b.btnPasteFirst, b.navGrab, b.navBrowse, b.navDownloads, b.btnWebGrab
+            b.btnPasteFirst, b.navGrab, b.navBrowse, b.navGallery, b.navDownloads, b.btnWebGrab
         )
         // entranceFadeSlide removed — caused blank screen when animation didn't fire
         // attachCardRipple removed — depends on motion gating that can fail
-        // applyBackdropBlur removed — RenderEffect can blank the screen on some devices
+        LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 42f)
 
         // Live accent color. AppColors.init() already ran in GrabberApp; here we only
         // subscribe, keeping the exact reference so onDestroy can unregister it (the
@@ -128,9 +127,15 @@ class MainActivity : AppCompatActivity() {
 
         telegramEligible = savedInstanceState == null && intent?.action !in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE, Intent.ACTION_VIEW)
         askNotifications()
-        JobQueue.load(this)
-        lifecycleScope.launch(Dispatchers.IO) { runCatching { MediaCatalog.backfill(applicationContext, JobQueue.jobs.value) } }
-        if (JobQueue.queued().isNotEmpty()) DownloadService.start(this)
+        lifecycleScope.launch(Dispatchers.IO) {
+            JobQueue.load(applicationContext)
+            runCatching { MediaCatalog.backfill(applicationContext, JobQueue.jobs.value) }
+            if (JobQueue.queued().isNotEmpty()) {
+                withContext(Dispatchers.Main) {
+                    if (!isFinishing && !isDestroyed) DownloadService.start(this@MainActivity)
+                }
+            }
+        }
 
         activeAdapter = makeAdapter()
         completedAdapter = makeAdapter()
@@ -158,7 +163,7 @@ class MainActivity : AppCompatActivity() {
         b.btnFetch.setOnClickListener { fetch() }
         b.btnClear.setOnClickListener {
             lifecycleScope.launch {
-                runCatching { withContext(Dispatchers.IO) { MediaCatalog.backfill(applicationContext, JobQueue.jobs.value); JobQueue.clearFinished() } }
+                runCatching { withContext(Dispatchers.IO) { JobQueue.clearFinished() } }
                     .onSuccess { toast(getString(R.string.history_remove)) }
                     .onFailure { toast(getString(R.string.catalog_failed)) }
             }
@@ -243,7 +248,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun switchNav(index: Int) {
-        liquidNav?.setCurrent(navSwap[index])
         if (index == 3) {
             clearJobSelection()
             galleryLauncher.launch(Intent(this, GalleryActivity::class.java))
@@ -275,7 +279,9 @@ class MainActivity : AppCompatActivity() {
         // Brand line stays brand-level (V10); each screen owns its own subtitle.
         b.brandSubtitle.setText(R.string.design_tagline)
         if (index == 1 && !webInitialized) {
-            initBrowser()
+            b.webView.post {
+                if (!isFinishing && !isDestroyed && !webInitialized) initBrowser()
+            }
         }
     }
 
@@ -319,9 +325,11 @@ class MainActivity : AppCompatActivity() {
             // the indicator invisible; a stale width could make it oversized).
             val tabWidth = tab.width
             if (tabWidth <= 0 || tabWidth > nav.width) return
-            indicator.layoutParams = android.widget.FrameLayout.LayoutParams(
-                tabWidth, android.view.ViewGroup.LayoutParams.MATCH_PARENT
-            ).apply { gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL }
+            if (indicator.layoutParams.width != tabWidth) {
+                indicator.layoutParams = android.widget.FrameLayout.LayoutParams(
+                    tabWidth, android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                ).apply { gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL }
+            }
             val targetX = tab.left.toFloat()
             indicator.animate().cancel()
             if (animate && LiquidGlass.motionAllowed(nav)) {
@@ -424,7 +432,7 @@ class MainActivity : AppCompatActivity() {
                 toast("Open a video page first")
             }
         }
-        b.webView.loadUrl("https://m.youtube.com")
+        b.webView.post { if (!isFinishing && !isDestroyed) b.webView.loadUrl("https://m.youtube.com") }
     }
 
     private fun maybeStartClipWatcher() {
@@ -550,9 +558,6 @@ class MainActivity : AppCompatActivity() {
             maybeStartClipWatcher()
             maybeShowClipboardPopup()
             queueCommunityPrompt()
-            // Re-sync the fluid indicator after returning from GalleryActivity (or any
-            // recreate) so its internal index cannot go stale vs the visible section.
-            liquidNav?.setCurrent(navSwap[currentNav])
         }
     }
 
@@ -884,7 +889,6 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         accentListener?.let { AppColors.unregister(it) }
         accentListener = null
-        liquidNav = null
         b.root.removeCallbacks(communityPrompt)
         telegramDialog?.dismiss()
         telegramDialog = null

@@ -21,7 +21,10 @@
         android:usesCleartextTraffic="false"
         android:theme="@style/Theme.Grabber">
 
-        <activity android:name=".GalleryActivity" android:exported="false" />
+        <activity
+            android:name=".GalleryActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
 
         <activity
             android:name=".MainActivity"

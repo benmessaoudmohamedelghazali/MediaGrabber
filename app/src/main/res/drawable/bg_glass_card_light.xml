@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Frosted glass card (light) — near-opaque white + dim stroke. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#E6FFFFFF" />
-    <corners android:radius="@dimen/r_card" />
-    <stroke android:width="1dp" android:color="@color/glass_stroke_dim" />
-</shape>
