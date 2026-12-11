@@ -106,6 +106,10 @@ TASK_BOARD = [
      'Comment issuecomment-7590249572 + closed. Every file accounted for against v3.9.2.'],
     ['MG-034', 'Tester', 'Re-run REL-01 on hardware against the v3.9.2 APK (palette switch, blur, switch taps, transfer row)', 'P0', 'Backlog', D, '2026-12-19', 'none yet',
      'Blocking the gate. The APK to test is the released v3.9.2 asset, not a local build.'],
+    ['MG-035', 'UI/UX Designer', 'v3.9.3 refactor: tactile cards + micro-interactions, fix the inverted bottom-nav swipe, nav bar alignment/clipping audit', 'P1', 'Backlog', D, '2026-12-17', 'arena/2b0152dc-mediagrabber',
+     'Dispatched to Xenos as issue #18 at owner request (owner rejected the v3.9.2 look). Root cause supplied: LiquidGlass.kt:203 computes steps from +dx, so dragging right advances instead of reversing; no RTL handling; Gallery is not a pager page; roundToInt allows multi-jumps.'],
+    ['MG-036', 'Tester', 'Verify the v3.9.3 refactor on hardware: swipe direction LTR + RTL, nav clipping at fontScale 2.0 and 320dp, card edges on AMOLED and light, then fold into REL-01', 'P1', 'Backlog', D, '2026-12-19', 'none yet',
+     'Cannot be closed by screenshots alone; needs a device. Rolls into MG-034 (REL-01).'],
 ]
 
 DAILY_LOG = [
@@ -154,11 +158,16 @@ DAILY_LOG = [
      'Reconcile PR #16, then hand REL-01 to the Tester against the published APK.',
      'REL-01 device matrix unexecuted — the only remaining gate blocker.',
      'Gate HOLD: 8 of 13 gates verified. No APPROVED FOR RELEASE without hardware evidence.'],
+    ['2026-12-10', 'Manager',
+     'Owner rejected the shipped v3.9.2 visual result and asked for a designer pass: tactile cards/micro-interactions, inverted swipe fix, nav alignment audit. Dispatching to Xenos instead of implementing it in-house.',
+     'Get Xenos to open a rebased v3.9.3 PR against main with tests for the swipe direction; verify on device (MG-036).',
+     'Xenos works from arena/2b0152dc-mediagrabber, which is +40 commits stale; the owner reference screenshots did not reach the Manager workspace.',
+     'Brief filed as issue #18 with root causes and acceptance criteria; MG-035/MG-036 added. Release gate unchanged: HOLD, 8 of 13.'],
 ]
 
 GATE = [
     ['All P0/P1 tasks Done', 'Manager', 'No',
-     'MG-010 and MG-034 (REL-01 device matrix) are P0 Backlog; MG-009 P1 Backlog. Everything else on the board is Done.',
+     'MG-010 and MG-034 (REL-01 device matrix) are P0 Backlog; MG-035 (v3.9.3 refactor, issue #18), MG-036, MG-009 P1 Backlog. Everything else on the board is Done.',
      'HOLD'],
     ['Static/resource test suite green', 'Tester', 'Yes',
      '39 tests OK (26 baseline + 4 blur + 5 palette + 3 strings + 1 view-binding) on 8d94088.',
