@@ -1,6 +1,7 @@
 package com.mediahub.grabber
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -51,5 +52,57 @@ class TabNavigationDragTest {
     @Test fun nonPositiveTabWidthIsSafe() {
         assertEquals(0, TabNavigation.navDragStep(40f, 0f, rtl = false))
         assertEquals(0, TabNavigation.navDragStep(40f, -1f, rtl = false))
+    }
+
+    // --- Target-selection maths (the two blockers: resolveCurrent + step-by-position) ---
+    // targets = [0, 1, 3]: the real drag pages. Gallery (2) is tap-only and excluded.
+
+    @Test fun resolveNearestTargetReturnsTheTabNotTheDistance() {
+        // The old minOfOrNull bug returned the *distance* (0) here, making every non-zero screen
+        // resolve to target 0. minByOrNull must return the element itself.
+        val targets = listOf(0, 1, 3)
+        assertEquals(1, TabNavigation.resolveNearestTarget(1, targets))
+        assertEquals(3, TabNavigation.resolveNearestTarget(3, targets))
+        assertEquals(0, TabNavigation.resolveNearestTarget(0, targets))
+    }
+
+    @Test fun resolveNearestTargetSnapsStaleIndexToARealPage() {
+        val targets = listOf(0, 1, 3)
+        // Gallery (2) is not a drag target; it must snap to a real page, never stay at 2.
+        val snapped = TabNavigation.resolveNearestTarget(2, targets)
+        assertTrue(snapped in targets)
+    }
+
+    @Test fun resolveNearestTargetEmptyIsSafe() {
+        assertEquals(0, TabNavigation.resolveNearestTarget(1, emptyList()))
+    }
+
+    @Test fun stepTargetWalksByPositionNotRawIndex() {
+        val targets = listOf(0, 1, 3)
+        // From each target, both directions. Crucially Browse(1) -> +1 must reach Downloads(3),
+        // crossing the excluded Gallery(2). The old `it == cur + step` could not step over 2.
+        assertEquals(1, TabNavigation.stepTarget(0, 1, targets))   // Grab -> Browse
+        assertEquals(3, TabNavigation.stepTarget(1, 1, targets))   // Browse -> Downloads (the fix)
+        assertEquals(0, TabNavigation.stepTarget(1, -1, targets))  // Browse -> Grab
+        assertEquals(1, TabNavigation.stepTarget(3, -1, targets))  // Downloads -> Browse
+    }
+
+    @Test fun stepTargetEndsClampInsteadOfJumping() {
+        val targets = listOf(0, 1, 3)
+        // Left end: stepping back from Grab stays on Grab (no negative/wrap jump).
+        assertEquals(0, TabNavigation.stepTarget(0, -1, targets))
+        // Right end: stepping forward from Downloads stays on Downloads.
+        assertEquals(3, TabNavigation.stepTarget(3, 1, targets))
+    }
+
+    @Test fun stepTargetNonTargetCurrentCoercesToFirst() {
+        val targets = listOf(0, 1, 3)
+        // A non-target current (e.g. stale 2) coerces indexOf to 0, then steps from there.
+        assertEquals(1, TabNavigation.stepTarget(2, 1, targets))
+        assertEquals(0, TabNavigation.stepTarget(2, -1, targets))
+    }
+
+    @Test fun stepTargetEmptyReturnsCurrent() {
+        assertEquals(2, TabNavigation.stepTarget(2, 1, emptyList()))
     }
 }

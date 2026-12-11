@@ -211,11 +211,8 @@ class LiquidNavBar(
     fun setCurrent(index: Int) { current = index.coerceIn(0, tabs.size - 1) }
 
     /** Nearest drag target to [current], so a stale index snaps onto a real pager page. */
-    private fun resolveCurrent(): Int {
-        val t = targets
-        if (t.isEmpty()) return 0
-        return t.minOfOrNull { Math.abs(it - current) } ?: t.first()
-    }
+    private fun resolveCurrent(): Int =
+        com.mediahub.grabber.TabNavigation.resolveNearestTarget(current, targets)
 
     @SuppressLint("ClickableViewAccessibility")
     fun attach() {
@@ -253,7 +250,9 @@ class LiquidNavBar(
                         // Pure, unit-tested direction maths: right => previous, RTL mirrored.
                         val step = com.mediahub.grabber.TabNavigation.navDragStep(offsetX, tabWidth, rtl)
                         val cur = resolveCurrent()
-                        val target = targets.firstOrNull { it == cur + step } ?: cur
+                        // Step by position in the sorted target list so an excluded index
+                        // (Gallery = 2) is stepped *over*, not treated as a neighbour.
+                        val target = com.mediahub.grabber.TabNavigation.stepTarget(cur, step, targets)
                         if (LiquidGlass.motionAllowed(v)) {
                             v.animate()
                                 .scaleX(1f).scaleY(1f)
