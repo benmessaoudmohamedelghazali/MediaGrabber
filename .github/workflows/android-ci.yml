@@ -65,6 +65,7 @@ jobs:
               echo "::warning title=Dependency verification::Regenerating metadata from this runner's resolution for review."
               ./gradlew --write-verification-metadata sha256 :app:dependencies --no-daemon \
                 -Dorg.gradle.dependency.verification=off > "$RUNNER_TEMP/refresh.log" 2>&1 || true
+              git diff gradle/verification-metadata.xml > "$RUNNER_TEMP/vm.diff" 2>/dev/null || true
               git diff --stat gradle/verification-metadata.xml || true
             fi
             grep -E "^e: |error:|FAILED|FAILURE|What went wrong|Caused by|Could not|Unresolved|> Task .*FAILED" \
@@ -96,6 +97,17 @@ jobs:
             echo '```'
             tail -40 "$RUNNER_TEMP/jvm.log" 2>/dev/null || echo 'no jvm.log captured'
             echo '```'
+            # Artifacts cannot be fetched by every client (the download host is blocked for
+            # some tooling), so the verification-metadata diff has to travel as text too.
+            if [ -s "$RUNNER_TEMP/vm.diff" ]; then
+              echo ''
+              echo '### Regenerated dependency verification metadata (needs review)'
+              echo 'The recorded checksum did not match what this runner actually resolved. Review this diff'
+              echo 'before committing it: a checksum change must be explainable, never waved through.'
+              echo '```diff'
+              head -80 "$RUNNER_TEMP/vm.diff"
+              echo '```'
+            fi
           } > "$RUNNER_TEMP/diag.md"
           gh pr comment "${{ github.event.pull_request.number }}" --body-file "$RUNNER_TEMP/diag.md"
 
