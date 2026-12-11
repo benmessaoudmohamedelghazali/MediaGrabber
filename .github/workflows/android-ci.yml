@@ -55,6 +55,18 @@ jobs:
           if [ "$status" -ne 0 ]; then
             # Surface compiler/test errors as annotations: the job log is not always
             # reachable from tooling, but check-run annotations always are.
+            # Strict dependency verification can fail before anything is compiled: the recorded
+            # checksum for an artifact may not match what a given repository serves (the Gradle
+            # Plugin Portal rewrites POMs, so a cold cache resolving from the portal can disagree
+            # with a checksum recorded from Maven Central). Regenerate the metadata from what this
+            # runner actually resolved and publish it — the failure is then actionable instead of a
+            # dead end, and the fix is a reviewed checksum diff rather than a disabled check.
+            if grep -q "Dependency verification failed" "$RUNNER_TEMP/jvm.log"; then
+              echo "::warning title=Dependency verification::Regenerating metadata from this runner's resolution for review."
+              ./gradlew --write-verification-metadata sha256 :app:dependencies --no-daemon \
+                -Dorg.gradle.dependency.verification=off > "$RUNNER_TEMP/refresh.log" 2>&1 || true
+              git diff --stat gradle/verification-metadata.xml || true
+            fi
             grep -E "^e: |error:|FAILED|FAILURE|What went wrong|Caused by|Could not|Unresolved|> Task .*FAILED" \
               <(tail -200 "$RUNNER_TEMP/jvm.log") > "$RUNNER_TEMP/errs.txt" || true
             if [ ! -s "$RUNNER_TEMP/errs.txt" ]; then tail -25 "$RUNNER_TEMP/jvm.log" > "$RUNNER_TEMP/errs.txt"; fi
@@ -64,6 +76,15 @@ jobs:
             exit "$status"
           fi
           python3 scripts/test_summary.py app/build/test-results/testDebugUnitTest
+      - name: Upload regenerated verification metadata
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-metadata-on-failure
+          path: gradle/verification-metadata.xml
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Report JVM/compile failure on the PR
         if: failure() && github.event.pull_request.number != null
         env:
