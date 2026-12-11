@@ -657,21 +657,35 @@
          Single continuous surface (bg_glass_nav) — no internal seams (V7). Intrinsic height
          with a 68dp floor so labels never clip at fontScale 1.3/2.0 (item 3). The nav owns the
          bottom safe area; every content page is inset above it. -->
-    <LinearLayout
-        android:id="@+id/bottomGlassNav"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:minHeight="@dimen/nav_bar_height"
-        android:layout_marginStart="@dimen/page_margin"
-        android:layout_marginEnd="@dimen/page_margin"
-        android:layout_marginBottom="@dimen/s4"
-        android:background="@drawable/bg_glass_nav"
-        android:elevation="@dimen/elev_nav"
-        android:orientation="horizontal"
-        android:padding="@dimen/s1"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent">
+        <FrameLayout
+            android:id="@+id/bottomGlassNav"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:minHeight="@dimen/nav_bar_height"
+            android:layout_marginStart="@dimen/page_margin"
+            android:layout_marginEnd="@dimen/page_margin"
+            android:layout_marginBottom="@dimen/s4"
+            android:background="@drawable/bg_glass_nav"
+            android:elevation="@dimen/elev_nav"
+            android:padding="@dimen/s1"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent">
+
+            <!-- Sliding active indicator (drawn behind the tabs). The glass pill that
+                 slides to the destination tab on every switch, both directions. The active
+                 tab itself is transparent so only this indicator shows the active pill. -->
+            <View
+                android:id="@+id/navIndicator"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:layout_gravity="start|center_vertical"
+                android:background="@drawable/bg_nav_tab_active" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="horizontal">
 
         <TextView
             android:id="@+id/navGrab"
@@ -684,7 +698,7 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:background="@drawable/bg_nav_tab_active"
+            android:background="@android:color/transparent"
             android:gravity="center"
             android:text="@string/nav_grab"
             android:textColor="@color/text"
@@ -703,7 +717,7 @@
             android:layout_height="match_parent"
             android:layout_marginStart="@dimen/s1"
             android:layout_weight="1"
-            android:background="@drawable/bg_pill"
+            android:background="@android:color/transparent"
             android:gravity="center"
             android:text="@string/nav_browse"
             android:textColor="@color/muted"
@@ -721,7 +735,7 @@
             android:layout_height="match_parent"
             android:layout_weight="1"
             android:layout_marginStart="@dimen/s1"
-            android:background="@drawable/bg_pill"
+            android:background="@android:color/transparent"
             android:gravity="center"
             android:text="@string/nav_gallery"
             android:textColor="@color/muted"
@@ -741,11 +755,12 @@
             android:layout_height="match_parent"
             android:layout_marginStart="@dimen/s1"
             android:layout_weight="1"
-            android:background="@drawable/bg_pill"
+            android:background="@android:color/transparent"
             android:gravity="center"
             android:text="@string/nav_downloads"
             android:textColor="@color/muted"
             android:textSize="@dimen/text_body" />
     </LinearLayout>
+        </FrameLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

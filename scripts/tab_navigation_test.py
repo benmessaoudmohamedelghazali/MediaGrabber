@@ -64,5 +64,42 @@ class TabNavigationDragTest(unittest.TestCase):
                          'navDragStep must return one step, not a rounded multi-section jump')
 
 
+def _fn_body(name):
+    source = SOURCE.read_text(encoding='utf-8')
+    match = re.search(r'fun %s\s*\(.*?\)\s*(?::\s*Int)?\s*\{(.*?)\n\s*\}' % name, source, re.S)
+    return match.group(1) if match else None
+
+
+class TabNavigationTargetTest(unittest.TestCase):
+    """Guards the two target-selection blockers (issue #18, PR #21)."""
+
+    def test_resolve_nearest_uses_minByOrNull_not_minOfOrNull(self):
+        # minOfOrNull { |it - current| } returns the distance (a number), not the element — the
+        # "only screen 0 behaves" bug. It MUST be minByOrNull, which returns the element.
+        body = _fn_body('resolveNearestTarget')
+        self.assertIsNotNone(body, 'TabNavigation.resolveNearestTarget must exist')
+        self.assertIn('minByOrNull', body,
+                      'resolveNearestTarget must return the nearest element via minByOrNull')
+        self.assertNotIn('minOfOrNull', body,
+                         'resolveNearestTarget must NOT use minOfOrNull (returns the distance, not the index)')
+
+    def test_step_target_steps_by_position_not_raw_index(self):
+        # `targets.firstOrNull { it == cur + step }` cannot step over the excluded Gallery index
+        # (2), so Browse<->Downloads was unreachable. It must step by list position.
+        body = _fn_body('stepTarget')
+        self.assertIsNotNone(body, 'TabNavigation.stepTarget must exist')
+        self.assertIn('indexOf', body, 'stepTarget must step by position in the sorted list')
+        self.assertIn('coerceIn', body, 'stepTarget must clamp to the list range (ends clamp, no jump)')
+        self.assertNotRegex(body, r'firstOrNull\s*\{[^}]*\+\s*step',
+                            'stepTarget must not step by raw index arithmetic')
+
+    def test_target_functions_are_pure(self):
+        for name in ('resolveNearestTarget', 'stepTarget'):
+            body = _fn_body(name)
+            self.assertIsNotNone(body)
+            for leak in ('View', 'MotionEvent', 'Context', 'rawX', 'setOnTouchListener'):
+                self.assertNotIn(leak, body, f'{name} must stay pure — found {leak}')
+
+
 if __name__ == '__main__':
     unittest.main()
