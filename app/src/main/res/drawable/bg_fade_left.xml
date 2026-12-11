@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Left-edge fade for horizontally-scrolling chip rows (V6): opaque at the left cut edge
+     (blends with the page gutter), fading to transparent inward so overflow reads as
+     scrollable rather than broken. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:type="linear"
+        android:angle="0"
+        android:startColor="@color/bg"
+        android:endColor="@android:color/transparent" />
+</shape>
