@@ -4,7 +4,20 @@ Purpose: close the only gate row that is still unverified. `docs/device-validati
 canonical matrix, but it was written for candidate 3.0.1 and takes hours. This sheet is the **executable
 subset for the shipped v3.9.2 APK**: what that build changed, plus the gate-critical rows from the matrix.
 
-Target: **API 29 and API 34, ARM64**. One device of each. Budget: ~30 minutes per device.
+Target: **API 34 (physical, ARM64)**, plus **static API 29 compatibility** where no Android 10 hardware is
+available. Budget: ~30 minutes on the phone.
+
+> **Amended 2026-12-11** — the original sheet asked for one API 29 *and* one API 34 device. The owner has a
+> single Android 14 phone, no desktop for an arm64 emulator, and no second device to borrow; the app is
+> `arm64-v8a`-only, so an x86_64 emulator cannot stand in either. What that changes:
+>
+> - **A1–A9, B1–B7 run on the API 34 phone.** This is the whole visual/behavioural matrix and it is unaffected.
+> - **A2 cannot be executed.** API 29 blur behaviour (`minSdk 29`, blur needs API 31+) is covered instead by
+>   Android Lint's `NewApi` check at `minSdk 29`, which fails when code calls an API newer than 29 without a
+>   guard. That catches the dominant API-29 crash class; it does **not** prove runtime rendering, OEM behaviour
+>   or MediaStore quirks on Android 10.
+> - **The gap is recorded, not hidden.** The gate row reads `PARTIAL — API 29 runtime unverified (waiver
+>   <date>)` and needs the owner's explicit sign-off. It must never read plain `Yes`.
 
 Artifact under test — do not substitute a local debug build:
 
@@ -24,7 +37,7 @@ Do not move the tag, re-upload the APK, or mark anything complete without a scre
 | # | Check | Steps | Expected |
 |---|---|---|---|
 | A1 | Blur contract | Settings: tap the search field and type. Pick: switch Video/Audio/Photos tabs, open a poster card. Gallery: look at the nav capsule. | Text and icons are **sharp** everywhere. `RenderEffect` only ever touches the decorative aurora backdrop — if the search hint or tab labels look smeared, fail. |
-| A2 | API 29 behaviour | Same as A1 on the API 29 device. | No blur at all (the effect needs API 31+), flat glass only, nothing smeared or blacked out. |
+| A2 | API 29 behaviour | **Not executable on the current hardware** — substituted by Lint `NewApi` at `minSdk 29` (see amendment above). | No blur at all (the effect needs API 31+), flat glass only, nothing smeared or blacked out. |
 | A3 | Live palettes, dark | Settings → Accent colour → cycle all six. | Colour animates ~0.4 s and applies to nav icons, labels, switch tints and CTAs together. No flash of the previous colour, no stuck surface. |
 | A4 | Live palettes, light | Same with system light theme. | Every accent stays legible on `#F5F5F7` — labels and CTA text readable at arm's length. Expected pairs: crimson `#CE3427`, aurora `#0A7B7A`, sunset `#B3520F`, indigo `#5C5EE0`, mint `#0A7D57`, graphite `#617086`. |
 | A5 | Switch rows persist | Settings: toggle "Ask before downloading", "Watch clipboard", "Keep finished", "MP3 by default". Then rotate the device and leave/re-enter Settings. | The switch reflects the new value immediately, survives rotation and re-entry, and the row's title tint updates. A switch that flicks back is a fail. |
