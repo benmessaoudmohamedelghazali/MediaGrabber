@@ -247,7 +247,10 @@
                     <LinearLayout
                         android:id="@+id/destChip"
                         android:layout_width="0dp"
-                        android:layout_height="@dimen/r_pill"
+                        android:layout_height="wrap_content"
+                        android:minHeight="@dimen/s7"
+                        android:paddingTop="@dimen/s2"
+                        android:paddingBottom="@dimen/s2"
                         android:layout_weight="1"
                         android:background="@drawable/bg_pill"
                         android:gravity="center_vertical"
@@ -285,7 +288,10 @@
                     <TextView
                         android:id="@+id/btnMp3Quick"
                         android:layout_width="wrap_content"
-                        android:layout_height="@dimen/r_pill"
+                        android:layout_height="wrap_content"
+                        android:minHeight="@dimen/s7"
+                        android:paddingTop="@dimen/s2"
+                        android:paddingBottom="@dimen/s2"
                         android:layout_marginStart="@dimen/s2"
                         android:background="@drawable/bg_pill"
                         android:drawableStart="@drawable/ic_music"

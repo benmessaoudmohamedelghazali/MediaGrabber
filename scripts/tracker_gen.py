@@ -105,7 +105,7 @@ TASK_BOARD = [
     ['MG-033', 'Manager', 'Reconcile PR #16: document the absorbed work and the three repaired defects, then close as superseded', 'P1', 'Done', D, D, 'PR #16',
      'Comment issuecomment-7590249572 + closed. Every file accounted for against v3.9.2.'],
     ['MG-034', 'Tester', 'Re-run REL-01 on hardware against the v3.9.2 APK (palette switch, blur, switch taps, transfer row)', 'P0', 'Backlog', D, '2026-12-19', 'none yet',
-     'Blocking the gate. The APK to test is the released v3.9.2 asset, not a local build.'],
+     'Blocking the gate. Run sheet: docs/rel-01-run-sheet-v3.9.2.md; evidence goes in issue #19. Test the released v3.9.2 APK, not a local build.'],
     ['MG-035', 'UI/UX Designer', 'v3.9.3 refactor: tactile cards + micro-interactions, fix the inverted bottom-nav swipe, nav bar alignment/clipping audit', 'P1', 'Backlog', D, '2026-12-17', 'arena/2b0152dc-mediagrabber',
      'Dispatched to Xenos as issue #18 at owner request (owner rejected the v3.9.2 look). Root cause supplied: LiquidGlass.kt:203 computes steps from +dx, so dragging right advances instead of reversing; no RTL handling; Gallery is not a pager page; roundToInt allows multi-jumps. Owner screenshots audited on 2026-12-11: 12 defects V1-V12 in issuecomment-7623759111 (V7/V8/ V9-V12 belong to this row).'],
     ['MG-036', 'Tester', 'Verify the v3.9.3 refactor on hardware: swipe direction LTR + RTL, nav clipping at fontScale 2.0 and 320dp, card edges on AMOLED and light, then fold into REL-01', 'P1', 'Backlog', D, '2026-12-19', 'none yet',
@@ -114,8 +114,10 @@ TASK_BOARD = [
      'Retracted 2026-12-11 (issuecomment-7623829721): manifest has no SYSTEM_ALERT_WINDOW, and no WindowManager/AudioManager/overlay or volume UI exists in the tree, so the app cannot draw it. The apparent clipping of Import CSV/Browse & Grab was occlusion by that panel. No owner, no fix.'],
     ['MG-038', 'UI/UX Designer', 'V2/V3: nothing owns the bottom edge - the nav paints over the Gallery grid and its Share bar, and Browse stacks two nav bars with the Grab-this-page FAB overlapping', 'P1', 'Backlog', D, '2026-12-15', 'arena/2b0152dc-mediagrabber',
      'Rule to implement: nav owns the bottom safe area, all content is inset by 68dp + s4, selection bars sit above the nav. WebView height must end above the nav.'],
-    ['MG-039', 'UI/UX Designer', 'V4/V5/V6: content clipped at card boundaries and screen edges - Home CSV row and auto-save row sliced, blurred placeholder glyph, floating blue X over a grid cell, chip rows cut with no fade', 'P1', 'Backlog', D, '2026-12-15', 'arena/2b0152dc-mediagrabber',
+    ['MG-039', 'UI/UX Designer', 'V5/V6: blurred placeholder glyph, floating blue X over a grid cell, chip rows cut with no fade (V4 closed separately as MG-040)', 'P1', 'Backlog', D, '2026-12-15', 'arena/2b0152dc-mediagrabber',
      'No child clipped by parent bounds; legible sharp placeholders (no RenderEffect); overlays anchored inside their owner; edge-to-edge chip rows with clipToPadding=false plus a peek/fade.'],
+    ['MG-040', 'Manager', 'V4: Home quick pills (Saving to ... / + MP3) were 12dp tall because a radius token was used as a height; caption clipped', 'P1', 'Done', D, D, BRANCH,
+     'Fixed in activity_main.xml (wrap_content + minHeight s7 + s2 padding). scripts/layout_token_test.py now fails CI if any r_* radius token is used as layout_width/height; it reproduces the defect on the pre-fix layout.'],
 ]
 
 DAILY_LOG = [
@@ -173,7 +175,7 @@ DAILY_LOG = [
 
 GATE = [
     ['All P0/P1 tasks Done', 'Manager', 'No',
-     'MG-010 and MG-034 (REL-01 device matrix) are P0 Backlog; MG-035/MG-036, MG-038 and MG-039 are P1 Backlog (MG-037 was withdrawn: not an app defect), MG-009 P1. Everything else on the board is Done.',
+     'MG-010 and MG-034 (REL-01 device matrix, issue #19) are P0 Backlog; MG-035/MG-036/MG-038/MG-039 are P1 Backlog, MG-009 P1 (MG-037 withdrawn as not an app defect; MG-040 closed). Everything else is Done.',
      'HOLD'],
     ['Static/resource test suite green', 'Tester', 'Yes',
      '39 tests OK (26 baseline + 4 blur + 5 palette + 3 strings + 1 view-binding) on 8d94088.',
