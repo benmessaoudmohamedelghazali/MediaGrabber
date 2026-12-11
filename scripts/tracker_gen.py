@@ -110,8 +110,8 @@ TASK_BOARD = [
      'Dispatched to Xenos as issue #18 at owner request (owner rejected the v3.9.2 look). Root cause supplied: LiquidGlass.kt:203 computes steps from +dx, so dragging right advances instead of reversing; no RTL handling; Gallery is not a pager page; roundToInt allows multi-jumps. Owner screenshots audited on 2026-12-11: 12 defects V1-V12 in issuecomment-7623759111 (V7/V8/ V9-V12 belong to this row).'],
     ['MG-036', 'Tester', 'Verify the v3.9.3 refactor on hardware: swipe direction LTR + RTL, nav clipping at fontScale 2.0 and 320dp, card edges on AMOLED and light, then fold into REL-01', 'P1', 'Backlog', D, '2026-12-19', 'none yet',
      'Cannot be closed by screenshots alone; needs a device. Rolls into MG-034 (REL-01).'],
-    ['MG-037', 'Backend Developer', 'V1: the player volume/brightness HUD leaks onto Grab and Browse and clips card content on both screens', 'P1', 'Backlog', D, '2026-12-13', 'arena/2b0152dc-mediagrabber',
-     'Screenshot evidence: HUD at x~24 showing speaker, 75/31, dot column, music note; clips "Import CSV/M3U", "Browse & Grab" and the YouTube chip. Must be scoped to PlayerActivity only.'],
+    ['MG-037', 'Backend Developer', 'V1 (WITHDRAWN, no code change): the left-edge volume panel on Grab/Browse is an OEM system overlay, not an app surface', 'P2', 'Done', D, '2026-12-11', 'n/a',
+     'Retracted 2026-12-11 (issuecomment-7623829721): manifest has no SYSTEM_ALERT_WINDOW, and no WindowManager/AudioManager/overlay or volume UI exists in the tree, so the app cannot draw it. The apparent clipping of Import CSV/Browse & Grab was occlusion by that panel. No owner, no fix.'],
     ['MG-038', 'UI/UX Designer', 'V2/V3: nothing owns the bottom edge - the nav paints over the Gallery grid and its Share bar, and Browse stacks two nav bars with the Grab-this-page FAB overlapping', 'P1', 'Backlog', D, '2026-12-15', 'arena/2b0152dc-mediagrabber',
      'Rule to implement: nav owns the bottom safe area, all content is inset by 68dp + s4, selection bars sit above the nav. WebView height must end above the nav.'],
     ['MG-039', 'UI/UX Designer', 'V4/V5/V6: content clipped at card boundaries and screen edges - Home CSV row and auto-save row sliced, blurred placeholder glyph, floating blue X over a grid cell, chip rows cut with no fade', 'P1', 'Backlog', D, '2026-12-15', 'arena/2b0152dc-mediagrabber',
@@ -173,7 +173,7 @@ DAILY_LOG = [
 
 GATE = [
     ['All P0/P1 tasks Done', 'Manager', 'No',
-     'MG-010 and MG-034 (REL-01 device matrix) are P0 Backlog; MG-035/MG-036 and the screenshot defects MG-037..MG-039 are P1 Backlog, MG-009 P1. Everything else on the board is Done.',
+     'MG-010 and MG-034 (REL-01 device matrix) are P0 Backlog; MG-035/MG-036, MG-038 and MG-039 are P1 Backlog (MG-037 was withdrawn: not an app defect), MG-009 P1. Everything else on the board is Done.',
      'HOLD'],
     ['Static/resource test suite green', 'Tester', 'Yes',
      '39 tests OK (26 baseline + 4 blur + 5 palette + 3 strings + 1 view-binding) on 8d94088.',
