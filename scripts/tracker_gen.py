@@ -106,7 +106,7 @@ TASK_BOARD = [
      'Comment issuecomment-7590249572 + closed. Every file accounted for against v3.9.2.'],
     ['MG-034', 'Tester', 'Re-run REL-01 on hardware against the v3.9.2 APK (palette switch, blur, switch taps, transfer row)', 'P0', 'Backlog', D, '2026-12-19', 'none yet',
      'Blocking the gate. Run sheet: docs/rel-01-run-sheet-v3.9.2.md; evidence goes in issue #19. Test the released v3.9.2 APK, not a local build.'],
-    ['MG-035', 'UI/UX Designer', 'v3.9.3 refactor: tactile cards + micro-interactions, fix the inverted bottom-nav swipe, nav bar alignment/clipping audit', 'P1', 'Backlog', D, '2026-12-17', 'arena/2b0152dc-mediagrabber',
+    ['MG-035', 'UI/UX Designer', 'v3.9.3 refactor: tactile cards + micro-interactions, fix the inverted bottom-nav swipe, nav bar alignment/clipping audit', 'P1', 'In Review', D, '2026-12-17', 'arena/2b0152dc-mediagrabber',
      'Dispatched to Xenos as issue #18 at owner request (owner rejected the v3.9.2 look). Root cause supplied: LiquidGlass.kt:203 computes steps from +dx, so dragging right advances instead of reversing; no RTL handling; Gallery is not a pager page; roundToInt allows multi-jumps. Owner screenshots audited on 2026-12-11: 12 defects V1-V12 in issuecomment-7623759111 (V7/V8/ V9-V12 belong to this row).'],
     ['MG-036', 'Tester', 'Verify the v3.9.3 refactor on hardware: swipe direction LTR + RTL, nav clipping at fontScale 2.0 and 320dp, card edges on AMOLED and light, then fold into REL-01', 'P1', 'Backlog', D, '2026-12-19', 'none yet',
      'Cannot be closed by screenshots alone; needs a device. Rolls into MG-034 (REL-01).'],
@@ -118,8 +118,8 @@ TASK_BOARD = [
      'No child clipped by parent bounds; legible sharp placeholders (no RenderEffect); overlays anchored inside their owner; edge-to-edge chip rows with clipToPadding=false plus a peek/fade.'],
     ['MG-040', 'Manager', 'V4: Home quick pills (Saving to ... / + MP3) were 12dp tall because a radius token was used as a height; caption clipped', 'P1', 'Done', D, D, BRANCH,
      'Fixed in activity_main.xml (wrap_content + minHeight s7 + s2 padding). scripts/layout_token_test.py now fails CI if any r_* radius token is used as layout_width/height; it reproduces the defect on the pre-fix layout.'],
-    ['MG-041', 'Backend Developer', 'E1/E2 (issue #20): nav drag direction + RTL + one-section-per-gesture with unit tests, and the bottom-edge insets contract (nav_clearance)', 'P1', 'In Progress', '2026-12-11', '2026-12-15', 'branch from main',
-     'Split out of MG-035: the gesture maths and the insets contract are engineering, not design. Goes first so the designer rebases onto a fixed gesture. Owns .kt + the spacing token; Xenos owns the layouts.'],
+    ['MG-041', 'Backend Developer', 'E1/E2 (issue #20, rescoped): review the designer PR #21 gesture integration (2 filed bugs) + audit nav_reserve on every bottom surface + land the dependency bumps once PR #22 ships', 'P1', 'In Progress', '2026-12-11', '2026-12-15', 'branch from main',
+     'Rescoped 2026-12-11: the designer implemented navDragStep + nav_reserve first (PR #21), so this is now review + audit + dependency close-out instead of parallel implementation.'],
     ['MG-042', 'Manager', 'Dependency-verification refresh workflow so library bumps can be unblocked without a local JDK', 'P1', 'Done', '2026-12-11', '2026-12-11', BRANCH,
      '.github/workflows/refresh-dependency-verification.yml: workflow_dispatch regenerates gradle/verification-metadata.xml and uploads it as an artifact, never commits. Human reviews the checksum diff and lands it with the version bump.'],
 ]
@@ -179,7 +179,7 @@ DAILY_LOG = [
 
 GATE = [
     ['All P0/P1 tasks Done', 'Manager', 'No',
-     'MG-010 and MG-034 (REL-01, issue #19) are P0 Backlog; MG-035/MG-036/MG-038/MG-039 (design) plus MG-041 (engineering, issue #20) are P1, and MG-009 is P1 In Progress (MG-037 withdrawn, MG-040/MG-042 closed). Everything else is Done.',
+     'MG-010/MG-034 (REL-01, issue #19) are P0 Backlog; MG-035 is In Review (PR #21, 2 blocking bugs filed), MG-036/MG-038/MG-039/MG-041 are P1, MG-009 P1 In Progress (MG-037 withdrawn; MG-040/MG-042 closed). Everything else is Done.',
      'HOLD'],
     ['Static/resource test suite green', 'Tester', 'Yes',
      '39 tests OK (26 baseline + 4 blur + 5 palette + 3 strings + 1 view-binding) on 8d94088.',
