@@ -328,11 +328,12 @@ class MainActivity : AppCompatActivity() {
         if (visualIndex !in tabs.indices) return
         runCatching {
             val tab = tabs[visualIndex]
-            // Fresh LayoutParams (reassigning the same object is a setLayoutParams no-op, so the
-            // width would never update). Preserve start|center_vertical so the base position and
-            // the tab's left edge share the same origin — translationX then aligns them.
+            // Guard: if the tab hasn't been laid out yet, skip (width == 0 would make
+            // the indicator invisible; a stale width could make it oversized).
+            val tabWidth = tab.width
+            if (tabWidth <= 0 || tabWidth > nav.width) return
             indicator.layoutParams = android.widget.FrameLayout.LayoutParams(
-                tab.width, android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                tabWidth, android.view.ViewGroup.LayoutParams.MATCH_PARENT
             ).apply { gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL }
             val targetX = tab.left.toFloat()
             indicator.animate().cancel()

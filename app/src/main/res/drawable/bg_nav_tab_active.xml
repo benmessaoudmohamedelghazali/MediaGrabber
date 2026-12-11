@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Active nav segment: an INNER pill inset from the bar's left/right edges (V7).
-     The bar surface (bg_glass_nav) is the only outline; this fill sits inside it, never a
-     second border. Layer-list insets the shape so the pill reads as an inset indicator,
-     not a full-width block. -->
+<!-- Active nav segment: subtle inner pill indicator -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:left="@dimen/s3" android:right="@dimen/s3">
+    <item android:left="@dimen/s2" android:right="@dimen/s2">
         <shape android:shape="rectangle">
-            <solid android:color="@color/glass_fill_active" />
-            <corners android:radius="18dp" />
+            <solid android:color="#33FFFFFF" />
+            <corners android:radius="14dp" />
         </shape>
     </item>
 </layer-list>

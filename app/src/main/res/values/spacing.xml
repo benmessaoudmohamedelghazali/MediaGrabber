@@ -30,7 +30,7 @@
     <dimen name="elev_1">2dp</dimen>
     <dimen name="elev_2">6dp</dimen>
     <dimen name="elev_3">12dp</dimen>
-    <dimen name="elev_nav">16dp</dimen>
+    <dimen name="elev_nav">6dp</dimen>
 
     <!-- Touch targets (44dp+ minimum) -->
     <dimen name="touch_min">48dp</dimen>
@@ -41,6 +41,6 @@
          intrinsic minimum bar height; nav_reserve (bar + s4 gutter) is the bottom
          inset every scrollable content container must clear so nothing is ever drawn
          under the bar. -->
-    <dimen name="nav_bar_height">68dp</dimen>
-    <dimen name="nav_reserve">88dp</dimen>
+    <dimen name="nav_bar_height">56dp</dimen>
+    <dimen name="nav_reserve">72dp</dimen>
 </resources>
