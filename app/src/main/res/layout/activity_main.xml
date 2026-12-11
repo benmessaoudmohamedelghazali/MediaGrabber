@@ -234,92 +234,105 @@
                         android:textColor="@color/accent"
                         android:textSize="@dimen/text_body"
                         android:textStyle="bold" />
-                </LinearLayout>
 
-                <!-- Destination & MP3 quick pills -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/s4"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
+                    <!-- Destination & MP3 quick pills (inside the card so the row never
+                         escapes the card's background — V4). -->
                     <LinearLayout
-                        android:id="@+id/destChip"
-                        android:layout_width="0dp"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:minHeight="@dimen/s7"
-                        android:paddingTop="@dimen/s2"
-                        android:paddingBottom="@dimen/s2"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_pill"
+                        android:layout_marginTop="@dimen/s4"
                         android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingStart="@dimen/s3"
-                        android:paddingEnd="@dimen/s3">
+                        android:orientation="horizontal">
 
-                        <ImageView
-                            android:layout_width="@dimen/ic_inline"
-                            android:layout_height="@dimen/ic_inline"
-                            android:contentDescription="@null"
-                            android:src="@drawable/ic_folder"
-                            app:tint="@color/accent2" />
+                        <LinearLayout
+                            android:id="@+id/destChip"
+                            android:layout_width="0dp"
+                            android:layout_height="@dimen/r_pill"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_pill"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="@dimen/s3"
+                            android:paddingEnd="@dimen/s3">
+
+                            <ImageView
+                                android:layout_width="@dimen/ic_inline"
+                                android:layout_height="@dimen/ic_inline"
+                                android:contentDescription="@null"
+                                android:src="@drawable/ic_folder"
+                                app:tint="@color/accent2" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="@dimen/s2"
+                                android:text="@string/saving_to"
+                                android:textColor="@color/muted"
+                                android:textSize="@dimen/text_caption" />
+
+                            <TextView
+                                android:id="@+id/destLabel"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="Gallery › MediaGrabber"
+                                android:textColor="@color/accent2"
+                                android:textSize="@dimen/text_caption"
+                                android:textStyle="bold" />
+                        </LinearLayout>
 
                         <TextView
+                            android:id="@+id/btnMp3Quick"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
+                            android:layout_height="@dimen/r_pill"
                             android:layout_marginStart="@dimen/s2"
-                            android:text="@string/saving_to"
+                            android:background="@drawable/bg_pill"
+                            android:drawableStart="@drawable/ic_music"
+                            android:drawablePadding="@dimen/s1"
+                            android:gravity="center"
+                            android:paddingStart="@dimen/s3"
+                            android:paddingEnd="@dimen/s3"
+                            android:text="+ MP3"
                             android:textColor="@color/muted"
                             android:textSize="@dimen/text_caption" />
-
-                        <TextView
-                            android:id="@+id/destLabel"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:text="Gallery › MediaGrabber"
-                            android:textColor="@color/accent2"
-                            android:textSize="@dimen/text_caption"
-                            android:textStyle="bold" />
                     </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/btnMp3Quick"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:minHeight="@dimen/s7"
-                        android:paddingTop="@dimen/s2"
-                        android:paddingBottom="@dimen/s2"
-                        android:layout_marginStart="@dimen/s2"
-                        android:background="@drawable/bg_pill"
-                        android:drawableStart="@drawable/ic_music"
-                        android:drawablePadding="@dimen/s1"
-                        android:gravity="center"
-                        android:paddingStart="@dimen/s3"
-                        android:paddingEnd="@dimen/s3"
-                        android:text="+ MP3"
-                        android:textColor="@color/muted"
-                        android:textSize="@dimen/text_caption" />
                 </LinearLayout>
 
-                <!-- Recent links -->
-                <HorizontalScrollView
+                <!-- Recent links (V6): edge-to-edge scroll with clipToPadding + edge fades -->
+                <FrameLayout
                     android:id="@+id/recentScroll"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/s4"
-                    android:clipToPadding="false"
-                    android:scrollbars="none"
                     android:visibility="gone">
 
-                    <LinearLayout
-                        android:id="@+id/recentRow"
-                        android:layout_width="wrap_content"
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal" />
-                </HorizontalScrollView>
+                        android:scrollbars="none"
+                        android:clipToPadding="false"
+                        android:paddingStart="@dimen/page_margin"
+                        android:paddingEnd="@dimen/page_margin">
+
+                        <LinearLayout
+                            android:id="@+id/recentRow"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal" />
+                    </HorizontalScrollView>
+
+                    <View
+                        android:layout_width="@dimen/s5"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_fade_left" />
+
+                    <View
+                        android:layout_width="@dimen/s5"
+                        android:layout_height="match_parent"
+                        android:layout_gravity="end"
+                        android:background="@drawable/bg_fade_right" />
+                </FrameLayout>
 
                 <!-- Supported Platforms Glass Card -->
                 <LinearLayout
@@ -346,27 +359,51 @@
                         android:textColor="@color/muted"
                         android:textSize="@dimen/text_caption" />
 
-                    <HorizontalScrollView
+                    <!-- Platform shortcuts row (V6): edge-to-edge scroll with clipToPadding=false
+                         and fade overlays so a cut chip reads as scrollable, not broken. -->
+                    <FrameLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/s3"
-                        android:scrollbars="none">
+                        android:layout_marginTop="@dimen/s3">
 
-                        <LinearLayout
-                            android:id="@+id/platformShortcuts"
-                            android:layout_width="wrap_content"
+                        <HorizontalScrollView
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:orientation="horizontal" />
-                    </HorizontalScrollView>
+                            android:scrollbars="none"
+                            android:clipToPadding="false"
+                            android:paddingStart="@dimen/page_margin"
+                            android:paddingEnd="@dimen/page_margin">
+
+                            <LinearLayout
+                                android:id="@+id/platformShortcuts"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal" />
+                        </HorizontalScrollView>
+
+                        <View
+                            android:layout_width="@dimen/s5"
+                            android:layout_height="match_parent"
+                            android:background="@drawable/bg_fade_left" />
+
+                        <View
+                            android:layout_width="@dimen/s5"
+                            android:layout_height="match_parent"
+                            android:layout_gravity="end"
+                            android:background="@drawable/bg_fade_right" />
+                    </FrameLayout>
                 </LinearLayout>
 
             </LinearLayout>
         </ScrollView>
 
         <!-- ==================== TAB 1: IN-APP BROWSER ==================== -->
+        <!-- Bottom edge ownership: the WebView viewport ends ABOVE the app nav (nav_reserve
+             inset) so the website's own bottom bar can never collide with the glass nav (V3). -->
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent">
+            android:layout_height="match_parent"
+            android:paddingBottom="@dimen/nav_reserve">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -491,6 +528,15 @@
                     android:textSize="@dimen/text_caption" />
             </LinearLayout>
 
+            <!-- Downloads-specific subtitle (V10): screen-owned, wraps, never truncated. -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/s1"
+                android:text="@string/multi_hint"
+                android:textColor="@color/muted"
+                android:textSize="@dimen/text_caption" />
+
             <ProgressBar
                 android:id="@+id/activeBar"
                 style="?android:attr/progressBarStyleHorizontal"
@@ -607,11 +653,15 @@
         </LinearLayout>
     </ViewFlipper>
 
-    <!-- Floating Liquid Glass bottom navigation capsule -->
+    <!-- Floating Liquid Glass bottom navigation capsule.
+         Single continuous surface (bg_glass_nav) — no internal seams (V7). Intrinsic height
+         with a 68dp floor so labels never clip at fontScale 1.3/2.0 (item 3). The nav owns the
+         bottom safe area; every content page is inset above it. -->
     <LinearLayout
         android:id="@+id/bottomGlassNav"
         android:layout_width="0dp"
-        android:layout_height="68dp"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/nav_bar_height"
         android:layout_marginStart="@dimen/page_margin"
         android:layout_marginEnd="@dimen/page_margin"
         android:layout_marginBottom="@dimen/s4"
@@ -634,7 +684,7 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:background="@drawable/bg_pill_active"
+            android:background="@drawable/bg_nav_tab_active"
             android:gravity="center"
             android:text="@string/nav_grab"
             android:textColor="@color/text"

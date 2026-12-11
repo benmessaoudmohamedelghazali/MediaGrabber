@@ -109,6 +109,10 @@ class MainActivity : AppCompatActivity() {
             b.btnPasteFirst, b.navGrab, b.navBrowse, b.navDownloads, b.btnWebGrab
         )
         LiquidGlass.entranceFadeSlide(b.inputCard, 40L)
+        // Radius-masked ripple on the main card (clipped to r_card), composing with the
+        // press-spring. No RenderEffect here — the blur contract keeps blur on auroraBackdrop.
+        // Pills that swap backgrounds at runtime (destChip / btnMp3Quick) keep the press-spring.
+        LiquidGlass.attachCardRipple(b.inputCard)
         // Blur the ambient aurora backdrop so glass surfaces (nav, cards) get
         // genuine frosted depth. Never blur the foreground nav itself — a
         // RenderEffect on the nav smears its own icons and labels.
@@ -125,7 +129,9 @@ class MainActivity : AppCompatActivity() {
         liquidNav = com.mediahub.grabber.ui.LiquidNavBar(
             b.bottomGlassNav,
             listOf(b.navGrab, b.navBrowse, b.navGallery, b.navDownloads),
-            { navIdx -> switchNav(navSwap[navIdx]) }
+            { navIdx -> switchNav(navSwap[navIdx]) },
+            // Gallery (visual index 2) is tap-only: a drag can never launch it or jump across it.
+            dragTargets = setOf(0, 1, 3)
         ).apply { attach() }
 
         telegramEligible = savedInstanceState == null && intent?.action !in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE, Intent.ACTION_VIEW)
@@ -262,14 +268,12 @@ class MainActivity : AppCompatActivity() {
             val on = i == index
             tv.isSelected = on
             tv.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(getColor(if (on) R.color.accent else R.color.muted))
-            tv.setBackgroundResource(if (on) R.drawable.bg_pill_active else R.drawable.bg_pill)
+            // One active primitive: an inset inner pill (bg_nav_tab_active), never a second outline.
+            tv.setBackgroundResource(if (on) R.drawable.bg_nav_tab_active else R.drawable.bg_pill)
             tv.setTextColor(getColor(if (on) R.color.text else R.color.muted))
         }
-        b.brandSubtitle.setText(when (index) {
-            1 -> R.string.nav_hint
-            2 -> R.string.multi_hint
-            else -> R.string.design_tagline
-        })
+        // Brand line stays brand-level (V10); each screen owns its own subtitle.
+        b.brandSubtitle.setText(R.string.design_tagline)
         if (index == 1 && !webInitialized) {
             initBrowser()
         }
@@ -489,6 +493,9 @@ class MainActivity : AppCompatActivity() {
             maybeStartClipWatcher()
             maybeShowClipboardPopup()
             queueCommunityPrompt()
+            // Re-sync the fluid indicator after returning from GalleryActivity (or any
+            // recreate) so its internal index cannot go stale vs the visible section.
+            liquidNav?.setCurrent(navSwap[currentNav])
         }
     }
 

@@ -41,4 +41,25 @@ object TabNavigation {
         if (horizontal < 72f * density || horizontal < kotlin.math.abs(dy) * 1.8f) return 0
         return (if (dx < 0) 1 else -1) * (if (rtl) -1 else 1)
     }
+
+    /**
+     * Pure direction maths for the bottom-glass drag (Path B). The finger travels *with* the
+     * content: dragging **right** (`dx > 0`) reveals the **previous** section, dragging **left**
+     * (`dx < 0`) reveals the **next**. This is the inverse of the old `+dx ⇒ advance` logic that
+     * shipped inverted in v3.9.2, fixed here once so it cannot be "fixed by eye" twice.
+     *
+     * Returns exactly one step (`-1` / `0` / `+1`): the sign of the offset, `0` below a fraction of
+     * a tab width (no multi-section jumps), mirrored for RTL so the Arabic build reads correctly.
+     *
+     * @param dx finger displacement in px (rawX - startX)
+     * @param tabWidth the width of one nav segment in px
+     * @param rtl true when the container layout direction is RTL
+     */
+    fun navDragStep(dx: Float, tabWidth: Float, rtl: Boolean): Int {
+        if (tabWidth <= 0f) return 0
+        val threshold = tabWidth * 0.2f
+        if (kotlin.math.abs(dx) < threshold) return 0
+        val dir = if (dx > 0f) -1 else 1
+        return if (rtl) -dir else dir
+    }
 }
