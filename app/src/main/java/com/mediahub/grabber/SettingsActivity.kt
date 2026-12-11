@@ -54,6 +54,26 @@ class SettingsActivity : AppCompatActivity() {
             b.rowTransferInfo, b.rowPushLogs, b.rowTelegram, b.rowCheckUpdates, b.btnDonate,
             b.btnCopyRip, b.btnCopyCcp
         )
+        // Radius-masked ripple on every tappable settings card (clipped to r_card), composing
+        // with the press-spring. No RenderEffect on these — the blur contract keeps blur on the
+        // decorative aurora backdrop only.
+        LiquidGlass.attachCardRipple(b.rowTheme)
+        LiquidGlass.attachCardRipple(b.rowPalette)
+        LiquidGlass.attachCardRipple(b.rowMotion)
+        LiquidGlass.attachCardRipple(b.rowFolder)
+        LiquidGlass.attachCardRipple(b.rowParallel)
+        LiquidGlass.attachCardRipple(b.rowDonate)
+        LiquidGlass.attachCardRipple(b.rowTelegram)
+        LiquidGlass.attachCardRipple(b.rowEngineMode)
+        LiquidGlass.attachCardRipple(b.rowSpeedTest)
+        LiquidGlass.attachCardRipple(b.rowAsk.root)
+        LiquidGlass.attachCardRipple(b.rowClip.root)
+        LiquidGlass.attachCardRipple(b.rowHistory.root)
+        LiquidGlass.attachCardRipple(b.rowMp3.root)
+        LiquidGlass.attachCardRipple(b.rowWifiOnly.root)
+        LiquidGlass.attachCardRipple(b.rowEmbedSubs.root)
+        LiquidGlass.attachCardRipple(b.rowEmbedThumb.root)
+        LiquidGlass.attachCardRipple(b.rowSponsorBlock.root)
         // The search field stays sharp: RenderEffect blurs the whole subtree
         // (hint + typed query). Glass depth comes from the aurora backdrop.
         LiquidGlass.entranceFadeSlide(b.settingsSearch, 60L)

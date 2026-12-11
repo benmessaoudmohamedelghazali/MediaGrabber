@@ -1,7 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Frosted glass card (dark) — subtle translucent fill + dim stroke. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#12161618" />
-    <corners android:radius="@dimen/r_card" />
-    <stroke android:width="1dp" android:color="@color/glass_stroke_dim" />
-</shape>
+<!-- Frosted glass card with real depth (v3.9.3).
+     Layered: a translucent fill, a 1dp top-lit hairline border (the bright glass-stroke token,
+     which is dark on light and bright on dark so the edge reads on both #0B0B0E and #F5F5F7),
+     and a soft inner top highlight so AMOLED black does not read as a flat rectangle.
+     No RenderEffect here — the blur contract keeps blur on the decorative aurora layer only. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/glass_fill" />
+            <corners android:radius="@dimen/r_card" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/glass_fill" />
+            <corners android:radius="@dimen/r_card" />
+            <stroke android:width="1dp" android:color="@color/glass_stroke_bright" />
+        </shape>
+    </item>
+    <item android:gravity="top">
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="linear"
+                android:angle="90"
+                android:startColor="@color/glass_highlight"
+                android:endColor="@android:color/transparent" />
+            <corners android:radius="@dimen/r_card" />
+        </shape>
+    </item>
+</layer-list>
