@@ -1,8 +1,27 @@
 # Changelog
 
-## v3.9.3 — Settings repair (version code 53)
+## v3.9.3 — Design pass + settings repair (version code 53)
 
-A shipped-defect release. Reported from the phone on 3.9.2; nothing here is cosmetic.
+Two things ship together: the designer's v3.9.3 pass (issue #18) and the settings defects reported from
+a phone running 3.9.2. The design work arrived uncompiled — its first real build produced eight errors —
+so it was repaired and reviewed here, not merged on trust.
+
+### Design pass
+- Tactile cards: radius-masked ripple on tappable cards, press-spring on nav tabs, motion-gated throughout.
+- **Swipe direction corrected and unit-tested.** `TabNavigation.navDragStep` is a pure function: rightward ⇒
+  previous section, RTL mirrored, one section per gesture, threshold at 20% of a tab width, Gallery excluded
+  from drag targets (tap only). `resolveNearestTarget` and `stepTarget` join it, so an excluded index is
+  stepped *over* rather than treated as a neighbour — Browse ↔ Downloads was unreachable while they were not.
+- **Nav bar alignment.** A single sliding glass indicator (`navIndicator`) travels to the active tab on every
+  switch, both directions; tab backgrounds are transparent so the pill stays visible as it moves. Content
+  slides in from the destination's side (`slideContentTo`), mirrored in RTL. Reduced motion keeps the state
+  change and drops the movement.
+- Insets: one `nav_reserve` token (88dp = nav height 68dp + s4) consumed by Home and Gallery, so nothing is
+  drawn under the bar.
+- Gallery: sharp placeholder art and icon instead of the blurred glyph, edge-faded chip rows, header aligned
+  with the rest of the app.
+
+### Settings repair (reported from the shipped 3.9.2)
 
 - **Every settings toggle row had no label.** `applyToggle()` set the switch state, the title *colour* and the icon, but never the title or subtitle text, and `item_toggle.xml` carries no default `android:text`. All eight rows rendered as an icon and a switch with a blank middle — for every user. Titles and subtitles are now passed per row, in English, Arabic and French.
 - **Three settings icons rendered as solid accent blobs.** `ic_image`, `ic_subs` and `ic_history` were built as a full-bleed plate in `@color/muted` with a hardcoded `#FFFFFF` glyph. The rows tint their icon, so the plate took the accent colour and the white glyph survived only as a notch. Redrawn as stroke outlines with transparent fills.

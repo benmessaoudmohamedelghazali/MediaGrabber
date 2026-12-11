@@ -236,8 +236,12 @@ class LiquidNavBar(
                         val last = t.lastOrNull() ?: 0
                         val cur = resolveCurrent()
                         // Rubber-band: at the ends the scale compresses instead of jumping past.
-                        val atFirst = cur == first && dx < 0f
-                        val atLast = cur == last && dx > 0f
+                        // dx > 0 is a rightward drag, and rightward means "previous" (see
+                        // navDragStep). So over-dragging past the first target is dx > 0 and past
+                        // the last target is dx < 0. The inverse resisted only the *valid*
+                        // direction and never the ends, so nothing actually felt rubber-banded.
+                        val atFirst = cur == first && dx > 0f
+                        val atLast = cur == last && dx < 0f
                         val resist = if (atFirst || atLast) 0.4f else 1f
                         val mag = (kotlin.math.abs(dx) / tabWidth).coerceIn(0f, 1f) * resist
                         v.scaleX = 1f - (0.02f * mag)
