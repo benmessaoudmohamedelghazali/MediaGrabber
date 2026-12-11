@@ -113,7 +113,7 @@ dependencies {
         implementation("com.google.guava:guava:33.7.2-android") {
             because("GHSA-xxph-c9ww-hj94: deserialization allocation bounds")
         }
-        implementation("commons-io:commons-io:2.15.1") {
+        implementation("commons-io:commons-io:2.22.0") {
             because("Fix XML reader DoS and path normalization advisories")
         }
         implementation("org.apache.commons:commons-lang3:3.18.0") {
