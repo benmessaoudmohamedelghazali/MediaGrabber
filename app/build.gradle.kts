@@ -37,9 +37,9 @@ android {
         applicationId = "com.mediahub.grabber"
         minSdk = 29            // Android 10+ (MediaStore RELATIVE_PATH/IS_PENDING floor)
         targetSdk = 34
-        versionCode = 54
-        versionName = "3.9.4"
-        ndk { abiFilters += listOf("arm64-v8a") }
+        versionCode = 55
+        versionName = "3.9.5"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
 
         buildConfigField("String", "SUPPORT_URL", "\"${supportProp("SUPPORT_URL")}\"")
         buildConfigField("String", "SUPPORT_PROVIDER", "\"${supportProp("SUPPORT_PROVIDER")}\"")
