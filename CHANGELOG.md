@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.9.3 — Settings repair (version code 53)
+
+A shipped-defect release. Reported from the phone on 3.9.2; nothing here is cosmetic.
+
+- **Every settings toggle row had no label.** `applyToggle()` set the switch state, the title *colour* and the icon, but never the title or subtitle text, and `item_toggle.xml` carries no default `android:text`. All eight rows rendered as an icon and a switch with a blank middle — for every user. Titles and subtitles are now passed per row, in English, Arabic and French.
+- **Three settings icons rendered as solid accent blobs.** `ic_image`, `ic_subs` and `ic_history` were built as a full-bleed plate in `@color/muted` with a hardcoded `#FFFFFF` glyph. The rows tint their icon, so the plate took the accent colour and the white glyph survived only as a notch. Redrawn as stroke outlines with transparent fills.
+- **Accent colours did not change.** Selecting a swatch called `PalettePrefs.setSelected()` and rebuilt the swatch row only: no palette application, no re-render, so the accent appeared after a restart at best. The picker now applies the palette to the process and rebuilds the screen.
+- **Guards, not claims.** `scripts/settings_row_test.py` holds four assertions — every toggle call passes a title and a subtitle, the referenced strings exist, no tinted icon uses plate-plus-white-glyph construction, and the swatch click re-themes. All four fail on the 3.9.2 tree. The 3.9.2 entry below claimed the switch rows and per-setting icons were finished; the code did not agree, which is exactly why this class of defect is now pinned by tests.
+- **Version code 53**, so this installs over an existing 3.9.2 instead of being refused as the same version.
+
 ## v3.9.2 — Blur audit + design refresh (version code 52)
 - Backdrop blur is contract-bound: `LiquidGlass.applyBackdropBlur` refuses any view that hosts text or icons and logs instead of smearing content. `scripts/liquid_glass_test.py` fails CI if a text-bearing binding is passed.
 - Removed RenderEffect from the Settings search field, the Pick Video/Audio/Photos tabs, the Pick poster card and the Gallery nav capsule (v3.9.1 fixed only Home).
