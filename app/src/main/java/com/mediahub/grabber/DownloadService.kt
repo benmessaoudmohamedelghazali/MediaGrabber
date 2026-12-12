@@ -393,7 +393,7 @@ class DownloadService : Service() {
         )
         val decision = com.mediahub.grabber.engine.SmartEngineSelector.decide(
             this, job, forceBuiltin, activeParallel,
-            hasDirectCandidate = !job.playlist && com.mediahub.grabber.engine.DirectStreamCache.get(job.url, job.selector) != null
+            hasDirectCandidate = !job.playlist && com.mediahub.grabber.engine.DirectStreamCache.select(job.url, job.selector, job.kind) != null
         )
         com.mediahub.grabber.engine.SmartEngineSelector.log(job, decision)
         val args = if (decision.strategy == com.mediahub.grabber.engine.SmartEngineSelector.Strategy.BUILTIN)
