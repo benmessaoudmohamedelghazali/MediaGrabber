@@ -124,10 +124,12 @@ class GalleryActivity : AppCompatActivity() {
             filters.addView(btn, LinearLayout.LayoutParams(-2, dp(48)).apply { marginEnd = dp(6) })
         }
         scroll.addView(filters)
-        // Edge fades so a cut chip reads as scrollable, not broken.
-        scroll.addView(View(this).apply { setBackgroundResource(R.drawable.bg_fade_left); layoutParams = FrameLayout.LayoutParams(dp(28), -1).apply { gravity = Gravity.START } }, 0)
-        scroll.addView(View(this).apply { setBackgroundResource(R.drawable.bg_fade_right); layoutParams = FrameLayout.LayoutParams(dp(28), -1).apply { gravity = Gravity.END } }, 1)
-        content.addView(scroll, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(10) })
+        val filterWrap = FrameLayout(this)
+        filterWrap.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        // Edge fades live on the wrapping FrameLayout because HorizontalScrollView can host only one child.
+        filterWrap.addView(View(this).apply { setBackgroundResource(R.drawable.bg_fade_left) }, FrameLayout.LayoutParams(dp(28), -1).apply { gravity = Gravity.START })
+        filterWrap.addView(View(this).apply { setBackgroundResource(R.drawable.bg_fade_right) }, FrameLayout.LayoutParams(dp(28), -1).apply { gravity = Gravity.END })
+        content.addView(filterWrap, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(10) })
 
         // ---- Compact tools row (V12): sort menu + view toggle, chip height, equal weight ----
         val tools = LinearLayout(this)
