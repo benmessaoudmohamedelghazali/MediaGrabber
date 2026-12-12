@@ -23,5 +23,6 @@ object AppTheme {
     fun choose(ctx: Context, choice: String) {
         ctx.getSharedPreferences("grabber_prefs", 0).edit().putString(KEY, ThemeChoice.valid(choice)).apply()
         apply(ctx)
+        AppColors.init(ctx.applicationContext)
     }
 }

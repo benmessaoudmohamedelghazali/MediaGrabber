@@ -33,6 +33,10 @@ class GalleryActivity : AppCompatActivity() {
     private var selecting = false
     private lateinit var selectionBar: com.mediahub.grabber.ui.SelectionBar
     private var tabSwipe: com.mediahub.grabber.ui.TabSwipe? = null
+    private var createdNightMode = 0
+    private var createdPaletteKey = ""
+    private var accentListener: ((Int, Int) -> Unit)? = null
+    private val navTabs = mutableListOf<TextView>()
     private val selectionBack = object : androidx.activity.OnBackPressedCallback(false) {
         override fun handleOnBackPressed() { clearSelection() }
     }
@@ -64,6 +68,9 @@ class GalleryActivity : AppCompatActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        createdNightMode = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        createdPaletteKey = PalettePrefs.selected(this).key
+        if (AppColors.isNight() != AppColors.isNightMode(this)) AppColors.init(applicationContext)
         actions = MediaActions(this, savedInstanceState)
         selecting = savedInstanceState?.getBoolean("selecting") ?: false
         selection.all(savedInstanceState?.getStringArrayList("selection").orEmpty())
@@ -77,7 +84,10 @@ class GalleryActivity : AppCompatActivity() {
         // Nothing is ever drawn under the bar — content is inset by nav_reserve, the nav is
         // anchored to the bottom as the single owner of the safe area.
         val root = FrameLayout(this).apply { setBackgroundColor(getColor(R.color.bg)) }
+        val auroraBackdrop = View(this).apply { setBackgroundResource(R.drawable.bg_aurora_backdrop) }
+        root.addView(auroraBackdrop, FrameLayout.LayoutParams(-1, -1))
         setContentView(root); LiquidGlass.enableEdgeToEdge(this, root)
+        LiquidGlass.applyBackdropBlur(auroraBackdrop, 24f)
 
         tabSwipe = com.mediahub.grabber.ui.TabSwipe(root, { !selecting }) { step, _, _ -> navigate(TabNavigation.next(3, step)) }
 
@@ -173,23 +183,61 @@ class GalleryActivity : AppCompatActivity() {
         frame.addView(empty, FrameLayout.LayoutParams(-1, -1))
         content.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        // ---- Bottom nav (V7): one surface, inset inner-pill active indicator, intrinsic height ----
-        val navigation = LinearLayout(this).apply {
+        // ---- Floating Liquid Glass bottom navigation capsule (matches MainActivity) ----
+        val navigation = FrameLayout(this).apply {
             setBackgroundResource(R.drawable.bg_glass_nav)
-            minimumHeight = dp(68)
+            minimumHeight = resources.getDimensionPixelSize(R.dimen.nav_bar_height)
+            elevation = resources.getDimension(R.dimen.elev_nav)
             setPadding(dp(4), dp(4), dp(4), dp(4))
-            // No RenderEffect on the capsule: it carries the nav icons and labels. Same class of
-            // defect PR #14 fixed on Home; guarded by liquid_glass_test.
         }
-        listOf(R.string.nav_grab, R.string.nav_browse, R.string.nav_gallery, R.string.nav_downloads).forEachIndexed { index, label ->
-            navigation.addView(button(getString(label)) { navigate(TabNavigation.order[index]) }.apply {
+        val navIndicator = View(this).apply { setBackgroundResource(R.drawable.bg_nav_tab_active) }
+        navigation.addView(navIndicator, FrameLayout.LayoutParams(0, -1).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL })
+        val navRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val navSpec = listOf(
+            R.string.nav_grab to R.drawable.ic_nav_grab,
+            R.string.nav_browse to R.drawable.ic_nav_browse,
+            R.string.nav_gallery to R.drawable.ic_nav_gallery,
+            R.string.nav_downloads to R.drawable.ic_nav_downloads
+        )
+        navTabs.clear()
+        navSpec.forEachIndexed { index, (label, icon) ->
+            val tab = TextView(this).apply {
+                text = getString(label)
                 textSize = 10f; maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                gravity = Gravity.CENTER
+                setPadding(0, dp(6), 0, dp(6))
+                setCompoundDrawablesWithIntrinsicBounds(0, icon, 0, 0)
+                compoundDrawablePadding = dp(3)
+                background = null
                 isSelected = index == 2
-                setTextColor(getColor(if (index == 2) R.color.accent else R.color.muted))
-                if (index == 2) setBackgroundResource(R.drawable.bg_nav_tab_active) else setBackgroundResource(R.drawable.bg_pill)
-            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { if (index > 0) marginStart = dp(4) })
+                if (index == 2) setTypeface(null, 1)
+                setTextColor(getColor(if (index == 2) R.color.text else R.color.muted))
+                isFocusable = true; isClickable = true
+                setOnClickListener { navigate(TabNavigation.order[index]) }
+                LiquidGlass.attachPressSpring(this)
+            }
+            navTabs += tab
+            navRow.addView(tab, LinearLayout.LayoutParams(0, -1, 1f).apply { if (index > 0) marginStart = dp(4) })
         }
-        root.addView(navigation, FrameLayout.LayoutParams(-1, -2).apply { gravity = Gravity.BOTTOM })
+        navigation.addView(navRow, FrameLayout.LayoutParams(-1, -1))
+        val navMargin = resources.getDimensionPixelSize(R.dimen.page_margin)
+        root.addView(navigation, FrameLayout.LayoutParams(-1, resources.getDimensionPixelSize(R.dimen.nav_bar_height)).apply {
+            gravity = Gravity.BOTTOM
+            setMargins(navMargin, 0, navMargin, dp(16))
+        })
+        navigation.post {
+            val tab = navTabs.getOrNull(2) ?: return@post
+            navIndicator.layoutParams = (navIndicator.layoutParams as FrameLayout.LayoutParams).apply { width = tab.width }
+            navIndicator.translationX = tab.left.toFloat()
+        }
+        accentListener = AppColors.register { accent, _ ->
+            navTabs.forEachIndexed { i, tv ->
+                val col = if (i == 2) accent else getColor(R.color.muted)
+                tv.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(col)
+                tv.setTextColor(if (i == 2) getColor(R.color.text) else getColor(R.color.muted))
+            }
+        }
         // Keep the content clear of the nav even if the bar grows at fontScale 1.3/2.0:
         // bottom-inset = nav height (bottom - top) + s4 gutter, recomputed on every re-layout.
         navigation.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
@@ -251,6 +299,18 @@ class GalleryActivity : AppCompatActivity() {
             empty.visibility = if (selected.isEmpty()) View.VISIBLE else View.GONE
             list.visibility = if (selected.isEmpty()) View.GONE else View.VISIBLE
         }
+    }
+    override fun onResume() {
+        super.onResume()
+        val nowNight = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        if (nowNight != createdNightMode || PalettePrefs.selected(this).key != createdPaletteKey) {
+            AppColors.init(applicationContext)
+            recreate()
+        }
+    }
+    override fun onDestroy() {
+        accentListener?.let { AppColors.unregister(it) }
+        super.onDestroy()
     }
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)

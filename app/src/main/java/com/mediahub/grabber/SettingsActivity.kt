@@ -238,7 +238,7 @@ class SettingsActivity : AppCompatActivity() {
             .setSingleChoiceItems(themeLabels(), ThemeChoice.values.indexOf(AppTheme.selected(this))) { dialog, index ->
                 dialog.dismiss()
                 AppTheme.choose(this, ThemeChoice.values[index])
-                render()
+                recreate()
             }
             .setNegativeButton(android.R.string.cancel, null).show()
     }

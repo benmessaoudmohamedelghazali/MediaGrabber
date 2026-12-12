@@ -340,66 +340,6 @@
                         android:background="@drawable/bg_fade_right" />
                 </FrameLayout>
 
-                <!-- Supported Platforms Glass Card -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/s4"
-                    android:background="@drawable/bg_glass_card"
-                    android:orientation="vertical"
-                    android:padding="@dimen/s4">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/quick_browse_title"
-                        android:textColor="@color/text"
-                        android:textSize="@dimen/text_title"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/s1"
-                        android:text="@string/quick_browse_sub"
-                        android:textColor="@color/muted"
-                        android:textSize="@dimen/text_caption" />
-
-                    <!-- Platform shortcuts row (V6): edge-to-edge scroll with clipToPadding=false
-                         and fade overlays so a cut chip reads as scrollable, not broken. -->
-                    <FrameLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/s3">
-
-                        <HorizontalScrollView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:scrollbars="none"
-                            android:clipToPadding="false"
-                            android:paddingStart="@dimen/page_margin"
-                            android:paddingEnd="@dimen/page_margin">
-
-                            <LinearLayout
-                                android:id="@+id/platformShortcuts"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:orientation="horizontal" />
-                        </HorizontalScrollView>
-
-                        <View
-                            android:layout_width="@dimen/s5"
-                            android:layout_height="match_parent"
-                            android:background="@drawable/bg_fade_left" />
-
-                        <View
-                            android:layout_width="@dimen/s5"
-                            android:layout_height="match_parent"
-                            android:layout_gravity="end"
-                            android:background="@drawable/bg_fade_right" />
-                    </FrameLayout>
-                </LinearLayout>
-
             </LinearLayout>
         </ScrollView>
 

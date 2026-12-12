@@ -53,6 +53,8 @@ class MainActivity : AppCompatActivity() {
     private var observedJobs = false
     private var seenIds = emptySet<String>()
     private var currentNav = 0
+    private var createdNightMode = 0
+    private var createdPaletteKey = "" 
     private val selectedJobs = MediaSelection()
     private var selectingJobs = false
     private lateinit var selectionBar: com.mediahub.grabber.ui.SelectionBar
@@ -101,6 +103,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        createdNightMode = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        createdPaletteKey = PalettePrefs.selected(this).key
+        if (AppColors.isNight() != AppColors.isNightMode(this)) AppColors.init(applicationContext)
         mediaActions = MediaActions(this, savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
@@ -185,7 +190,6 @@ class MainActivity : AppCompatActivity() {
             toast(if (now) "Audio downloads will be MP3" else "Audio downloads keep original stream")
         }
 
-        setupPlatformShortcuts()
         renderMp3Quick()
         renderRecent()
         b.destLabel.text = Prefs.destinationLabel(this)
@@ -353,42 +357,11 @@ class MainActivity : AppCompatActivity() {
         listOf(b.navGrab, b.navBrowse, b.navGallery, b.navDownloads).forEachIndexed { i, tv ->
             val col = if (i == activeTab) accent else getColor(R.color.muted)
             tv.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(col)
+            tv.setTextColor(if (i == activeTab) getColor(R.color.text) else getColor(R.color.muted))
         }
         b.destLabel.setTextColor(accent2)
     }
 
-    private fun setupPlatformShortcuts() {
-        val sites = listOf(
-            "YouTube" to "https://m.youtube.com",
-            "TikTok" to "https://www.tiktok.com",
-            "Instagram" to "https://www.instagram.com",
-            "X" to "https://x.com",
-            "Facebook" to "https://m.facebook.com",
-            "Reddit" to "https://www.reddit.com",
-            "SoundCloud" to "https://m.soundcloud.com"
-        )
-        val pad = (10 * resources.displayMetrics.density).toInt()
-        for ((name, url) in sites) {
-            val chip = TextView(this).apply {
-                text = name
-                setTextColor(getColor(R.color.text))
-                textSize = 12f
-                setBackgroundResource(R.drawable.bg_pill)
-                setPadding(pad * 2, pad, pad * 2, pad)
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { marginEnd = pad }
-                setOnClickListener {
-                    pendingWebUrl = url
-                    switchNav(1)
-                    webView?.loadUrl(url)
-                }
-            }
-            LiquidGlass.attachPressSpring(chip)
-            b.platformShortcuts.addView(chip)
-        }
-    }
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun initBrowser() {
@@ -575,6 +548,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        val nowNight = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        if (nowNight != createdNightMode || PalettePrefs.selected(this).key != createdPaletteKey) {
+            AppColors.init(applicationContext)
+            recreate()
+            return
+        }
         if (::b.isInitialized) {
             b.destLabel.text = Prefs.destinationLabel(this)
             maybeStartClipWatcher()
