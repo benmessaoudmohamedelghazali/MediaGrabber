@@ -391,10 +391,13 @@ class DownloadService : Service() {
             limitRate = Prefs.speedLimitBps(this),
             avoidThrottling = Prefs.avoidThrottling(this)
         )
-        val mode = Prefs.engineMode(this)
-        val preferNative = mode == "native" || (mode == "auto" && SpeedTest.chosen(this) == SpeedTest.Engine.NATIVE)
-        val args = if (forceBuiltin || preferNative)
-            DownloadRecovery.builtinArgs(plan.args, (32 / activeParallel).coerceAtLeast(4))
+        val decision = com.mediahub.grabber.engine.SmartEngineSelector.decide(
+            this, job, forceBuiltin, activeParallel,
+            hasDirectCandidate = !job.playlist && DirectStreamCache.get(job.url, job.selector) != null
+        )
+        com.mediahub.grabber.engine.SmartEngineSelector.log(job, decision)
+        val args = if (decision.strategy == com.mediahub.grabber.engine.SmartEngineSelector.Strategy.BUILTIN)
+            DownloadRecovery.builtinArgs(plan.args, decision.connections)
         else plan.args
         val args2 = args.ifEmpty { job.extraArgs }
         val ca = File(noBackupFilesDir, "youtubedl-android/packages/python/usr/etc/tls/cert.pem")

@@ -231,11 +231,13 @@ class GalleryActivity : AppCompatActivity() {
             navIndicator.layoutParams = (navIndicator.layoutParams as FrameLayout.LayoutParams).apply { width = tab.width }
             navIndicator.translationX = tab.left.toFloat()
         }
-        accentListener = AppColors.register { accent, _ ->
+        accentListener = AppColors.register { _, _ ->
             navTabs.forEachIndexed { i, tv ->
-                val col = if (i == 2) accent else getColor(R.color.muted)
+                val active = i == 2
+                val col = if (active) android.graphics.Color.WHITE else getColor(R.color.muted)
                 tv.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(col)
-                tv.setTextColor(if (i == 2) getColor(R.color.text) else getColor(R.color.muted))
+                tv.setTextColor(col)
+                tv.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
             }
         }
         // Keep the content clear of the nav even if the bar grows at fontScale 1.3/2.0:
@@ -281,7 +283,11 @@ class GalleryActivity : AppCompatActivity() {
             val entries = MediaCatalog.items.value
             val selected = withContext(Dispatchers.Default) { CatalogRules.query(entries, type, search, sort) }
             summary.text = getString(R.string.gallery_summary, selected.size, human(selected.sumOf { it.bytes }))
-            filterButtons.forEach { (key, btn) -> btn.setBackgroundResource(if (key == type) R.drawable.bg_pill_active else R.drawable.bg_pill) }
+            filterButtons.forEach { (key, btn) ->
+                val active = key == type
+                btn.setBackgroundResource(if (active) R.drawable.glass_cta else R.drawable.bg_pill)
+                btn.setTextColor(if (active) android.graphics.Color.WHITE else getColor(R.color.muted))
+            }
             val rows = mutableListOf<Row>()
             var lastDate = ""
             selected.forEach { item ->

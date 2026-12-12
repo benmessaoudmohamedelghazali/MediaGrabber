@@ -64,6 +64,23 @@ object Thumbs {
         }
     }
 
+    private val blurredCache = HashMap<String, Bitmap>()
+
+    suspend fun loadBlurred(url: String, widthPx: Int = 180): Bitmap? = withContext(Dispatchers.IO) {
+        synchronized(blurredCache) { blurredCache[url] }?.let { return@withContext it }
+        val src = load(url, widthPx) ?: return@withContext null
+        val tinyW = 24
+        val tinyH = ((src.height.toFloat() / src.width.coerceAtLeast(1)) * tinyW).toInt().coerceIn(14, 32)
+        val tiny = Bitmap.createScaledBitmap(src, tinyW, tinyH, true)
+        val soft = Bitmap.createScaledBitmap(tiny, 96, (tinyH * 4).coerceAtLeast(56), true)
+        if (tiny !== src && !tiny.isRecycled) tiny.recycle()
+        synchronized(blurredCache) {
+            if (blurredCache.size >= MAX) blurredCache.clear()
+            blurredCache[url] = soft
+        }
+        soft
+    }
+
     fun rounded(ctx: Context, bmp: Bitmap, radiusDp: Float) = RoundedBitmapDrawableFactory
         .create(ctx.resources, bmp).apply {
             cornerRadius = radiusDp * ctx.resources.displayMetrics.density

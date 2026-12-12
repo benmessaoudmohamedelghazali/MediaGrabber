@@ -7,6 +7,10 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.mediahub.grabber.databinding.ItemJobBinding
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class JobAdapter(
     private val onOpen: (Job) -> Unit,
@@ -27,6 +31,7 @@ class JobAdapter(
         }
     }
 
+    private val thumbScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     var selectionMode = false
     var selection: Set<String> = emptySet()
     fun selection(mode: Boolean, ids: Set<String>) {
@@ -62,6 +67,22 @@ class JobAdapter(
 
         fun bind(job: Job) {
             b.root.isActivated = job.id in selection
+            val thumbUrl = job.thumbnail?.takeIf { it.isNotBlank() }
+            b.cardBackdrop.tag = thumbUrl
+            if (thumbUrl == null) {
+                b.cardBackdrop.setImageDrawable(null)
+                b.cardBackdrop.visibility = View.GONE
+                b.cardScrim.visibility = View.GONE
+            } else {
+                thumbScope.launch {
+                    val bmp = Thumbs.loadBlurred(thumbUrl)
+                    if (b.cardBackdrop.tag == thumbUrl && bmp != null) {
+                        b.cardBackdrop.setImageBitmap(bmp)
+                        b.cardBackdrop.visibility = View.VISIBLE
+                        b.cardScrim.visibility = View.VISIBLE
+                    }
+                }
+            }
             b.title.text = (if (selectionMode) (if (job.id in selection) "☑ " else "☐ ") else "") + job.title
             b.root.contentDescription = if (selectionMode) b.title.text else null
             val source = job.uploader.ifEmpty { job.url.take(48) }

@@ -355,9 +355,11 @@ class MainActivity : AppCompatActivity() {
     private fun applyNavAccent(accent: Int, accent2: Int) {
         val activeTab = navSwap[currentNav]
         listOf(b.navGrab, b.navBrowse, b.navGallery, b.navDownloads).forEachIndexed { i, tv ->
-            val col = if (i == activeTab) accent else getColor(R.color.muted)
+            val active = i == activeTab
+            val col = if (active) android.graphics.Color.WHITE else getColor(R.color.muted)
             tv.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(col)
-            tv.setTextColor(if (i == activeTab) getColor(R.color.text) else getColor(R.color.muted))
+            tv.setTextColor(col)
+            tv.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         }
         b.destLabel.setTextColor(accent2)
     }
