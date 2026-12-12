@@ -110,7 +110,7 @@ object AppColors {
         listeners.toList().forEach { it(accent, accent2) }
     }
 
-    private fun isNightMode(ctx: Context): Boolean =
+    fun isNightMode(ctx: Context): Boolean =
         (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
 
