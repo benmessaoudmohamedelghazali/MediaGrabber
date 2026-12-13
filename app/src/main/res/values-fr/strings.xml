@@ -1,6 +1,21 @@
 <resources>
     <string name="app_name">Media Grabber</string>
-    <string name="hint_url">Collez un lien vidéo, reel, short ou playlist…</string>
+    <string name="language_label">Langue</string>
+    <string name="language_system">Système</string>
+    <string name="new_download">Nouveau téléchargement</string>
+    <string name="recent_links">Liens récents</string>
+    <string name="action_view_all">Tout voir ›</string>
+    <string name="queue_empty_active">Aucun téléchargement actif</string>
+    <string name="queue_empty_sub">Lancez un téléchargement pour voir sa progression.</string>
+    <string name="action_new_download">Nouveau téléchargement</string>
+    <string name="browse_empty_title">Ouvrez une page pour trouver un média</string>
+    <string name="browse_empty_sub">Saisissez un lien ou recherchez avec DuckDuckGo.</string>
+    <string name="action_paste_open">Coller et ouvrir</string>
+    <string name="gallery_empty_title">Votre galerie est vide</string>
+    <string name="gallery_empty_sub">Les vidéos, photos et fichiers audio enregistrés apparaîtront ici.</string>
+    <string name="action_paste_download">Coller et télécharger</string>
+    <string name="hint_url">Collez un lien multimédia</string>
+    <string name="action_batch_import">Importer une liste ›</string>
     <string name="tab_video">Vidéo</string>
     <string name="tab_audio">Audio seul</string>
     <string name="nav_grab">Capturer</string>
@@ -15,6 +30,7 @@
     <string name="action_grab_page">Capturer cette page</string>
     <string name="action_clear_finished">Effacer terminés</string>
     <string name="action_paste_clipboard">Coller du presse-papiers</string>
+    <string name="clipboard_no_link">Le presse-papiers ne contient aucun lien</string>
     <string name="action_download">Télécharger</string>
     <string name="action_download_fmt">Télécharger · %s</string>
     <string name="action_cancel">Annuler</string>

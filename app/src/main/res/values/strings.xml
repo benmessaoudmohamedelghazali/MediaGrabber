@@ -1,6 +1,21 @@
 <resources>
     <string name="app_name">Media Grabber</string>
-    <string name="hint_url">Paste any video, reel, short, or playlist link…</string>
+    <string name="language_label">Language</string>
+    <string name="language_system">System</string>
+    <string name="new_download">New download</string>
+    <string name="recent_links">Recent links</string>
+    <string name="action_view_all">View all ›</string>
+    <string name="queue_empty_active">No active downloads</string>
+    <string name="queue_empty_sub">Start a download to see its progress here.</string>
+    <string name="action_new_download">New download</string>
+    <string name="browse_empty_title">Open a page to find media</string>
+    <string name="browse_empty_sub">Enter a link above or search with DuckDuckGo.</string>
+    <string name="action_paste_open">Paste &amp; open</string>
+    <string name="gallery_empty_title">Your gallery is empty</string>
+    <string name="gallery_empty_sub">Saved videos, photos and audio will appear here.</string>
+    <string name="action_paste_download">Paste &amp; Download</string>
+    <string name="hint_url">Paste a media link</string>
+    <string name="action_batch_import">Batch import ›</string>
     <string name="tab_video">Video</string>
     <string name="tab_audio">Audio only</string>
     <string name="nav_grab">Grab</string>
@@ -15,6 +30,7 @@
     <string name="action_grab_page">Grab this page</string>
     <string name="action_clear_finished">Clear finished</string>
     <string name="action_paste_clipboard">Paste from clipboard</string>
+    <string name="clipboard_no_link">Clipboard has no link</string>
     <string name="action_download">Download</string>
     <string name="action_download_fmt">Download · %s</string>
     <string name="action_cancel">Cancel</string>

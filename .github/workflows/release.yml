@@ -33,7 +33,19 @@ jobs:
       # open-source defaults contain no personal credentials.
       - name: Run JVM unit tests
         run: |
-          ./gradlew :app:testDebugUnitTest --no-daemon
+          set +e
+          ./gradlew :app:testDebugUnitTest --no-daemon 2>&1 | tee "$RUNNER_TEMP/jvm.log"
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then
+            grep -E "^e: |error:|FAILED|FAILURE|What went wrong|Caused by|Could not|Unresolved|> Task .*FAILED" \
+              <(tail -240 "$RUNNER_TEMP/jvm.log") > "$RUNNER_TEMP/errs.txt" || true
+            if [ ! -s "$RUNNER_TEMP/errs.txt" ]; then tail -35 "$RUNNER_TEMP/jvm.log" > "$RUNNER_TEMP/errs.txt"; fi
+            head -35 "$RUNNER_TEMP/errs.txt" | while IFS= read -r line; do
+              echo "::error title=JVM test/build::$(printf '%s' "$line" | tr -d '%' | cut -c1-800)"
+            done
+            exit "$status"
+          fi
           python3 scripts/test_summary.py app/build/test-results/testDebugUnitTest
       - name: Security checks before signing
         run: |
@@ -62,7 +74,15 @@ jobs:
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: app/build/outputs/apk/release/app-release.apk
+          name: "${{ github.ref_name }} — PRE-RELEASE TEST BUILD"
+          body: |
+            > **PRE-RELEASE / TEST BUILD — not a stable release.**
+            > This build is shared for hands-on UI testing. Please report missing or incorrect design details before a stable release is prepared.
+
+            Automated Android and Rust checks ran before the APK was signed and published.
+          prerelease: true
           generate_release_notes: true
+          append_body: true
       - name: Remove temporary signing material
         if: always()
         run: rm -f grabber-release.jks keystore.properties support.properties
