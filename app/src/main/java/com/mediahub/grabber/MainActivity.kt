@@ -18,6 +18,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -394,7 +395,7 @@ class MainActivity : AppCompatActivity() {
                 it.setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 // Keep the illustrated empty state above the browsing surface until navigation starts.
                 b.webContainer.addView(
-                    0, it,
+                    it, 0,
                     android.widget.FrameLayout.LayoutParams(
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT
