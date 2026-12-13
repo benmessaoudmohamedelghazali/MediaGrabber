@@ -14,7 +14,7 @@
         android:layout_marginStart="20dp"
         android:layout_marginTop="18dp"
         android:layout_marginEnd="20dp"
-        android:text="START DOWNLOAD?"
+        android:text="@string/action_start_download"
         android:textColor="@color/accent2"
         android:textSize="11sp"
         android:textStyle="bold"
@@ -40,7 +40,7 @@
             android:layout_height="56dp"
             android:layout_gravity="center"
             android:src="@drawable/ic_placeholder"
-            android:contentDescription="thumbnail" />
+            android:importantForAccessibility="no" />
 
         <ImageView
             android:id="@+id/thumb"
@@ -48,7 +48,7 @@
             android:layout_height="match_parent"
             android:scaleType="centerCrop"
             android:visibility="invisible"
-            android:contentDescription="video thumbnail" />
+            android:contentDescription="@string/video_thumbnail" />
     </FrameLayout>
 
     <TextView
@@ -112,7 +112,7 @@
             android:layout_weight="1"
             android:background="@drawable/bg_pill"
             android:gravity="center"
-            android:text="Cancel"
+            android:text="@string/action_cancel"
             android:textColor="@color/muted"
             android:textSize="14sp" />
 
@@ -124,7 +124,7 @@
             android:layout_weight="1.2"
             android:background="@drawable/bg_pill"
             android:gravity="center"
-            android:text="All qualities"
+            android:text="@string/action_all_qualities"
             android:textColor="@color/text"
             android:textSize="14sp" />
 
@@ -137,7 +137,7 @@
             android:background="@drawable/bg_pill"
             android:backgroundTint="@color/accent2"
             android:gravity="center"
-            android:text="Download now"
+            android:text="@string/action_download_now"
             android:textColor="@color/cta_text"
             android:textSize="14sp"
             android:textStyle="bold" />

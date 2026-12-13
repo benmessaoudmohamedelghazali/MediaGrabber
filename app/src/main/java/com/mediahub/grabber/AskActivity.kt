@@ -89,7 +89,7 @@ class AskActivity : AppCompatActivity() {
         }
         b.btnGo.setOnClickListener {
             val row = adapter.selectedRow() ?: return@setOnClickListener
-            Enqueuer.enqueue(
+            val enqueueResult = Enqueuer.enqueue(
                 ctx = this,
                 url = url,
                 title = info.title,
@@ -101,7 +101,10 @@ class AskActivity : AppCompatActivity() {
                 playlist = false,
                 preset = row.isPreset || !refined
             )
-            toast("Started · ${row.label}")
+            toast(
+                if (enqueueResult.serviceStart == ServiceStartResult.Started) "Started · ${row.label}"
+                else getString(R.string.queued_waiting_service)
+            )
             startActivity(Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
             finish()

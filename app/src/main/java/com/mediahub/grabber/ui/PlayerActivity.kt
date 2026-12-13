@@ -41,6 +41,9 @@ class PlayerActivity : AppCompatActivity() {
 
         b.title.text = title
         b.btnBack.setOnClickListener { finish() }
+        b.btnSpeed.contentDescription = getString(R.string.player_speed, b.btnSpeed.text)
+        b.btnPip.contentDescription = getString(R.string.player_pip)
+        b.btnExternal.contentDescription = getString(R.string.player_open_external)
 
         val uri = Uri.parse(uriStr)
         val exo = ExoPlayer.Builder(this).build().also {
@@ -56,6 +59,7 @@ class PlayerActivity : AppCompatActivity() {
             val sp = speeds[speedIndex]
             exo.playbackParameters = PlaybackParameters(sp)
             b.btnSpeed.text = "${sp}x"
+            b.btnSpeed.contentDescription = getString(R.string.player_speed, b.btnSpeed.text)
         }
 
         val canPip = packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
@@ -68,7 +72,7 @@ class PlayerActivity : AppCompatActivity() {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             runCatching { startActivity(ext) }.onFailure {
-                Toast.makeText(this, "No external app found", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, R.string.player_no_external_app, Toast.LENGTH_SHORT).show()
             }
         }
     }

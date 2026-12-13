@@ -1,6 +1,18 @@
-# Candidate 3.0.1 — device validation before production release
+# 4.4.2 Xenon — device validation before stable release
 
-These checks are **pending**, not reported as passed. JVM/host tests and APK compilation do not substitute for running Android services, storage and UI on a phone. Use API 29 and API 34 (ARM64), and a 16 KB-page device/emulator where available. Keep the existing v3.0.0 APK as rollback; never replace production signing with a debug key.
+These checks are **pending**, not reported as passed. JVM/host tests and APK compilation do not substitute for running Android services, storage and UI on a phone. Use API 29 and API 34 (ARM64), and a 16 KB-page device/emulator where available. Keep the latest verified stable signed APK as rollback; never replace production signing with a debug key.
+
+The 4.4.2 Xenon release gate additionally requires:
+
+| Area | Procedure | Acceptance |
+|---|---|---|
+| Navigation and responsive layout | On API 29 and 34, verify the Home and Gallery glass nav, keyboard/insets, 320dp width, landscape, font scale 1.3 and 2.0, and reduced motion. | Nav indicator stays within its capsule; no screen content is obscured or clipped; reduced motion removes transitions without preventing navigation. |
+| Touch and TalkBack | Enable TalkBack and inspect Settings, queue actions, player controls, quality tabs, playlist rows and select-all. Exercise each visible action by touch. | Actions are announced with useful names and selected states; compact controls have at least 48dp targets without obscuring adjacent actions. |
+| Localization and RTL | Switch among English, French and Arabic; inspect picker, playlist, player, update dialogs and Settings in RTL with long titles and larger fonts. | Labels are translated, controls remain reachable and selection/state announcements remain correct. |
+| Service-start recovery | With queued jobs, trigger a foreground-service start refusal (for example during a restricted background start), then return to the app and use Retry. | Jobs remain queued, no job is marked failed due solely to service startup, failure is visible, and Retry starts the existing queue without duplication. |
+| Engine-update backoff | Force an engine update failure, relaunch immediately, then after the displayed retry window; also test the Settings manual retry. | Immediate repeated launch is throttled, the retry window grows but never exceeds one day, success clears failures, and Settings reports the last outcome. |
+| App-update lifecycle | Start a signed update download, rotate during progress, cancel, leave Settings, and separately complete the signed install handoff. Repeat malformed, truncated and oversized APK cases. | Progress survives rotation; cancellation removes partial files; no stale Activity dialogs appear; only HTTPS, same-package, newer, same-signer APKs reach Android's installer. |
+| Core acceptance | Complete a normal video and audio download, open the saved file, and verify queue-to-Gallery/catalog behavior using both MediaStore and SAF where available. | Correct media is saved and playable; queue state, catalog records and destination are correct after reopening the app. |
 
 | Area / audit ID | Procedure | Acceptance |
 |---|---|---|
@@ -21,4 +33,4 @@ These checks are **pending**, not reported as passed. JVM/host tests and APK com
 | Patched dependencies | Fresh engine unpack/start, metadata extraction, MP3 conversion, normal/video/playlist downloads, playback after targeted Jackson/Guava/Commons patches. | No binary/API compatibility regressions. JVM mapping/IO checks are only partial coverage. |
 
 ## Release gate and rollback
-Do not mark these rows complete without execution evidence (device/API, date, steps, result). Do not move an existing tag or overwrite an existing release APK as part of validation. Production signing must remain in the already configured CI secrets. Revert a localized code change if needed; preserve history.json (and recovery copies) and the previous signed APK. Reverting to vulnerable dependencies requires an explicit maintainer security decision, not an automatic fallback.
+Do not mark these rows complete without execution evidence (device/API, date, steps, result). Do not move an existing tag or overwrite an existing release APK as part of validation. Production signing must remain in the already configured CI secrets. Revert a localized code change if needed; preserve history.json (and recovery copies) and the previous signed APK. Reverting to vulnerable dependencies requires an explicit maintainer security decision, not an automatic fallback. The stable 4.4.2 release must not be published until Android/Rust CI, Python checks, signer verification and all applicable device smoke checks pass.

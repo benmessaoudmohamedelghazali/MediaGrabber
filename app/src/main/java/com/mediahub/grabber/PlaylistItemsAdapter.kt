@@ -4,6 +4,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
+import androidx.core.view.ViewCompat
 import com.mediahub.grabber.databinding.ItemPlaylistBinding
 
 /**
@@ -38,10 +39,25 @@ class PlaylistItemsAdapter(
         fun bind(item: Playlist.Item) {
             b.index.text = item.index.toString()
             b.title.text = item.title
-            b.sub.text = if (item.duration > 0) fmtDur(item.duration) else "length unknown"
+            b.sub.text = if (item.duration > 0) fmtDur(item.duration) else b.root.context.getString(R.string.playlist_length_unknown)
             b.tick.setImageResource(
                 if (selection.isSelected(item)) R.drawable.ic_radio_on else R.drawable.ic_radio_off
             )
+            val selected = selection.isSelected(item)
+            b.root.isSelected = selected
+            ViewCompat.setStateDescription(
+                b.root,
+                b.root.context.getString(if (selected) R.string.state_selected else R.string.state_not_selected)
+            )
+            b.tick.contentDescription = b.root.context.getString(
+                if (selected) R.string.playlist_deselect_item else R.string.playlist_select_item
+            )
+            b.thumb.contentDescription = b.root.context.getString(
+                R.string.playlist_play_item
+            ) + ": " + item.title
+            b.btnDownload.contentDescription = b.root.context.getString(
+                R.string.playlist_download_item
+            ) + ": " + item.title
             b.root.setBackgroundResource(
                 if (selection.isSelected(item)) R.drawable.bg_card_selected else R.drawable.bg_card
             )

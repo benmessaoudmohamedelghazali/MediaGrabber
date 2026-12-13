@@ -196,7 +196,7 @@
                             android:textSize="@dimen/text_caption" />
                     </LinearLayout>
 
-                    <!-- Full-width gradient CTA — "Paste & Download" -->
+                    <!-- Full-width gradient CTA — paste and start a download. -->
                     <TextView
                         android:id="@+id/btnFetch"
                         android:layout_width="match_parent"
@@ -208,7 +208,7 @@
                         android:elevation="@dimen/elev_2"
                         android:gravity="center"
                         android:letterSpacing="0.02"
-                        android:text="Paste &amp; Download"
+                        android:text="@string/action_paste_download"
                         android:textColor="@color/cta_text"
                         android:textSize="@dimen/text_body_lg"
                         android:textStyle="bold" />
@@ -249,7 +249,7 @@
                                 android:layout_marginStart="@dimen/s2"
                                 android:ellipsize="end"
                                 android:maxLines="1"
-                                android:text="Gallery › MediaGrabber"
+                                android:text="@string/default_destination"
                                 android:textColor="@color/accent2"
                                 android:textSize="@dimen/text_caption"
                                 android:textStyle="bold" />
@@ -350,9 +350,9 @@
 
                     <ImageView
                         android:id="@+id/webBack"
-                        android:layout_width="36dp"
-                        android:layout_height="36dp"
-                        android:contentDescription="@string/nav_browse"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:contentDescription="@string/action_back"
                         android:padding="7dp"
                         android:src="@drawable/ic_nav_browse"
                         app:tint="@color/accent2" />
@@ -376,9 +376,10 @@
 
                     <TextView
                         android:id="@+id/webReload"
-                        android:layout_width="36dp"
-                        android:layout_height="36dp"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:gravity="center"
+                        android:contentDescription="@string/action_reload"
                         android:text="›"
                         android:textColor="@color/accent"
                         android:textSize="16sp" />
@@ -662,7 +663,7 @@
         <View
             android:id="@+id/navIndicator"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
+            android:layout_height="0dp"
             android:layout_gravity="start|center_vertical"
             android:background="@drawable/bg_nav_tab_active" />
 

@@ -20,13 +20,14 @@
     <!-- Top bar -->
     <ImageView
         android:id="@+id/back"
-        android:layout_width="42dp"
-        android:layout_height="42dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:layout_marginStart="14dp"
         android:layout_marginTop="10dp"
         android:background="@drawable/bg_pill"
         android:padding="10dp"
         android:src="@drawable/ic_back"
+        android:contentDescription="@string/action_back"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
@@ -34,7 +35,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
-        android:text="Choose quality"
+        android:text="@string/pick_choose_quality"
         android:textColor="@color/text"
         android:textSize="17sp"
         android:textStyle="bold"
@@ -53,7 +54,7 @@
         android:paddingTop="6dp"
         android:paddingEnd="12dp"
         android:paddingBottom="6dp"
-        android:text="Web Media"
+        android:text="@string/pick_web_media"
         android:textColor="@color/accent"
         android:textSize="11sp"
         android:textStyle="bold"
@@ -80,14 +81,14 @@
             android:layout_width="64dp"
             android:layout_height="64dp"
             android:layout_gravity="center"
-            android:contentDescription="thumbnail"
+            android:importantForAccessibility="no"
             android:src="@drawable/ic_placeholder" />
 
         <ImageView
             android:id="@+id/thumb"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:contentDescription="video thumbnail"
+            android:contentDescription="@string/video_thumbnail"
             android:scaleType="centerCrop"
             android:visibility="invisible" />
     </FrameLayout>
@@ -141,11 +142,11 @@
         <TextView
             android:id="@+id/tabVideo"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="48dp"
             android:layout_weight="1"
             android:background="@drawable/bg_pill_active"
             android:gravity="center"
-            android:text="Video"
+            android:text="@string/tab_video"
             android:textColor="@color/text"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -153,18 +154,18 @@
         <TextView
             android:id="@+id/tabAudio"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="48dp"
             android:layout_marginStart="4dp"
             android:layout_weight="1"
             android:background="@drawable/bg_pill"
             android:gravity="center"
-            android:text="Audio only"
+            android:text="@string/tab_audio"
             android:textColor="@color/muted"
             android:textSize="13sp" />
         <TextView
             android:id="@+id/tabPhoto"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="48dp"
             android:layout_marginStart="4dp"
             android:layout_weight="1"
             android:background="@drawable/bg_pill"
@@ -195,7 +196,7 @@
             android:id="@+id/mp3Switch"
             android:layout_width="22dp"
             android:layout_height="22dp"
-            android:contentDescription="mp3 toggle"
+            android:contentDescription="@string/pick_keep_original_audio"
             android:src="@drawable/ic_radio_off" />
 
         <TextView
@@ -203,7 +204,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
-            android:text="Keep original audio format"
+            android:text="@string/pick_keep_original_audio"
             android:textColor="@color/text"
             android:textSize="12sp" />
     </LinearLayout>
@@ -239,19 +240,20 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
             android:layout_weight="1"
-            android:text="Checking exact qualities…"
+            android:text="@string/refining_qualities"
             android:textColor="@color/muted"
             android:textSize="11sp" />
 
         <TextView
             android:id="@+id/refineCancel"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
+            android:gravity="center"
             android:paddingStart="10dp"
             android:paddingTop="4dp"
             android:paddingEnd="10dp"
             android:paddingBottom="4dp"
-            android:text="Stop"
+            android:text="@string/action_stop"
             android:textColor="@color/accent2"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -292,10 +294,10 @@
             <EditText
                 android:id="@+id/clipStart"
                 android:layout_width="0dp"
-                android:layout_height="40dp"
+                android:layout_height="48dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_input"
-                android:hint="Start (00:00)"
+                android:hint="@string/clip_start_hint"
                 android:inputType="text"
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
@@ -306,11 +308,11 @@
             <EditText
                 android:id="@+id/clipEnd"
                 android:layout_width="0dp"
-                android:layout_height="40dp"
+                android:layout_height="48dp"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_input"
-                android:hint="End (01:30)"
+                android:hint="@string/clip_end_hint"
                 android:inputType="text"
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
@@ -341,7 +343,7 @@
         android:layout_marginStart="32dp"
         android:layout_marginEnd="32dp"
         android:gravity="center"
-        android:text="This link returned no format list.\nDownload will use best quality automatically."
+        android:text="@string/pick_no_formats"
         android:textColor="@color/muted"
         android:textSize="12sp"
         android:visibility="gone"
@@ -359,7 +361,7 @@
         android:layout_marginBottom="16dp"
         android:background="@drawable/glass_cta_mint"
         android:gravity="center"
-        android:text="Download"
+        android:text="@string/action_download"
         android:textColor="@color/cta_text"
         android:textSize="15sp"
         android:textStyle="bold"

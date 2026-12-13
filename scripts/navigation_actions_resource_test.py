@@ -15,11 +15,24 @@ class NavigationActionsResourcesTest(unittest.TestCase):
             self.assertTrue(keys.issubset(labels));self.assertTrue(all(labels[k] for k in keys))
     def test_retry_is_service_owned_and_checkpointed(self):
         service=(JAVA/'DownloadService.kt').read_text()
+        publisher=(JAVA/'DownloadOutputPublisher.kt').read_text()
         self.assertIn('ACTION_RETRY ->',service); self.assertIn('JobQueue.retry(',service)
         self.assertLess(service.index('if (job.savePending)'),service.index('Ytdlp.initMedia(this)'))
         self.assertIn('pendingOutputs = produced.map',service)
-        self.assertIn('PublicationRecovery.published(previous, path)',service)
-        self.assertIn('val allSaved = !missing',service)
+        self.assertIn('PublicationRecovery.published(previous, path)',publisher)
+        self.assertIn('val allSaved = !missing',publisher)
+    def test_service_start_failures_keep_jobs_queued_and_offer_retry(self):
+        service=(JAVA/'DownloadService.kt').read_text()
+        enqueuer=(JAVA/'Selection.kt').read_text()
+        feedback=(JAVA/'ServiceStartResult.kt').read_text()
+        self.assertIn('catch (e: RuntimeException)',service)
+        self.assertIn('ServiceStartResult.Failed(detail)',service)
+        self.assertLess(
+            enqueuer.index('JobQueue.add(job)'),
+            enqueuer.index('return EnqueueResult(job, startResult())')
+        )
+        self.assertIn('setAction(R.string.action_retry)',feedback)
+        self.assertIn('ACTION_RETRY ->',service)
     def test_swipes_do_not_take_over_website_or_system_edges(self):
         swipe=(JAVA/'ui/TabSwipe.kt').read_text()
         for guard in ('WebView','EditText','HorizontalScrollView','SeekBar','ACTION_POINTER_DOWN','ACTION_CANCEL','24*density','endStep == step'):

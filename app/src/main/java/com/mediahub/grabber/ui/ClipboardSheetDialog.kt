@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.mediahub.grabber.AudioOptions
+import com.mediahub.grabber.DownloadService
 import com.mediahub.grabber.Enqueuer
 import com.mediahub.grabber.InfoCache
 import com.mediahub.grabber.Kind
@@ -18,6 +19,8 @@ import com.mediahub.grabber.Prefs
 import com.mediahub.grabber.MetadataRequest
 import com.mediahub.grabber.QualityAdapter
 import com.mediahub.grabber.R
+import com.mediahub.grabber.ServiceStartFeedback
+import com.mediahub.grabber.ServiceStartResult
 import com.mediahub.grabber.Thumbs
 import com.mediahub.grabber.Ytdlp
 import com.mediahub.grabber.databinding.DialogClipboardSheetBinding
@@ -178,7 +181,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
         val row = adapter.selectedRow()
         if (tab == Kind.IMAGE && row == null) return
         val mp3 = tab == Kind.AUDIO && (Prefs.mp3Default(ctx) || row?.audioFormat == "mp3")
-        val job = Enqueuer.enqueue(
+        val enqueueResult = Enqueuer.enqueue(
             ctx = ctx,
             url = url,
             title = cur.title,
@@ -191,8 +194,18 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
             preset = row != null && (row.isPreset || !refined),
             parallel = Prefs.parallelDownloads(ctx)
         )
+        val job = enqueueResult.job
         Toast.makeText(ctx, "Queued · ${job.qualityLabel}", Toast.LENGTH_SHORT).show()
-        dismiss()
+        if (enqueueResult.serviceStart == ServiceStartResult.Started) {
+            dismiss()
+        } else {
+            ServiceStartFeedback.show(
+                b.root,
+                enqueueResult.serviceStart,
+                retry = { DownloadService.start(ctx) },
+                onRetryStarted = { dismiss() }
+            )
+        }
     }
 
     override fun onDestroyView() {
