@@ -1,26 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Aurora backdrop: opaque base + two soft brand glows that read
-     on both light (#F5F5F7) and AMOLED (#0B0B0E) backgrounds. -->
+<!-- Aurora backdrop: navy base + pink/blue glows -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/bg" />
 
-    <!-- Top-left coral glow -->
+    <!-- Top-left pink glow -->
     <item android:left="-60dp" android:top="-90dp">
         <shape android:shape="rectangle">
             <gradient
                 android:type="radial"
-                android:startColor="#2BFF453A"
+                android:startColor="#2BB3436B"
                 android:endColor="#00000000"
                 android:gradientRadius="440dp" />
         </shape>
     </item>
 
-    <!-- Bottom-right indigo glow -->
+    <!-- Bottom-right blue glow -->
     <item android:right="-60dp" android:bottom="-90dp">
         <shape android:shape="rectangle">
             <gradient
                 android:type="radial"
-                android:startColor="#1A5FC4FA"
+                android:startColor="#1A6A8EB4"
                 android:endColor="#00000000"
                 android:gradientRadius="440dp" />
         </shape>
@@ -31,7 +30,7 @@
         <shape android:shape="rectangle">
             <gradient
                 android:type="linear"
-                android:startColor="#0DFFFFFF"
+                android:startColor="#0D6A8EB4"
                 android:endColor="#00000000"
                 android:angle="90" />
         </shape>

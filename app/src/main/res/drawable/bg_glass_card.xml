@@ -1,28 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Glass card: visible dark surface + clear bright border + inner highlight -->
+<!-- Glass card: navy surface + blue-tinted border + top highlight -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Dark glass fill -->
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#D91C1C1E" />
+            <solid android:color="#D91A2744" />
             <corners android:radius="20dp" />
         </shape>
     </item>
-    <!-- Bright hairline border -->
     <item>
         <shape android:shape="rectangle">
             <solid android:color="@android:color/transparent" />
             <corners android:radius="20dp" />
-            <stroke android:width="1dp" android:color="#33FFFFFF" />
+            <stroke android:width="1dp" android:color="#336A8EB4" />
         </shape>
     </item>
-    <!-- Top highlight (glass sheen) -->
     <item android:gravity="top">
         <shape android:shape="rectangle">
             <gradient
                 android:type="linear"
                 android:angle="90"
-                android:startColor="#14FFFFFF"
+                android:startColor="#146A8EB4"
                 android:endColor="@android:color/transparent" />
             <corners android:radius="20dp" />
             <size android:height="40dp" />

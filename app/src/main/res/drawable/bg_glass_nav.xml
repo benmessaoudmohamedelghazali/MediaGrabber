@@ -1,19 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nav capsule: clearly visible dark glass with bright rim -->
+<!-- Nav capsule: navy glass with blue-tinted rim -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Solid dark fill -->
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#E01C1C1E" />
+            <solid android:color="#E01A2744" />
             <corners android:radius="28dp" />
         </shape>
     </item>
-    <!-- Bright top rim (glass highlight) -->
     <item>
         <shape android:shape="rectangle">
             <solid android:color="@android:color/transparent" />
             <corners android:radius="28dp" />
-            <stroke android:width="1.5dp" android:color="#40FFFFFF" />
+            <stroke android:width="1.5dp" android:color="#406A8EB4" />
         </shape>
     </item>
 </layer-list>
