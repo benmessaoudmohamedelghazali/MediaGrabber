@@ -30,7 +30,7 @@
     <dimen name="elev_1">2dp</dimen>
     <dimen name="elev_2">6dp</dimen>
     <dimen name="elev_3">12dp</dimen>
-    <dimen name="elev_nav">0dp</dimen>
+    <dimen name="elev_nav">8dp</dimen>
 
     <!-- Touch targets (44dp+ minimum) -->
     <dimen name="touch_min">48dp</dimen>
@@ -42,5 +42,5 @@
          inset every scrollable content container must clear so nothing is ever drawn
          under the bar. -->
     <dimen name="nav_bar_height">68dp</dimen>
-    <dimen name="nav_reserve">88dp</dimen>
+    <dimen name="nav_reserve">84dp</dimen>
 </resources>

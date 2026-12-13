@@ -118,7 +118,7 @@ class MainActivity : AppCompatActivity() {
         )
         // entranceFadeSlide removed — caused blank screen when animation didn't fire
         // attachCardRipple removed — depends on motion gating that can fail
-        LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 24f)
+        // applyBackdropBlur removed — RenderEffect can blank the screen on some devices
 
         // Live accent color. AppColors.init() already ran in GrabberApp; here we only
         // subscribe, keeping the exact reference so onDestroy can unregister it (the

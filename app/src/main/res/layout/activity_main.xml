@@ -613,7 +613,7 @@
         android:layout_marginBottom="@dimen/s4"
         android:background="@drawable/bg_glass_nav"
         android:elevation="@dimen/elev_nav"
-        android:padding="@dimen/s1"
+        android:padding="6dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
