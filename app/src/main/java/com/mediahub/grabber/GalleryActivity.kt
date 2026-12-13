@@ -64,6 +64,7 @@ class GalleryActivity : AppCompatActivity() {
     private fun button(label: String, click: () -> Unit) = text(label).apply {
         gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(12), dp(8), dp(12), dp(8))
         setBackgroundResource(R.drawable.bg_pill); isFocusable = true; setOnClickListener { click() }
+        LiquidGlass.attachCardRipple(this, 12f)
         LiquidGlass.attachPressSpring(this)
     }
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,31 +101,42 @@ class GalleryActivity : AppCompatActivity() {
 
         // ---- Header (V11): baseline-aligned title, equal touch_min icon buttons, centred glyphs ----
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(button("‹") { finish() }.apply { contentDescription = getString(R.string.action_back) }, LinearLayout.LayoutParams(dp(48), dp(48)))
         top.addView(text(getString(R.string.gallery_title), 25f).apply {
-            setTypeface(null, 1); setPadding(dp(12), 0, 0, 0)
+            setTypeface(null, 1)
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(button("↻") { refresh() }.apply { contentDescription = getString(R.string.gallery_refresh) }, LinearLayout.LayoutParams(dp(48), dp(48)))
         top.addView(button("") { startActivity(android.content.Intent(this, SettingsActivity::class.java)) }.apply {
             contentDescription = getString(R.string.nav_settings)
+            setBackgroundResource(R.drawable.bg_glass_card)
             setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_nav_settings, 0, 0, 0)
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
         content.addView(top)
-        content.addView(text(getString(R.string.gallery_subtitle), 13f, true).apply { setPadding(0, dp(8), 0, dp(8)) })
-        summary = text("", 12f, true); content.addView(summary)
+        summary = text("", 12f, true).apply { visibility = View.GONE }
+        content.addView(summary)
 
         val searchView = EditText(this).apply {
             hint = getString(R.string.gallery_search); setTextColor(getColor(R.color.text)); setHintTextColor(getColor(R.color.muted))
-            setSingleLine(); setBackgroundResource(R.drawable.bg_input); setPadding(dp(14), dp(8), dp(14), dp(8))
+            setSingleLine(); background = null; setPadding(dp(8), dp(8), dp(14), dp(8))
             setText(search)
         }
-        content.addView(searchView, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(12) })
+        val searchWrap = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundResource(R.drawable.bg_input)
+            setPadding(dp(12), 0, 0, 0)
+        }
+        searchWrap.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_search)
+            imageTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.muted))
+            contentDescription = null
+        }, LinearLayout.LayoutParams(dp(22), dp(22)))
+        searchWrap.addView(searchView, LinearLayout.LayoutParams(0, -1, 1f))
+        content.addView(searchWrap, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(12) })
         searchView.doAfterTextChanged { clearSelection(); search = it?.toString().orEmpty(); render(160) }
 
         // ---- Filter chips (V6): edge-to-edge scroll with clipToPadding + edge fades ----
         val scroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false; isFillViewport = true; clipToPadding = false
-            setPadding(dp(16), 0, dp(16), 0)
+            setPadding(0, 0, 0, 0)
         }
         val filters = LinearLayout(this)
         listOf("all" to R.string.gallery_all, "video" to R.string.gallery_video, "audio" to R.string.gallery_audio,
@@ -143,13 +155,22 @@ class GalleryActivity : AppCompatActivity() {
 
         // ---- Compact tools row (V12): sort menu + view toggle, chip height, equal weight ----
         val tools = LinearLayout(this)
-        tools.addView(button(getString(R.string.gallery_sort)) {
+        val sortLabel = when (sort) {
+            "oldest" -> R.string.sort_oldest
+            "name" -> R.string.sort_name
+            "size" -> R.string.sort_size
+            else -> R.string.sort_newest
+        }
+        val sortButton = button(getString(sortLabel)) {
             val ids = listOf("newest", "oldest", "name", "size")
             val labels = arrayOf(getString(R.string.sort_newest), getString(R.string.sort_oldest), getString(R.string.sort_name), getString(R.string.sort_size))
             MaterialAlertDialogBuilder(this).setTitle(R.string.gallery_sort).setSingleChoiceItems(labels, ids.indexOf(sort)) { dialog, which ->
                 sort = ids[which]; remember(); render(); dialog.dismiss()
             }.setNegativeButton(android.R.string.cancel, null).show()
-        }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
+        }
+        sortButton.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_engine, 0, 0, 0)
+        sortButton.compoundDrawablePadding = dp(8)
+        tools.addView(sortButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
         layoutButton = button("") { grid = !grid; remember(); updateLayout(); render() }
         tools.addView(layoutButton, LinearLayout.LayoutParams(0, dp(48), 1f))
         content.addView(tools)
@@ -165,20 +186,24 @@ class GalleryActivity : AppCompatActivity() {
         adapter = GalleryAdapter(); list.adapter = adapter
         frame.addView(list, FrameLayout.LayoutParams(-1, -1))
 
-        // ---- Empty state (V9): one centred composition — illustration → headline → body → filled CTA ----
+        // Empty state sits directly on the aurora, with a small glass icon tile.
         empty = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            setPadding(dp(24), dp(28), dp(24), dp(28))
+            setPadding(dp(24), dp(20), dp(24), dp(20))
         }
         empty.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ill_empty_grab); contentDescription = getString(R.string.gallery_empty)
-        })
-        empty.addView(text(getString(R.string.empty_title), 18f).apply {
+            setImageResource(R.drawable.ic_image)
+            imageTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.accent2))
+            contentDescription = getString(R.string.gallery_empty)
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+            setBackgroundResource(R.drawable.bg_glass_card)
+        }, LinearLayout.LayoutParams(dp(76), dp(76)))
+        empty.addView(text(getString(R.string.gallery_empty_title), 18f).apply {
             gravity = Gravity.CENTER; setTypeface(null, 1); setPadding(0, dp(16), 0, dp(4))
         })
-        empty.addView(text(getString(R.string.empty_sub), 13f, true).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(16)) })
-        empty.addView(button(getString(R.string.action_paste_clipboard)) {
-            finish()
+        empty.addView(text(getString(R.string.gallery_empty_sub), 13f, true).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(16)) })
+        empty.addView(button(getString(R.string.action_new_download)) {
+            navigate(0)
         }.apply { setBackgroundResource(R.drawable.bg_pill_active); setTextColor(getColor(R.color.accent)) })
         frame.addView(empty, FrameLayout.LayoutParams(-1, -1))
         content.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -192,7 +217,10 @@ class GalleryActivity : AppCompatActivity() {
         }
         val navIndicator = View(this).apply { setBackgroundResource(R.drawable.bg_nav_tab_active) }
         navigation.addView(navIndicator, FrameLayout.LayoutParams(0, -1).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL })
-        val navRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val navRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            minimumHeight = resources.getDimensionPixelSize(R.dimen.nav_bar_height)
+        }
         val navSpec = listOf(
             R.string.nav_grab to R.drawable.ic_nav_grab,
             R.string.nav_browse to R.drawable.ic_nav_browse,
@@ -203,7 +231,7 @@ class GalleryActivity : AppCompatActivity() {
         navSpec.forEachIndexed { index, (label, icon) ->
             val tab = TextView(this).apply {
                 text = getString(label)
-                textSize = 10f; maxLines = 1
+                textSize = 10f; maxLines = 1; minHeight = resources.getDimensionPixelSize(R.dimen.nav_bar_height)
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER
                 setPadding(0, dp(6), 0, dp(6))
@@ -218,11 +246,11 @@ class GalleryActivity : AppCompatActivity() {
                 LiquidGlass.attachPressSpring(this)
             }
             navTabs += tab
-            navRow.addView(tab, LinearLayout.LayoutParams(0, -1, 1f).apply { if (index > 0) marginStart = dp(4) })
+            navRow.addView(tab, LinearLayout.LayoutParams(0, -2, 1f).apply { if (index > 0) marginStart = dp(4) })
         }
-        navigation.addView(navRow, FrameLayout.LayoutParams(-1, -1))
+        navigation.addView(navRow, FrameLayout.LayoutParams(-1, -2))
         val navMargin = resources.getDimensionPixelSize(R.dimen.page_margin)
-        root.addView(navigation, FrameLayout.LayoutParams(-1, resources.getDimensionPixelSize(R.dimen.nav_bar_height)).apply {
+        root.addView(navigation, FrameLayout.LayoutParams(-1, -2).apply {
             gravity = Gravity.BOTTOM
             setMargins(navMargin, 0, navMargin, dp(16))
         })
@@ -285,6 +313,7 @@ class GalleryActivity : AppCompatActivity() {
             val entries = MediaCatalog.items.value
             val selected = withContext(Dispatchers.Default) { CatalogRules.query(entries, type, search, sort) }
             summary.text = getString(R.string.gallery_summary, selected.size, human(selected.sumOf { it.bytes }))
+            summary.visibility = if (selected.isEmpty()) View.GONE else View.VISIBLE
             val (gStart, gEnd) = AppColors.currentGradient()
             filterButtons.forEach { (key, btn) ->
                 val active = key == type

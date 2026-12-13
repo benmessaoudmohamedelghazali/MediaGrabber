@@ -10,7 +10,7 @@
     <color name="bg">#F5F5F7</color>
     <color name="surface">#FFFFFF</color>
     <color name="surface_raised">#FFFFFF</color>
-    <color name="glass_fill">#FFFFFF</color>
+    <color name="glass_fill">#DFFFFFFF</color>
     <color name="glass_fill_elevated">#F9F9FB</color>
     <color name="glass_fill_active">#FFF0EE</color>
     <color name="glass_fill_strong">#F2F2F5</color>
@@ -44,7 +44,7 @@
 
     <!-- System & misc -->
     <color name="ic_launcher_background">#0B0B0E</color>
-    <color name="pill">#E5E5EA</color>
+    <color name="pill">#B8E5E5EA</color>
     <color name="divider">#E5E5EA</color>
     <color name="scrim">#66000000</color>
     <color name="cta_text">#FFFFFF</color>
@@ -53,4 +53,8 @@
     <!-- Glass effect colors with transparency -->
     <color name="glass_overlay">#80000000</color>
     <color name="glass_highlight">#14FFFFFF</color>
+    <color name="input_fill">#EFFFFFFF</color>
+    <color name="input_stroke">#B8C2D3</color>
+    <color name="aurora_teal">#182FC9B5</color>
+    <color name="aurora_violet">#1B7B42C6</color>
 </resources>

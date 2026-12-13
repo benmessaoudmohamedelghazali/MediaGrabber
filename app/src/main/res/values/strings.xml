@@ -7,6 +7,18 @@
     <string name="nav_browse">Browse</string>
     <string name="nav_downloads">Downloads</string>
     <string name="nav_settings">Settings</string>
+    <string name="new_download">New download</string>
+    <string name="action_new_download">New download</string>
+    <string name="recent_links">Recent links</string>
+    <string name="action_view_all">View all</string>
+    <string name="browse_search">Search or enter a URL</string>
+    <string name="browse_empty_title">Open a page to find media</string>
+    <string name="browse_empty_sub">Enter a link above or search with DuckDuckGo.</string>
+    <string name="action_paste_open">Paste &amp; open</string>
+    <string name="queue_empty_active">No active downloads</string>
+    <string name="queue_empty_active_sub">Start a download to see its progress here.</string>
+    <string name="queue_empty_completed">No completed downloads</string>
+    <string name="queue_empty_completed_sub">Completed downloads will appear here.</string>
     <string name="grab_card_title">Download any media</string>
     <string name="grab_card_sub">YouTube, TikTok, Instagram, X, Facebook, SoundCloud &amp; 1800+ sites</string>
     <string name="action_paste">Paste</string>
@@ -57,7 +69,7 @@
     <string name="telegram_never_ask">Never ask</string>
     <string name="pref_telegram">Telegram community group</string>
     <string name="pref_telegram_sub">Updates, help, and bug reports</string>
-    <string name="gallery_title">My Gallery</string>
+    <string name="gallery_title">Gallery</string>
     <string name="nav_gallery">Gallery</string>
     <string name="gallery_subtitle">Your downloads. Your collection.</string>
     <string name="gallery_search">Search titles or filenames</string>
@@ -76,6 +88,8 @@
     <string name="gallery_summary">%1$d items · %2$s</string>
     <string name="gallery_empty">Nothing here yet.
 Media saved by this app will appear here. Try another filter if you already have downloads.</string>
+    <string name="gallery_empty_title">Your gallery is empty</string>
+    <string name="gallery_empty_sub">Saved videos, photos and audio will appear here.</string>
     <string name="media_actions">Actions ···</string>
     <string name="history_remove">Remove from history only</string>
     <string name="media_delete">Delete file and record</string>
@@ -122,6 +136,11 @@ Media saved by this app will appear here. Try another filter if you already have
     <string name="settings_subtitle">Search by name, or jump to a category.</string>
     <string name="settings_no_results">No matching settings. Try folder, Wi-Fi, MP3 or updates.</string>
     <string name="settings_appearance">Appearance</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">System</string>
+    <string name="settings_download_behavior">Download behavior</string>
+    <string name="settings_media_options">Media options</string>
+    <string name="settings_support">Support / Donate</string>
     <string name="palette_title">App accent color</string>
     <string name="palette_subtitle">Tap a swatch to switch instantly — the whole app glides to the new color.</string>
     <string name="setting_icon_cd">Setting</string>

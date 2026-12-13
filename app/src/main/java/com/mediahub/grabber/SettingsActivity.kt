@@ -48,7 +48,8 @@ class SettingsActivity : AppCompatActivity() {
         LiquidGlass.enableEdgeToEdge(this, b.root)
         LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 30f)
         LiquidGlass.attachPressSpring(
-            b.back, b.rowTheme, b.rowPalette, b.rowMotion, b.rowFolder, b.rowFolderReset,
+            b.back, b.searchToggle, b.rowTheme, b.rowPalette, b.rowMotion, b.rowFolder, b.rowFolderReset,
+            b.themeSystem, b.themeLight, b.themeDark,
             b.rowAsk.root, b.rowClip.root, b.rowHistory.root, b.rowParallel, b.rowMp3.root, b.rowWifiOnly.root, b.rowEmbedSubs.root,
             b.rowEmbedThumb.root, b.rowSponsorBlock.root, b.rowCache, b.rowEngine, b.rowEngineMode, b.rowSpeedTest,
             b.rowTransferInfo, b.rowPushLogs, b.rowTelegram, b.rowCheckUpdates, b.btnDonate,
@@ -66,6 +67,12 @@ class SettingsActivity : AppCompatActivity() {
         LiquidGlass.attachCardRipple(b.rowTelegram)
         LiquidGlass.attachCardRipple(b.rowEngineMode)
         LiquidGlass.attachCardRipple(b.rowSpeedTest)
+        LiquidGlass.attachCardRipple(b.rowTransferInfo)
+        LiquidGlass.attachCardRipple(b.rowFolderReset, 12f)
+        LiquidGlass.attachCardRipple(b.rowCache)
+        LiquidGlass.attachCardRipple(b.rowEngine)
+        LiquidGlass.attachCardRipple(b.rowCheckUpdates)
+        LiquidGlass.attachCardRipple(b.rowPushLogs)
         LiquidGlass.attachCardRipple(b.rowAsk.root)
         LiquidGlass.attachCardRipple(b.rowClip.root)
         LiquidGlass.attachCardRipple(b.rowHistory.root)
@@ -76,7 +83,6 @@ class SettingsActivity : AppCompatActivity() {
         LiquidGlass.attachCardRipple(b.rowSponsorBlock.root)
         // The search field stays sharp: RenderEffect blurs the whole subtree
         // (hint + typed query). Glass depth comes from the aurora backdrop.
-        LiquidGlass.entranceFadeSlide(b.settingsSearch, 60L)
         b.settingsSearch.setOnFocusChangeListener { _, hasFocus ->
             val anim = ObjectAnimator.ofFloat(b.searchGradientRing, "alpha", if (hasFocus) 1f else 0f)
             anim.duration = 280
@@ -84,6 +90,20 @@ class SettingsActivity : AppCompatActivity() {
             val spin = ObjectAnimator.ofFloat(b.searchGradientRing, "rotation", 0f, 360f)
             spin.duration = 900
             if (hasFocus) spin.start()
+        }
+        b.searchToggle.setOnClickListener {
+            val showSearch = b.settingsSearchBar.visibility != View.VISIBLE
+            b.settingsSearchBar.visibility = if (showSearch) View.VISIBLE else View.GONE
+            b.settingsCategoriesScroll.visibility = if (showSearch) View.VISIBLE else View.GONE
+            if (showSearch) {
+                LiquidGlass.entranceFadeSlide(b.settingsSearchBar)
+                b.settingsSearch.requestFocus()
+            } else {
+                b.settingsSearch.setText("")
+                b.settingsSearch.clearFocus()
+                (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                    .hideSoftInputFromWindow(b.settingsSearch.windowToken, 0)
+            }
         }
 
         var motionSyncing = false
@@ -100,6 +120,9 @@ class SettingsActivity : AppCompatActivity() {
             render()
         }
         b.rowTheme.setOnClickListener { showThemePicker() }
+        b.themeSystem.setOnClickListener { chooseTheme(ThemeChoice.SYSTEM) }
+        b.themeLight.setOnClickListener { chooseTheme(ThemeChoice.LIGHT) }
+        b.themeDark.setOnClickListener { chooseTheme(ThemeChoice.DARK) }
         b.back.setOnClickListener { finish() }
         b.rowTransferInfo.setOnClickListener {
             val parallel = Prefs.parallelDownloads(this)
@@ -232,6 +255,24 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun themeLabels() = arrayOf(getString(R.string.theme_system), getString(R.string.theme_light), getString(R.string.theme_dark))
 
+    private fun chooseTheme(choice: String) {
+        if (AppTheme.selected(this) == choice) return
+        AppTheme.choose(this, choice)
+        recreate()
+    }
+
+    private fun renderThemeSegments() {
+        val selected = ThemeChoice.values.indexOf(AppTheme.selected(this))
+        val gradient = AppColors.currentGradient()
+        listOf(b.themeSystem, b.themeLight, b.themeDark).forEachIndexed { index, segment ->
+            val active = index == selected
+            segment.background = if (active) LiquidGlass.gradientPill(this, gradient.first, gradient.second, 20f, 0x4DFFFFFF) else null
+            segment.setTextColor(getColor(if (active) R.color.cta_text else R.color.muted))
+            segment.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            segment.isSelected = active
+        }
+    }
+
     private fun showThemePicker() {
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle(R.string.theme_title)
@@ -248,34 +289,60 @@ class SettingsActivity : AppCompatActivity() {
     private fun buildPaletteSwatches() {
         b.paletteSwatches.removeAllViews()
         val key = PalettePrefs.selected(this).key
-        Palettes.ALL.forEach { p ->
-            val swatch = TextView(this)
-            swatch.text = p.name
-            swatch.textSize = 11f
-            swatch.gravity = android.view.Gravity.CENTER
-            swatch.setPadding((14 * resources.displayMetrics.density).toInt(), (9 * resources.displayMetrics.density).toInt(), (14 * resources.displayMetrics.density).toInt(), (9 * resources.displayMetrics.density).toInt())
-            val lp = LinearLayout.LayoutParams(0, (38 * resources.displayMetrics.density).toInt(), 1f)
-            lp.marginEnd = (5 * resources.displayMetrics.density).toInt()
-            swatch.layoutParams = lp
-            val selected = p.key == key
-            swatch.setTextColor(getColor(if (selected) R.color.cta_text else R.color.text))
-            val bg = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(p.gradientStart, p.gradientEnd)
-            )
-            bg.cornerRadius = 19 * resources.displayMetrics.density
-            swatch.background = bg
-            LiquidGlass.attachPressSpring(swatch)
-            swatch.setOnClickListener {
-                PalettePrefs.setSelected(this, p.key)
-                // Persisting the choice was all v3.9.2 did: nothing re-themed the visible views,
-                // so the accent only changed after a full restart (issue #23). Apply it to the
-                // process-wide palette, then rebuild the screen so every row, switch and button
-                // picks up the new colours.
-                AppColors.init(applicationContext)
-                recreate()
+        val density = resources.displayMetrics.density
+        val swatchSize = (44 * density).toInt()
+        Palettes.ALL.chunked(3).forEach { paletteRow ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER
             }
-            b.paletteSwatches.addView(swatch)
+            paletteRow.forEach { palette ->
+                val selected = palette.key == key
+                val cell = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = android.view.Gravity.CENTER
+                    isFocusable = true
+                    isClickable = true
+                    contentDescription = palette.name + if (selected) ", selected" else ""
+                    setOnClickListener {
+                        PalettePrefs.setSelected(this@SettingsActivity, palette.key)
+                        AppColors.init(applicationContext)
+                        recreate()
+                    }
+                }
+                val swatch = TextView(this).apply {
+                    text = if (selected) "✓" else ""
+                    textSize = 18f
+                    gravity = android.view.Gravity.CENTER
+                    setTextColor(getColor(R.color.cta_text))
+                    background = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                        intArrayOf(palette.gradientStart, palette.gradientEnd)
+                    ).apply {
+                        cornerRadius = swatchSize / 2f
+                        setStroke(
+                            ((if (selected) 2f else 1f) * density).toInt().coerceAtLeast(1),
+                            if (selected) AppColors.currentAccent2() else 0x33FFFFFF
+                        )
+                    }
+                }
+                cell.addView(swatch, LinearLayout.LayoutParams(swatchSize, swatchSize))
+                cell.addView(TextView(this).apply {
+                    text = palette.name
+                    textSize = 12f
+                    setTextColor(getColor(if (selected) R.color.accent2 else R.color.muted))
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(0, (4 * density).toInt(), 0, (2 * density).toInt())
+                })
+                LiquidGlass.attachPressSpring(cell)
+                row.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            repeat(3 - paletteRow.size) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            b.paletteSwatches.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = (8 * density).toInt()
+            })
         }
     }
 
@@ -284,6 +351,7 @@ class SettingsActivity : AppCompatActivity() {
         b.motionValue.setText(if (reduceMotion) R.string.motion_on else R.string.motion_off)
         b.switchMotion.isChecked = reduceMotion
         b.themeValue.text = themeLabels()[ThemeChoice.values.indexOf(AppTheme.selected(this))]
+        renderThemeSegments()
         b.folderValue.text = Prefs.destinationLabel(this)
         applyToggle(b.rowAsk, R.drawable.ic_link, R.string.set_ask_title, R.string.set_ask_sub, Prefs.askOnLink(this))
         applyToggle(b.rowClip, R.drawable.ic_paste, R.string.set_clip_title, R.string.set_clip_sub, Prefs.watchClipboard(this))

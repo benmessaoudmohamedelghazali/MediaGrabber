@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="design_tagline">وسائطك جاهزة للانطلاق.</string>
-    <string name="appearance_heading">المظهر والأداء</string>
+    <string name="appearance_heading">المظهر</string>
     <string name="theme_title">مظهر التطبيق</string>
     <string name="theme_system">اتباع النظام</string>
     <string name="theme_light">فاتح</string>

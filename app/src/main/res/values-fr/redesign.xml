@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="design_tagline">Vos médias, prêts à emporter.</string>
-    <string name="appearance_heading">APPARENCE ET PERFORMANCES</string>
+    <string name="appearance_heading">Apparence</string>
     <string name="theme_title">Thème de l’application</string>
     <string name="theme_system">Suivre le système</string>
     <string name="theme_light">Clair</string>

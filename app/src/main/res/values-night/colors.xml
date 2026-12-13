@@ -9,10 +9,10 @@
          ============================================================ -->
 
     <!-- Base surfaces -->
-    <color name="bg">#121D36</color>
-    <color name="surface">#1A2744</color>
+    <color name="bg">#0B0B0E</color>
+    <color name="surface">#111827</color>
     <color name="surface_raised">#1F2F52</color>
-    <color name="glass_fill">#1A2744</color>
+    <color name="glass_fill">#C51B2A49</color>
     <color name="glass_fill_elevated">#243660</color>
     <color name="glass_fill_active">#B3436B</color>
     <color name="glass_fill_strong">#243660</color>
@@ -23,11 +23,11 @@
     <color name="glass_stroke_active">#B3436B</color>
 
     <!-- Brand -->
-    <color name="accent">#B3436B</color>
+    <color name="accent">#FF6B8A</color>
     <color name="accent_deep">#8C2F52</color>
-    <color name="accent2">#6A8EB4</color>
-    <color name="brand_gradient_start">#B3436B</color>
-    <color name="brand_gradient_end">#D4668A</color>
+    <color name="accent2">#FF8DAA</color>
+    <color name="brand_gradient_start">#E8174B</color>
+    <color name="brand_gradient_end">#C4245B</color>
 
     <!-- Semantic (AA-safe for body text on navy surfaces) -->
     <color name="success">#34D399</color>
@@ -40,13 +40,13 @@
     <color name="danger_text">#D4668A</color>
 
     <!-- Text & icons -->
-    <color name="text">#D7D8E8</color>
-    <color name="muted">#8B93B0</color>
+    <color name="text">#E6EAF6</color>
+    <color name="muted">#9CA8C3</color>
     <color name="text_disabled">#4A5578</color>
 
     <!-- System & misc -->
     <color name="ic_launcher_background">#121D36</color>
-    <color name="pill">#1A2744</color>
+    <color name="pill">#C31A2744</color>
     <color name="divider">#2A3F5F</color>
     <color name="scrim">#66000000</color>
     <color name="cta_text">#FFFFFF</color>
@@ -55,4 +55,8 @@
     <!-- Glass effect colors with transparency (expressed as ARGB) -->
     <color name="glass_overlay">#80000000</color>
     <color name="glass_highlight">#14FFFFFF</color>
+    <color name="input_fill">#D50B1830</color>
+    <color name="input_stroke">#596A8EB4</color>
+    <color name="aurora_teal">#6030C9B5</color>
+    <color name="aurora_violet">#694E24B5</color>
 </resources>
