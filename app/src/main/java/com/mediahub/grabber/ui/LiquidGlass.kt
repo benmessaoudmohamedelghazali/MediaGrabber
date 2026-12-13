@@ -43,6 +43,23 @@ object LiquidGlass {
     }
 
 
+    fun gradientPill(
+        ctx: android.content.Context,
+        startColor: Int,
+        endColor: Int,
+        radiusDp: Float = 28f,
+        strokeColor: Int = 0x33FFFFFF
+    ): android.graphics.drawable.GradientDrawable {
+        val d = ctx.resources.displayMetrics.density
+        return android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            intArrayOf(startColor, endColor)
+        ).apply {
+            cornerRadius = radiusDp * d
+            setStroke((1 * d).toInt().coerceAtLeast(1), strokeColor)
+        }
+    }
+
     fun enableEdgeToEdge(activity: Activity, rootView: View) {
         WindowCompat.setDecorFitsSystemWindows(activity.window, false)
         val light = (activity.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES
