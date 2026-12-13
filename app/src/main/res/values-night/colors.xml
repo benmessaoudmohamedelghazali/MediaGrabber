@@ -14,20 +14,20 @@
     <color name="surface_raised">#1F2F52</color>
     <color name="glass_fill">#1A2744</color>
     <color name="glass_fill_elevated">#243660</color>
-    <color name="glass_fill_active">#B3436B</color>
+    <color name="glass_fill_active">#D4144F</color>
     <color name="glass_fill_strong">#243660</color>
 
     <!-- Glass strokes -->
     <color name="glass_stroke_bright">#3D5A80</color>
     <color name="glass_stroke_dim">#2A3F5F</color>
-    <color name="glass_stroke_active">#B3436B</color>
+    <color name="glass_stroke_active">#F04479</color>
 
     <!-- Brand -->
-    <color name="accent">#B3436B</color>
-    <color name="accent_deep">#8C2F52</color>
-    <color name="accent2">#6A8EB4</color>
-    <color name="brand_gradient_start">#B3436B</color>
-    <color name="brand_gradient_end">#D4668A</color>
+    <color name="accent">#FF9FBA</color>
+    <color name="accent_deep">#A80E45</color>
+    <color name="accent2">#BBD6FF</color>
+    <color name="brand_gradient_start">#D4144F</color>
+    <color name="brand_gradient_end">#A82063</color>
 
     <!-- Semantic (AA-safe for body text on navy surfaces) -->
     <color name="success">#34D399</color>

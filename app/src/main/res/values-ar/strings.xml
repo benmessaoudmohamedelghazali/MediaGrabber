@@ -1,6 +1,21 @@
 <resources>
     <string name="app_name">Media Grabber</string>
-    <string name="hint_url">الصق رابط فيديو أو ريلز أو قائمة تشغيل…</string>
+    <string name="language_label">اللغة</string>
+    <string name="language_system">النظام</string>
+    <string name="new_download">تنزيل جديد</string>
+    <string name="recent_links">الروابط الأخيرة</string>
+    <string name="action_view_all">عرض الكل ›</string>
+    <string name="queue_empty_active">لا توجد تنزيلات نشطة</string>
+    <string name="queue_empty_sub">ابدأ التنزيل لتظهر حالته هنا.</string>
+    <string name="action_new_download">تنزيل جديد</string>
+    <string name="browse_empty_title">افتح صفحة للعثور على وسائط</string>
+    <string name="browse_empty_sub">أدخل رابطاً أو ابحث باستخدام DuckDuckGo.</string>
+    <string name="action_paste_open">لصق وفتح</string>
+    <string name="gallery_empty_title">معرضك فارغ</string>
+    <string name="gallery_empty_sub">ستظهر هنا مقاطع الفيديو والصور والصوتيات المحفوظة.</string>
+    <string name="action_paste_download">لصق وتنزيل</string>
+    <string name="hint_url">ألصق رابط وسائط</string>
+    <string name="action_batch_import">استيراد قائمة ›</string>
     <string name="tab_video">فيديو</string>
     <string name="tab_audio">صوت فقط</string>
     <string name="nav_grab">التحميل</string>
@@ -15,6 +30,7 @@
     <string name="action_grab_page">تحميل هذه الصفحة</string>
     <string name="action_clear_finished">مسح المكتملة</string>
     <string name="action_paste_clipboard">لصق من الحافظة</string>
+    <string name="clipboard_no_link">لا يوجد رابط في الحافظة</string>
     <string name="action_download">تنزيل</string>
     <string name="action_download_fmt">تنزيل · %s</string>
     <string name="action_cancel">إلغاء</string>

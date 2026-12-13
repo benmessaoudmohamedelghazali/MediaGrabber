@@ -38,9 +38,9 @@ object Palettes {
     val ALL: List<Palette> = listOf(
         Palette(
             key = "crimson", name = "Crimson",
-            accent = 0xFFFF453A.toInt(), accentDeep = 0xFFA82020.toInt(),
-            accent2 = 0xFFFF6B5E.toInt(),
-            gradientStart = 0xFFFF453A.toInt(), gradientEnd = 0xFFFF6B5E.toInt(),
+            accent = 0xFFFF9FBA.toInt(), accentDeep = 0xFFA80E45.toInt(),
+            accent2 = 0xFFFFC2D1.toInt(),
+            gradientStart = 0xFFD4144F.toInt(), gradientEnd = 0xFFA82063.toInt(),
             accentLight = 0xFFCE3427.toInt(), accent2Light = 0xFFB74D43.toInt()
         ),
         Palette(
@@ -59,7 +59,7 @@ object Palettes {
         ),
         Palette(
             key = "indigo", name = "Indigo",
-            accent = 0xFF666AFA.toInt(), accentDeep = 0xFF4338CA.toInt(),
+            accent = 0xFFB1B1FF.toInt(), accentDeep = 0xFF4338CA.toInt(),
             accent2 = 0xFF818CF8.toInt(),
             gradientStart = 0xFF666AFA.toInt(), gradientEnd = 0xFF8B5CF6.toInt(),
             accentLight = 0xFF5C5EE0.toInt(), accent2Light = 0xFF6068B9.toInt()
@@ -73,7 +73,7 @@ object Palettes {
         ),
         Palette(
             key = "graphite", name = "Graphite",
-            accent = 0xFF6C7D96.toInt(), accentDeep = 0xFF334155.toInt(),
+            accent = 0xFFBAC7DA.toInt(), accentDeep = 0xFF334155.toInt(),
             accent2 = 0xFF94A3B8.toInt(),
             gradientStart = 0xFF6C7D96.toInt(), gradientEnd = 0xFF0F172A.toInt(),
             accentLight = 0xFF617086.toInt(), accent2Light = 0xFF66707E.toInt()

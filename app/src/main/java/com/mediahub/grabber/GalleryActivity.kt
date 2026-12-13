@@ -98,20 +98,17 @@ class GalleryActivity : AppCompatActivity() {
         }
         root.addView(content, FrameLayout.LayoutParams(-1, -1).apply { gravity = Gravity.TOP })
 
-        // ---- Header (V11): baseline-aligned title, equal touch_min icon buttons, centred glyphs ----
+        // Reference header: a clean screen title and one compact Settings action.
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(button("‹") { finish() }.apply { contentDescription = getString(R.string.action_back) }, LinearLayout.LayoutParams(dp(48), dp(48)))
         top.addView(text(getString(R.string.gallery_title), 25f).apply {
-            setTypeface(null, 1); setPadding(dp(12), 0, 0, 0)
+            setTypeface(null, 1)
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(button("↻") { refresh() }.apply { contentDescription = getString(R.string.gallery_refresh) }, LinearLayout.LayoutParams(dp(48), dp(48)))
         top.addView(button("") { startActivity(android.content.Intent(this, SettingsActivity::class.java)) }.apply {
             contentDescription = getString(R.string.nav_settings)
             setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_nav_settings, 0, 0, 0)
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
         content.addView(top)
-        content.addView(text(getString(R.string.gallery_subtitle), 13f, true).apply { setPadding(0, dp(8), 0, dp(8)) })
-        summary = text("", 12f, true); content.addView(summary)
+        summary = text("", 12f, true) // retained for live result counts, but not shown in the visual header
 
         val searchView = EditText(this).apply {
             hint = getString(R.string.gallery_search); setTextColor(getColor(R.color.text)); setHintTextColor(getColor(R.color.muted))
@@ -165,21 +162,28 @@ class GalleryActivity : AppCompatActivity() {
         adapter = GalleryAdapter(); list.adapter = adapter
         frame.addView(list, FrameLayout.LayoutParams(-1, -1))
 
-        // ---- Empty state (V9): one centred composition — illustration → headline → body → filled CTA ----
+        // Empty gallery state mirrors the queue's centered icon tile and single next action.
         empty = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             setPadding(dp(24), dp(28), dp(24), dp(28))
         }
-        empty.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ill_empty_grab); contentDescription = getString(R.string.gallery_empty)
-        })
-        empty.addView(text(getString(R.string.empty_title), 18f).apply {
+        val galleryIcon = android.widget.FrameLayout(this).apply {
+            setBackgroundResource(R.drawable.bg_glass_card)
+            setPadding(dp(26), dp(26), dp(26), dp(26))
+        }
+        galleryIcon.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_nav_gallery)
+            imageTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.accent2))
+            contentDescription = getString(R.string.gallery_empty_title)
+        }, android.widget.FrameLayout.LayoutParams(-1, -1))
+        empty.addView(galleryIcon, LinearLayout.LayoutParams(dp(88), dp(88)))
+        empty.addView(text(getString(R.string.gallery_empty_title), 18f).apply {
             gravity = Gravity.CENTER; setTypeface(null, 1); setPadding(0, dp(16), 0, dp(4))
         })
-        empty.addView(text(getString(R.string.empty_sub), 13f, true).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(16)) })
-        empty.addView(button(getString(R.string.action_paste_clipboard)) {
-            finish()
-        }.apply { setBackgroundResource(R.drawable.bg_pill_active); setTextColor(getColor(R.color.accent)) })
+        empty.addView(text(getString(R.string.gallery_empty_sub), 13f, true).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(16)) })
+        empty.addView(button(getString(R.string.action_new_download)) {
+            navigate(0)
+        }.apply { setBackgroundResource(R.drawable.bg_pill_active); setTextColor(getColor(R.color.accent2)) })
         frame.addView(empty, FrameLayout.LayoutParams(-1, -1))
         content.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
 

@@ -18,34 +18,47 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <!-- Simple header: "Grab Media" title + settings gear (matches design) -->
-    <TextView
-        android:id="@+id/brand"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
+    <!-- Compact app header: brand mark on Grab; title updates for Browse and Downloads. -->
+    <ImageView
+        android:id="@+id/brandMark"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
         android:layout_marginStart="@dimen/page_margin"
-        android:layout_marginTop="@dimen/s5"
-        android:text="Grab Media"
-        android:textColor="@color/text"
-        android:textSize="22sp"
-        android:textStyle="bold"
-        android:letterSpacing="-0.02"
-        app:layout_constraintEnd_toStartOf="@id/btnSettings"
+        android:layout_marginTop="@dimen/s4"
+        android:contentDescription="@string/app_name"
+        android:src="@drawable/ic_launcher_fg"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
     <TextView
+        android:id="@+id/brand"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/s3"
+        android:text="Media Grabber"
+        android:textColor="@color/text"
+        android:textSize="23sp"
+        android:textStyle="bold"
+        android:letterSpacing="-0.025"
+        app:layout_constraintBottom_toBottomOf="@id/brandMark"
+        app:layout_constraintEnd_toStartOf="@id/btnSettings"
+        app:layout_constraintStart_toEndOf="@id/brandMark"
+        app:layout_constraintTop_toTopOf="@id/brandMark" />
+
+    <TextView
         android:id="@+id/btnSettings"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:layout_marginEnd="@dimen/page_margin"
         android:background="@drawable/bg_glass_card"
+        android:contentDescription="@string/nav_settings"
+        android:drawableTop="@drawable/ic_nav_settings"
+        android:drawableTint="@color/text"
         android:gravity="center"
-        android:text="⚙"
-        android:textSize="18sp"
-        app:layout_constraintBottom_toBottomOf="@id/brand"
+        android:text=""
+        app:layout_constraintBottom_toBottomOf="@id/brandMark"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="@id/brand" />
+        app:layout_constraintTop_toTopOf="@id/brandMark" />
 
     <!-- Hidden subtitle (kept for code compatibility) -->
     <TextView
@@ -82,59 +95,84 @@
                 android:paddingEnd="@dimen/page_margin"
                 android:paddingBottom="@dimen/s5">
 
-                <!-- Glass input card — matches the design: label row, textarea, full-width CTA -->
+                <!-- Primary Grab card follows the compact one-field flow in the reference. -->
                 <LinearLayout
                     android:id="@+id/inputCard"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_glass_card"
                     android:orientation="vertical"
-                    android:padding="@dimen/s5">
+                    android:padding="@dimen/s4">
 
-                    <!-- Label row: "Video / Audio URL" + "Paste" link -->
-                    <LinearLayout
+                    <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
+                        android:text="@string/new_download"
+                        android:textColor="@color/text"
+                        android:textSize="20sp"
+                        android:textStyle="bold" />
 
-                        <TextView
+                    <TextView
+                        android:id="@+id/btnBatchImport"
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp"
+                        android:drawableStart="@drawable/ic_import"
+                        android:drawablePadding="@dimen/s2"
+                        android:gravity="center_vertical"
+                        android:text="@string/action_batch_import"
+                        android:textColor="@color/accent2"
+                        android:textSize="@dimen/text_caption"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="@dimen/s2"
+                        android:background="@drawable/bg_input"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="@dimen/s3"
+                        android:paddingEnd="@dimen/s2">
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_link"
+                            app:tint="@color/muted" />
+
+                        <EditText
+                            android:id="@+id/urlInput"
                             android:layout_width="0dp"
-                            android:layout_height="wrap_content"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="@dimen/s2"
                             android:layout_weight="1"
-                            android:text="Video / Audio URL"
+                            android:background="@android:color/transparent"
+                            android:hint="@string/hint_url"
+                            android:imeOptions="actionGo"
+                            android:inputType="textUri"
+                            android:maxLines="1"
+                            android:singleLine="true"
                             android:textColor="@color/text"
-                            android:textSize="@dimen/text_caption"
-                            android:textStyle="bold" />
+                            android:textColorHint="@color/muted"
+                            android:textSize="@dimen/text_body" />
 
                         <TextView
                             android:id="@+id/btnPaste"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
+                            android:layout_height="40dp"
+                            android:background="@drawable/bg_pill"
+                            android:drawableStart="@drawable/ic_paste"
+                            android:drawablePadding="@dimen/s1"
+                            android:gravity="center"
+                            android:paddingStart="@dimen/s2"
+                            android:paddingEnd="@dimen/s2"
                             android:text="@string/action_paste"
-                            android:textColor="@color/accent"
+                            android:textColor="@color/accent2"
                             android:textSize="@dimen/text_caption"
                             android:textStyle="bold" />
                     </LinearLayout>
 
-                    <!-- URL textarea — dark inset field matching the design -->
-                    <EditText
-                        android:id="@+id/urlInput"
-                        android:layout_width="match_parent"
-                        android:layout_height="80dp"
-                        android:layout_marginTop="@dimen/s3"
-                        android:background="@drawable/bg_input"
-                        android:gravity="top|start"
-                        android:hint="@string/hint_url"
-                        android:imeOptions="actionGo"
-                        android:inputType="textUri|textMultiLine"
-                        android:maxLines="3"
-                        android:padding="@dimen/s3"
-                        android:textColor="@color/text"
-                        android:textColorHint="@color/muted"
-                        android:textSize="@dimen/text_caption" />
-
-                    <!-- Status strip (hidden by default, shown when URL detected) -->
                     <LinearLayout
                         android:id="@+id/statusStrip"
                         android:layout_width="match_parent"
@@ -144,18 +182,14 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:paddingStart="@dimen/s3"
-                        android:paddingTop="0dp"
-                        android:paddingBottom="0dp"
                         android:paddingEnd="@dimen/s3"
                         android:visibility="gone">
-
                         <ImageView
                             android:layout_width="@dimen/ic_inline"
                             android:layout_height="@dimen/ic_inline"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_check"
                             app:tint="@color/success" />
-
                         <TextView
                             android:id="@+id/statusText"
                             android:layout_width="wrap_content"
@@ -166,40 +200,22 @@
                             android:textSize="@dimen/text_caption" />
                     </LinearLayout>
 
-                    <!-- Full-width gradient CTA — "Paste & Download" -->
                     <TextView
                         android:id="@+id/btnFetch"
                         android:layout_width="match_parent"
-                        android:layout_height="52dp"
-                        android:layout_marginTop="@dimen/s4"
+                        android:layout_height="54dp"
+                        android:layout_marginTop="@dimen/s3"
                         android:background="@drawable/btn_cta_gradient"
-                        android:drawableStart="@drawable/ic_spark"
+                        android:drawableStart="@drawable/ic_downloads"
                         android:drawablePadding="@dimen/s2"
                         android:elevation="@dimen/elev_2"
                         android:gravity="center"
-                        android:letterSpacing="0.02"
-                        android:text="Paste &amp; Download"
+                        android:text="@string/action_paste_download"
                         android:textColor="@color/cta_text"
                         android:textSize="@dimen/text_body_lg"
                         android:textStyle="bold" />
 
-                    <!-- Batch import (secondary) -->
-                    <TextView
-                        android:id="@+id/btnBatchImport"
-                        android:layout_width="match_parent"
-                        android:layout_height="@dimen/touch_control"
-                        android:layout_marginTop="@dimen/s3"
-                        android:background="@drawable/btn_secondary"
-                        android:drawableStart="@drawable/ic_import"
-                        android:drawablePadding="@dimen/s2"
-                        android:gravity="center"
-                        android:paddingStart="@dimen/s3"
-                        android:paddingEnd="@dimen/s3"
-                        android:text="@string/action_import_playlist"
-                        android:textColor="@color/accent"
-                        android:textSize="@dimen/text_caption"
-                        android:textStyle="bold" />
-
+                    <!-- Destination + MP3 controls remain on one compact utility row. -->
                     <!-- Destination + MP3 pills row -->
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -263,40 +279,46 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Recent links -->
-                <FrameLayout
+                <!-- Recent links are compact media rows, not a horizontal title-chip strip. -->
+                <LinearLayout
                     android:id="@+id/recentScroll"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/s4"
+                    android:layout_marginTop="@dimen/s5"
+                    android:orientation="vertical"
                     android:visibility="gone">
 
-                    <HorizontalScrollView
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:clipToPadding="false"
-                        android:paddingStart="@dimen/page_margin"
-                        android:paddingEnd="@dimen/page_margin"
-                        android:scrollbars="none">
-
-                        <LinearLayout
-                            android:id="@+id/recentRow"
-                            android:layout_width="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingBottom="@dimen/s2">
+                        <TextView
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:orientation="horizontal" />
-                    </HorizontalScrollView>
+                            android:layout_weight="1"
+                            android:text="@string/recent_links"
+                            android:textColor="@color/text"
+                            android:textSize="18sp"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:id="@+id/recentViewAll"
+                            android:layout_width="wrap_content"
+                            android:layout_height="44dp"
+                            android:gravity="center"
+                            android:text="@string/action_view_all"
+                            android:textColor="@color/accent2"
+                            android:textSize="@dimen/text_caption"
+                            android:textStyle="bold" />
+                    </LinearLayout>
 
-                    <View
-                        android:layout_width="@dimen/s5"
-                        android:layout_height="match_parent"
-                        android:background="@drawable/bg_fade_left" />
-
-                    <View
-                        android:layout_width="@dimen/s5"
-                        android:layout_height="match_parent"
-                        android:layout_gravity="end"
-                        android:background="@drawable/bg_fade_right" />
-                </FrameLayout>
+                    <LinearLayout
+                        android:id="@+id/recentRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+                </LinearLayout>
 
             </LinearLayout>
         </ScrollView>
@@ -348,7 +370,6 @@
                         android:inputType="textUri"
                         android:maxLines="1"
                         android:singleLine="true"
-                        android:text="https://m.youtube.com"
                         android:textColor="@color/text"
                         android:textColorHint="@color/muted"
                         android:textSize="@dimen/text_caption" />
@@ -377,7 +398,59 @@
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:layout_marginTop="@dimen/s2"
-                    android:layout_weight="1" />
+                    android:layout_weight="1">
+
+                    <LinearLayout
+                        android:id="@+id/browseEmpty"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:padding="@dimen/s6">
+                        <FrameLayout
+                            android:layout_width="88dp"
+                            android:layout_height="88dp"
+                            android:background="@drawable/bg_glass_card"
+                            android:padding="26dp">
+                            <ImageView
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:contentDescription="@null"
+                                android:src="@drawable/ic_nav_browse"
+                                app:tint="@color/accent2" />
+                        </FrameLayout>
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/s4"
+                            android:gravity="center"
+                            android:text="@string/browse_empty_title"
+                            android:textColor="@color/text"
+                            android:textSize="@dimen/text_title"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/s1"
+                            android:gravity="center"
+                            android:text="@string/browse_empty_sub"
+                            android:textColor="@color/muted"
+                            android:textSize="@dimen/text_caption" />
+                        <TextView
+                            android:id="@+id/btnBrowsePaste"
+                            android:layout_width="wrap_content"
+                            android:layout_height="@dimen/touch_control"
+                            android:layout_marginTop="@dimen/s4"
+                            android:background="@drawable/bg_pill_active"
+                            android:gravity="center"
+                            android:paddingStart="@dimen/s5"
+                            android:paddingEnd="@dimen/s5"
+                            android:text="@string/action_paste_open"
+                            android:textColor="@color/accent2"
+                            android:textSize="@dimen/text_caption"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </FrameLayout>
             </LinearLayout>
 
             <!-- Floating Grab button -->
@@ -411,35 +484,19 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
+                android:gravity="end|center_vertical"
                 android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/nav_downloads"
-                    android:textColor="@color/text"
-                    android:textSize="@dimen/text_title"
-                    android:textStyle="bold" />
-
                 <TextView
                     android:id="@+id/btnClear"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_height="36dp"
+                    android:gravity="center"
+                    android:paddingStart="@dimen/s3"
+                    android:paddingEnd="@dimen/s2"
                     android:text="@string/action_clear_finished"
                     android:textColor="@color/muted"
                     android:textSize="@dimen/text_caption" />
             </LinearLayout>
-
-            <!-- Downloads-specific subtitle (V10): screen-owned, wraps, never truncated. -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/s1"
-                android:text="@string/multi_hint"
-                android:textColor="@color/muted"
-                android:textSize="@dimen/text_caption" />
 
             <ProgressBar
                 android:id="@+id/activeBar"
@@ -455,17 +512,17 @@
                 android:id="@+id/downloadTabs"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/s2"
-                android:background="@drawable/bg_card"
+                android:layout_marginTop="@dimen/s1"
+                android:background="@drawable/bg_glass_nav"
                 android:orientation="horizontal"
-                android:padding="@dimen/s1">
+                android:padding="4dp">
 
                 <TextView
                     android:id="@+id/tabActive"
                     android:layout_width="0dp"
-                    android:layout_height="40dp"
+                    android:layout_height="48dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_pill_active"
+                    android:background="@drawable/bg_nav_tab_active"
                     android:gravity="center"
                     android:text="@string/tab_active"
                     android:textColor="@color/text"
@@ -475,9 +532,9 @@
                 <TextView
                     android:id="@+id/tabDone"
                     android:layout_width="0dp"
-                    android:layout_height="40dp"
+                    android:layout_height="48dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_pill"
+                    android:background="@android:color/transparent"
                     android:gravity="center"
                     android:text="@string/tab_downloaded"
                     android:textColor="@color/muted"
@@ -508,22 +565,29 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
-                    android:background="@drawable/bg_card"
                     android:gravity="center"
                     android:orientation="vertical"
-                    android:padding="@dimen/s5">
+                    android:padding="@dimen/s4">
 
-                    <ImageView
-                        android:layout_width="96dp"
-                        android:layout_height="96dp"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ill_empty_grab" />
+                    <FrameLayout
+                        android:layout_width="88dp"
+                        android:layout_height="88dp"
+                        android:background="@drawable/bg_glass_card"
+                        android:padding="26dp">
+                        <ImageView
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_nav_downloads"
+                            app:tint="@color/accent2" />
+                    </FrameLayout>
 
                     <TextView
+                        android:id="@+id/emptyTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/s4"
-                        android:text="@string/empty_title"
+                        android:text="@string/queue_empty_active"
                         android:textColor="@color/text"
                         android:textSize="@dimen/text_title"
                         android:textStyle="bold" />
@@ -533,7 +597,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/s1"
                         android:gravity="center"
-                        android:text="@string/empty_sub"
+                        android:id="@+id/emptySub"
+                        android:text="@string/queue_empty_sub"
                         android:textColor="@color/muted"
                         android:textSize="@dimen/text_caption" />
 
@@ -548,8 +613,8 @@
                         android:gravity="center"
                         android:paddingStart="@dimen/s5"
                         android:paddingEnd="@dimen/s5"
-                        android:text="@string/action_paste_clipboard"
-                        android:textColor="@color/accent"
+                        android:text="@string/action_new_download"
+                        android:textColor="@color/accent2"
                         android:textSize="@dimen/text_caption"
                         android:textStyle="bold" />
                 </LinearLayout>

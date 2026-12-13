@@ -176,10 +176,20 @@ class MainActivity : AppCompatActivity() {
                     .onFailure { toast(getString(R.string.catalog_failed)) }
             }
         }
-        b.btnPasteFirst.setOnClickListener { pasteFromClipboard() }
+        b.btnPasteFirst.setOnClickListener { switchNav(0) }
+        b.btnBrowsePaste.setOnClickListener {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = runCatching { cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty() }.getOrDefault("")
+            val url = Regex("https?://\\S+").find(clip)?.value
+            if (url == null) toast(getString(R.string.clipboard_no_link)) else {
+                b.webUrlInput.setText(url)
+                webView?.loadUrl(url)
+            }
+        }
         b.btnSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
+        b.recentViewAll.setOnClickListener { switchNav(2) }
         b.destChip.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
@@ -211,8 +221,8 @@ class MainActivity : AppCompatActivity() {
                         if (showActive && index >= 0) b.recycler.smoothScrollToPosition(index)
                     } else null)
                     completedAdapter.submit(completed)
-                    b.tabActive.text = getString(R.string.tab_active_count, active.size)
-                    b.tabDone.text = getString(R.string.tab_downloaded_count, completed.size)
+                    b.tabActive.setText(R.string.tab_active)
+                    b.tabDone.setText(R.string.tab_downloaded)
                     b.navDownloads.text = if (active.isNotEmpty()) "${getString(R.string.nav_downloads)} (${active.size})" else getString(R.string.nav_downloads)
                     selectedJobs.retain(jobs.filter { (it.status != JobStatus.DONE) == showActive }.map { it.id })
                     renderJobSelection()
@@ -264,6 +274,12 @@ class MainActivity : AppCompatActivity() {
         if (currentNav != index) clearJobSelection()
         val fromIndex = currentNav
         currentNav = index
+        b.brand.text = when (index) {
+            1 -> getString(R.string.nav_browse)
+            2 -> getString(R.string.nav_downloads)
+            else -> getString(R.string.app_name)
+        }
+        b.brandMark.visibility = if (index == 0) View.VISIBLE else View.GONE
         val changed = b.viewFlipper.displayedChild != index
         // Swap the page first (the state change), then slide it in. The new screen enters from
         // the side of the destination: forward (higher index) from the right, backward (lower
@@ -375,8 +391,10 @@ class MainActivity : AppCompatActivity() {
         webInitialized = true
         val wv = runCatching {
             WebView(this).also {
+                it.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                // Keep the illustrated empty state above the browsing surface until navigation starts.
                 b.webContainer.addView(
-                    it,
+                    0, it,
                     android.widget.FrameLayout.LayoutParams(
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -408,8 +426,13 @@ class MainActivity : AppCompatActivity() {
                 return super.shouldInterceptRequest(view, request)
             }
 
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                if (!url.isNullOrBlank() && url != "about:blank") b.browseEmpty.visibility = View.GONE
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
-                if (!url.isNullOrBlank()) b.webUrlInput.setText(url)
+                b.browseEmpty.visibility = View.GONE
+                if (!url.isNullOrBlank() && url != "about:blank") b.webUrlInput.setText(url)
             }
         }
         b.webBack.setOnClickListener { if (wv.canGoBack()) wv.goBack() }
@@ -417,7 +440,14 @@ class MainActivity : AppCompatActivity() {
         b.webUrlInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
                 val raw = b.webUrlInput.text?.toString()?.trim().orEmpty()
-                val target = if (raw.startsWith("http")) raw else "https://$raw"
+                if (raw.isBlank()) return@setOnEditorActionListener true
+                val target = when {
+                    raw.startsWith("http://", true) || raw.startsWith("https://", true) -> raw
+                    raw.contains(Regex("\\s")) || !raw.contains('.') ->
+                        "https://duckduckgo.com/?q=" + java.net.URLEncoder.encode(raw, "UTF-8")
+                    else -> "https://$raw"
+                }
+                b.browseEmpty.visibility = View.GONE
                 wv.loadUrl(target)
                 hideKeyboard()
                 true
@@ -431,9 +461,10 @@ class MainActivity : AppCompatActivity() {
                 toast("Open a video page first")
             }
         }
-        val initialUrl = pendingWebUrl ?: "https://m.youtube.com"
+        val initialUrl = pendingWebUrl.orEmpty()
         pendingWebUrl = null
-        wv.post { if (!isFinishing && !isDestroyed) wv.loadUrl(initialUrl) }
+        b.browseEmpty.visibility = if (initialUrl.isBlank()) View.VISIBLE else View.GONE
+        if (initialUrl.isNotBlank()) wv.post { if (!isFinishing && !isDestroyed) wv.loadUrl(initialUrl) }
     }
 
     private fun maybeStartClipWatcher() {
@@ -545,11 +576,21 @@ class MainActivity : AppCompatActivity() {
     ) {
         val selectedAdapter = if (showActive) activeAdapter else completedAdapter
         if (b.recycler.adapter !== selectedAdapter) b.recycler.adapter = selectedAdapter
-        b.tabActive.setBackgroundResource(if (showActive) R.drawable.bg_pill_active else R.drawable.bg_pill)
-        b.tabDone.setBackgroundResource(if (showActive) R.drawable.bg_pill else R.drawable.bg_pill_active)
-        b.tabActive.setTextColor(getColor(if (showActive) R.color.text else R.color.muted))
-        b.tabDone.setTextColor(getColor(if (!showActive) R.color.text else R.color.muted))
-        b.empty.visibility = if ((if (showActive) activeCount else doneCount) == 0) View.VISIBLE else View.GONE
+        b.tabActive.setText(R.string.tab_active)
+        b.tabDone.setText(R.string.tab_downloaded)
+        b.tabActive.setBackgroundResource(if (showActive) R.drawable.bg_nav_tab_active else android.R.color.transparent)
+        b.tabDone.setBackgroundResource(if (!showActive) R.drawable.bg_nav_tab_active else android.R.color.transparent)
+        b.tabActive.setTextColor(getColor(if (showActive) R.color.cta_text else R.color.muted))
+        b.tabDone.setTextColor(getColor(if (!showActive) R.color.cta_text else R.color.muted))
+        val emptyNow = (if (showActive) activeCount else doneCount) == 0
+        b.empty.visibility = if (emptyNow) View.VISIBLE else View.GONE
+        if (showActive) {
+            b.emptyTitle.setText(R.string.queue_empty_active)
+            b.emptySub.setText(R.string.queue_empty_sub)
+        } else {
+            b.emptyTitle.setText(R.string.empty_title)
+            b.emptySub.setText(R.string.empty_sub)
+        }
     }
 
     override fun onResume() {
@@ -742,31 +783,74 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderRecent() {
-        val jobs = JobQueue.jobs.value
-        val links = jobs.map { it.url to it.title }.distinctBy { it.first }.take(6)
+        val jobs = JobQueue.jobs.value.sortedByDescending { it.createdAt }
+            .distinctBy { it.url }.take(3)
+        val links = jobs.map { it.url to it.title }
         if (links == lastRecentLinks) return
         lastRecentLinks = links
         b.recentRow.removeAllViews()
-        b.recentScroll.visibility = if (links.size < 2) View.GONE else View.VISIBLE
-        if (links.size < 2) return
-        val pad = (8 * resources.displayMetrics.density).toInt()
-        for ((url, title) in links) {
-            val chip = TextView(this).apply {
-                text = title.take(22)
+        b.recentScroll.visibility = if (jobs.isEmpty()) View.GONE else View.VISIBLE
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        for (job in jobs) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                setBackgroundResource(R.drawable.bg_glass_card)
+                isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+                setOnClickListener { openUrlInPicker(job.url) }
+            }
+            val thumb = ImageView(this).apply {
+                setImageResource(R.drawable.ic_placeholder_media)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setBackgroundResource(R.drawable.bg_thumb)
+                contentDescription = null
+            }
+            card.addView(thumb, LinearLayout.LayoutParams(dp(56), dp(56)))
+
+            val details = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(10), 0, dp(6), 0)
+            }
+            val title = TextView(this).apply {
+                text = job.title.ifBlank { job.url }
                 setTextColor(getColor(R.color.text))
-                textSize = 11f
+                textSize = 14f
+                setTypeface(null, android.graphics.Typeface.BOLD)
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                setBackgroundResource(R.drawable.bg_pill)
-                setPadding(pad * 2, pad, pad * 2, pad)
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { marginEnd = pad }
-                setOnClickListener { openUrlInPicker(url) }
             }
-            LiquidGlass.attachPressSpring(chip)
-            b.recentRow.addView(chip)
+            val kindLabel = when (job.kind) {
+                Kind.AUDIO -> "MP3"
+                Kind.IMAGE -> "JPG"
+                else -> "MP4"
+            }
+            val meta = TextView(this).apply {
+                text = "$kindLabel  ·  ${job.qualityLabel.ifBlank { job.uploader.ifBlank { "Media" } }}"
+                setTextColor(getColor(R.color.muted))
+                textSize = 12f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(0, dp(3), 0, 0)
+            }
+            details.addView(title, LinearLayout.LayoutParams(-1, -2))
+            details.addView(meta, LinearLayout.LayoutParams(-1, -2))
+            card.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+
+            val action = TextView(this).apply {
+                gravity = android.view.Gravity.CENTER
+                minWidth = dp(42); minHeight = dp(42)
+                setBackgroundResource(R.drawable.bg_pill)
+                setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_downloads, 0, 0, 0)
+                compoundDrawableTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.accent2))
+                contentDescription = getString(R.string.action_download)
+                setOnClickListener { openUrlInPicker(job.url) }
+            }
+            card.addView(action, LinearLayout.LayoutParams(dp(42), dp(42)))
+            LiquidGlass.attachPressSpring(card, action)
+            b.recentRow.addView(card)
         }
     }
 
@@ -829,8 +913,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun fetch() {
-        val url = b.urlInput.text?.toString()?.trim().orEmpty()
-        if (!url.startsWith("http")) { toast("Paste a full link starting with http"); return }
+        var url = b.urlInput.text?.toString()?.trim().orEmpty()
+        if (url.isBlank()) {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = runCatching { cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty() }.getOrDefault("")
+            url = Regex("https?://\\S+").find(clip)?.value.orEmpty()
+            if (url.isBlank()) {
+                toast(getString(R.string.clipboard_no_link))
+                return
+            }
+            b.urlInput.setText(url)
+        }
+        if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) {
+            toast("Paste a full link starting with http")
+            return
+        }
         openUrlInPicker(url)
     }
 

@@ -1,38 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Aurora backdrop: navy base + pink/blue glows -->
+<!-- Deep navy canvas with the teal-left / violet-right aurora from the visual reference. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/bg" />
 
-    <!-- Top-left pink glow -->
-    <item android:left="-60dp" android:top="-90dp">
+    <item android:left="-220dp" android:top="120dp">
         <shape android:shape="rectangle">
-            <gradient
-                android:type="radial"
-                android:startColor="#2BB3436B"
-                android:endColor="#00000000"
-                android:gradientRadius="440dp" />
+            <gradient android:type="radial" android:startColor="#6631C4D8"
+                android:endColor="#0031C4D8" android:gradientRadius="560dp" />
         </shape>
     </item>
-
-    <!-- Bottom-right blue glow -->
-    <item android:right="-60dp" android:bottom="-90dp">
+    <item android:right="-180dp" android:top="-160dp">
         <shape android:shape="rectangle">
-            <gradient
-                android:type="radial"
-                android:startColor="#1A6A8EB4"
-                android:endColor="#00000000"
-                android:gradientRadius="440dp" />
+            <gradient android:type="radial" android:startColor="#554F31A8"
+                android:endColor="#004F31A8" android:gradientRadius="520dp" />
         </shape>
     </item>
-
-    <!-- Faint top sheen for glass depth -->
-    <item android:top="0dp">
+    <item android:right="-200dp" android:bottom="-220dp">
         <shape android:shape="rectangle">
-            <gradient
-                android:type="linear"
-                android:startColor="#0D6A8EB4"
-                android:endColor="#00000000"
-                android:angle="90" />
+            <gradient android:type="radial" android:startColor="#332F69C9"
+                android:endColor="#002F69C9" android:gradientRadius="520dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:type="linear" android:angle="90"
+                android:startColor="#0A82BCE8" android:endColor="#00000000" />
         </shape>
     </item>
 </layer-list>

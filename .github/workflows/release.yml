@@ -62,7 +62,15 @@ jobs:
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: app/build/outputs/apk/release/app-release.apk
+          name: "${{ github.ref_name }} — PRE-RELEASE TEST BUILD"
+          body: |
+            > **PRE-RELEASE / TEST BUILD — not a stable release.**
+            > This build is shared for hands-on UI testing. Please report missing or incorrect design details before a stable release is prepared.
+
+            Automated Android and Rust checks ran before the APK was signed and published.
+          prerelease: true
           generate_release_notes: true
+          append_body: true
       - name: Remove temporary signing material
         if: always()
         run: rm -f grabber-release.jks keystore.properties support.properties
