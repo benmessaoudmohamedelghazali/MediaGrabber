@@ -216,7 +216,7 @@ class GalleryActivity : AppCompatActivity() {
             setPadding(dp(4), dp(4), dp(4), dp(4))
         }
         val navIndicator = View(this).apply { setBackgroundResource(R.drawable.bg_nav_tab_active) }
-        navigation.addView(navIndicator, FrameLayout.LayoutParams(0, -1).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL })
+        navigation.addView(navIndicator, FrameLayout.LayoutParams(0, 0).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL })
         val navRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             minimumHeight = resources.getDimensionPixelSize(R.dimen.nav_bar_height)
@@ -256,7 +256,10 @@ class GalleryActivity : AppCompatActivity() {
         })
         navigation.post {
             val tab = navTabs.getOrNull(2) ?: return@post
-            navIndicator.layoutParams = (navIndicator.layoutParams as FrameLayout.LayoutParams).apply { width = tab.width }
+            val indicatorHeight = (navigation.height - navigation.paddingTop - navigation.paddingBottom).coerceAtLeast(0)
+            navIndicator.layoutParams = FrameLayout.LayoutParams(tab.width, indicatorHeight).apply {
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            }
             navIndicator.translationX = tab.left.toFloat()
         }
         accentListener = AppColors.register { _, _ ->

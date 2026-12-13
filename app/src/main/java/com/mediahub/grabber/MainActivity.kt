@@ -341,10 +341,11 @@ class MainActivity : AppCompatActivity() {
             // Guard: if the tab hasn't been laid out yet, skip (width == 0 would make
             // the indicator invisible; a stale width could make it oversized).
             val tabWidth = tab.width
-            if (tabWidth <= 0 || tabWidth > nav.width) return
-            if (indicator.layoutParams.width != tabWidth) {
+            val indicatorHeight = (nav.height - nav.paddingTop - nav.paddingBottom).coerceAtLeast(0)
+            if (tabWidth <= 0 || tabWidth > nav.width || indicatorHeight <= 0) return
+            if (indicator.layoutParams.width != tabWidth || indicator.layoutParams.height != indicatorHeight) {
                 indicator.layoutParams = android.widget.FrameLayout.LayoutParams(
-                    tabWidth, android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                    tabWidth, indicatorHeight
                 ).apply { gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL }
             }
             val targetX = tab.left.toFloat()

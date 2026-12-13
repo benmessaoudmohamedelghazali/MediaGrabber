@@ -1,5 +1,10 @@
 # Changelog
 
+## v4.4.1-test5 — Bottom navigation sizing fix (version code 69)
+- Fixed the Home and Gallery glass navigation indicator expanding its wrap-content parent to the full screen height; the active pill is now bounded to the nav capsule.
+- Preserves the four navigation destinations and active-tab slide, including responsive sizing for the capsule's padding.
+- Test build for device verification; run `python3 -m unittest discover -s scripts -p "*_test.py"` before release.
+
 ## v3.9.3 — Design pass + settings repair (version code 53)
 
 Two things ship together: the designer's v3.9.3 pass (issue #18) and the settings defects reported from

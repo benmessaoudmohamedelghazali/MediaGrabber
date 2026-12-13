@@ -54,6 +54,19 @@ class ThemeResourcesTest(unittest.TestCase):
                 if folder.endswith('v33'):
                     self.assertEqual(icon.find('monochrome').attrib[A + 'drawable'], '@drawable/ic_launcher_mono')
 
+    def test_nav_indicators_do_not_expand_their_wrap_content_containers(self):
+        layout = ET.parse(RES / 'layout/activity_main.xml')
+        main_indicator = next(e for e in layout.iter() if e.attrib.get(A + 'id') == '@+id/navIndicator')
+        self.assertEqual(main_indicator.attrib[A + 'layout_height'], '0dp')
+
+        main_activity = (ROOT / 'app/src/main/java/com/mediahub/grabber/MainActivity.kt').read_text(encoding='utf-8')
+        self.assertIn('nav.height - nav.paddingTop - nav.paddingBottom', main_activity)
+        self.assertNotIn('tabWidth, android.view.ViewGroup.LayoutParams.MATCH_PARENT', main_activity)
+
+        gallery_activity = (ROOT / 'app/src/main/java/com/mediahub/grabber/GalleryActivity.kt').read_text(encoding='utf-8')
+        self.assertIn('navigation.height - navigation.paddingTop - navigation.paddingBottom', gallery_activity)
+        self.assertNotIn('FrameLayout.LayoutParams(0, -1)', gallery_activity)
+
     def test_all_resource_xml_parses(self):
         for file in RES.rglob('*.xml'):
             ET.parse(file)
