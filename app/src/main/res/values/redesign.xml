@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="design_tagline">Your media. Ready to go.</string>
-    <string name="appearance_heading">APPEARANCE &amp; PERFORMANCE</string>
+    <string name="appearance_heading">Appearance</string>
     <string name="theme_title">App theme</string>
     <string name="theme_system">Follow system</string>
     <string name="theme_light">Light</string>

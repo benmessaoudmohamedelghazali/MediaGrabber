@@ -19,6 +19,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -111,14 +112,13 @@ class MainActivity : AppCompatActivity() {
         setContentView(b.root)
 
         LiquidGlass.enableEdgeToEdge(this, b.rootContainer)
+        LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 24f)
         LiquidGlass.attachPressSpring(
             b.btnPaste, b.btnBatchImport, b.btnFetch, b.btnSettings,
             b.destChip, b.btnMp3Quick, b.tabActive, b.tabDone,
             b.btnPasteFirst, b.navGrab, b.navBrowse, b.navGallery, b.navDownloads, b.btnWebGrab
         )
-        // entranceFadeSlide removed — caused blank screen when animation didn't fire
-        // attachCardRipple removed — depends on motion gating that can fail
-        // applyBackdropBlur removed — RenderEffect can blank the screen on some devices
+        LiquidGlass.attachCardRipple(b.inputCard)
 
         // Live accent color. AppColors.init() already ran in GrabberApp; here we only
         // subscribe, keeping the exact reference so onDestroy can unregister it (the
@@ -176,7 +176,10 @@ class MainActivity : AppCompatActivity() {
                     .onFailure { toast(getString(R.string.catalog_failed)) }
             }
         }
-        b.btnPasteFirst.setOnClickListener { pasteFromClipboard() }
+        b.btnPasteFirst.setOnClickListener { switchNav(0) }
+        b.btnRecentAll.setOnClickListener {
+            galleryLauncher.launch(Intent(this, GalleryActivity::class.java))
+        }
         b.btnSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
@@ -283,7 +286,14 @@ class MainActivity : AppCompatActivity() {
             // single active pill, so it stays visible over the glass bar while it slides.
             tv.setTextColor(getColor(if (on) R.color.text else R.color.muted))
         }
-        // Brand line stays brand-level (V10); each screen owns its own subtitle.
+        b.brand.text = getString(
+            when (index) {
+                1 -> R.string.nav_browse
+                2 -> R.string.nav_downloads
+                else -> R.string.app_name
+            }
+        )
+        b.brandIcon.visibility = if (index == 0) View.VISIBLE else View.GONE
         b.brandSubtitle.setText(R.string.design_tagline)
         if (index == 1 && !webInitialized) {
             b.webContainer.post {
@@ -377,6 +387,7 @@ class MainActivity : AppCompatActivity() {
             WebView(this).also {
                 b.webContainer.addView(
                     it,
+                    0,
                     android.widget.FrameLayout.LayoutParams(
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -400,6 +411,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
         wv.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                b.browserEmpty.visibility = View.GONE
+                b.btnWebGrab.visibility = View.VISIBLE
+            }
+
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
                 val host = request?.url?.host?.lowercase().orEmpty()
                 if (adHosts.any { host == it || host.endsWith(".$it") }) {
@@ -413,15 +429,37 @@ class MainActivity : AppCompatActivity() {
             }
         }
         b.webBack.setOnClickListener { if (wv.canGoBack()) wv.goBack() }
-        b.webReload.setOnClickListener { wv.reload() }
+        fun openAddress() {
+            val raw = b.webUrlInput.text?.toString()?.trim().orEmpty()
+            if (raw.isBlank()) return
+            val target = when {
+                raw.startsWith("http://") || raw.startsWith("https://") -> raw
+                android.util.Patterns.WEB_URL.matcher(raw).matches() -> "https://$raw"
+                else -> "https://duckduckgo.com/?q=${Uri.encode(raw)}"
+            }
+            b.browserEmpty.visibility = View.GONE
+            b.btnWebGrab.visibility = View.VISIBLE
+            wv.loadUrl(target)
+            hideKeyboard()
+        }
+        b.webReload.setOnClickListener { openAddress() }
         b.webUrlInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
-                val raw = b.webUrlInput.text?.toString()?.trim().orEmpty()
-                val target = if (raw.startsWith("http")) raw else "https://$raw"
-                wv.loadUrl(target)
-                hideKeyboard()
+                openAddress()
                 true
             } else false
+        }
+        b.btnPasteOpen.setOnClickListener {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val text = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
+            val url = Regex("https?://\\S+").find(text)?.value
+            if (url == null) {
+                b.webUrlInput.requestFocus()
+                toast("Clipboard has no link")
+            } else {
+                b.webUrlInput.setText(url)
+                openAddress()
+            }
         }
         b.btnWebGrab.setOnClickListener {
             val currentUrl = wv.url ?: b.webUrlInput.text?.toString()?.trim().orEmpty()
@@ -431,9 +469,9 @@ class MainActivity : AppCompatActivity() {
                 toast("Open a video page first")
             }
         }
-        val initialUrl = pendingWebUrl ?: "https://m.youtube.com"
+        val initialUrl = pendingWebUrl
         pendingWebUrl = null
-        wv.post { if (!isFinishing && !isDestroyed) wv.loadUrl(initialUrl) }
+        initialUrl?.let { url -> wv.post { if (!isFinishing && !isDestroyed) wv.loadUrl(url) } }
     }
 
     private fun maybeStartClipWatcher() {
@@ -545,10 +583,17 @@ class MainActivity : AppCompatActivity() {
     ) {
         val selectedAdapter = if (showActive) activeAdapter else completedAdapter
         if (b.recycler.adapter !== selectedAdapter) b.recycler.adapter = selectedAdapter
-        b.tabActive.setBackgroundResource(if (showActive) R.drawable.bg_pill_active else R.drawable.bg_pill)
-        b.tabDone.setBackgroundResource(if (showActive) R.drawable.bg_pill else R.drawable.bg_pill_active)
+        val (gradientStart, gradientEnd) = AppColors.currentGradient()
+        val activeSegment = LiquidGlass.gradientPill(this, gradientStart, gradientEnd, 24f, 0x4DFFFFFF)
+        b.tabActive.background = if (showActive) activeSegment else null
+        b.tabDone.background = if (showActive) null else activeSegment
         b.tabActive.setTextColor(getColor(if (showActive) R.color.text else R.color.muted))
         b.tabDone.setTextColor(getColor(if (!showActive) R.color.text else R.color.muted))
+        b.tabActive.isSelected = showActive
+        b.tabDone.isSelected = !showActive
+        b.btnClear.visibility = if (showActive) View.GONE else View.VISIBLE
+        b.emptyTitle.setText(if (showActive) R.string.queue_empty_active else R.string.queue_empty_completed)
+        b.emptySubtitle.setText(if (showActive) R.string.queue_empty_active_sub else R.string.queue_empty_completed_sub)
         b.empty.visibility = if ((if (showActive) activeCount else doneCount) == 0) View.VISIBLE else View.GONE
     }
 
@@ -737,36 +782,93 @@ class MainActivity : AppCompatActivity() {
     private fun renderMp3Quick() {
         val on = Prefs.mp3Default(this)
         b.btnMp3Quick.text = if (on) "MP3 · on" else "+ MP3"
-        b.btnMp3Quick.setTextColor(getColor(if (on) R.color.accent2 else R.color.muted))
+        b.btnMp3Quick.setTextColor(getColor(if (on) R.color.cta_text else R.color.muted))
         b.btnMp3Quick.setBackgroundResource(if (on) R.drawable.bg_pill_active else R.drawable.bg_pill)
     }
 
     private fun renderRecent() {
         val jobs = JobQueue.jobs.value
-        val links = jobs.map { it.url to it.title }.distinctBy { it.first }.take(6)
+        val recentJobs = jobs.distinctBy { it.url }.take(3)
+        val links = recentJobs.map { it.url to it.title }
         if (links == lastRecentLinks) return
         lastRecentLinks = links
         b.recentRow.removeAllViews()
         b.recentScroll.visibility = if (links.size < 2) View.GONE else View.VISIBLE
         if (links.size < 2) return
-        val pad = (8 * resources.displayMetrics.density).toInt()
-        for ((url, title) in links) {
-            val chip = TextView(this).apply {
-                text = title.take(22)
+        val density = resources.displayMetrics.density
+        val gap = (10 * density).toInt()
+        for (job in recentJobs) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setBackgroundResource(R.drawable.bg_glass_card)
+                setPadding((10 * density).toInt(), (8 * density).toInt(), (10 * density).toInt(), (8 * density).toInt())
+                isFocusable = true
+                isClickable = true
+                setOnClickListener { openUrlInPicker(job.url) }
+            }
+            val thumb = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams((70 * density).toInt(), (56 * density).toInt()).apply {
+                    marginEnd = (10 * density).toInt()
+                }
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setBackgroundResource(R.drawable.bg_pill)
+                clipToOutline = true
+                contentDescription = null
+                setImageResource(R.drawable.ic_placeholder_media)
+                tag = job.thumbnail
+            }
+            row.addView(thumb)
+
+            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val title = TextView(this).apply {
+                text = job.title
                 setTextColor(getColor(R.color.text))
+                textSize = 14f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }
+            details.addView(title)
+            val kind = when (job.kind) {
+                Kind.VIDEO -> "VIDEO"
+                Kind.AUDIO -> "AUDIO"
+                Kind.IMAGE -> "IMAGE"
+            }
+            val subtitle = TextView(this).apply {
+                text = listOf(kind, job.qualityLabel.takeIf(String::isNotBlank) ?: job.uploader)
+                    .filter(String::isNotBlank).joinToString("  ·  ")
+                setTextColor(getColor(R.color.muted))
                 textSize = 11f
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                setBackgroundResource(R.drawable.bg_pill)
-                setPadding(pad * 2, pad, pad * 2, pad)
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { marginEnd = pad }
-                setOnClickListener { openUrlInPicker(url) }
             }
-            LiquidGlass.attachPressSpring(chip)
-            b.recentRow.addView(chip)
+            details.addView(subtitle)
+            row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+
+            val action = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams((44 * density).toInt(), (44 * density).toInt()).apply {
+                    marginStart = (8 * density).toInt()
+                }
+                setImageResource(R.drawable.ic_nav_downloads)
+                imageTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.cta_text))
+                setBackgroundResource(R.drawable.bg_pill_active)
+                contentDescription = getString(R.string.action_download) + " " + job.title
+                setOnClickListener { openUrlInPicker(job.url) }
+            }
+            row.addView(action)
+            LiquidGlass.attachPressSpring(row)
+            LiquidGlass.attachCardRipple(row)
+            b.recentRow.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = gap
+            })
+
+            job.thumbnail?.takeIf { it.startsWith("http") }?.let { thumbnailUrl ->
+                lifecycleScope.launch {
+                    val bitmap = Thumbs.load(thumbnailUrl, (180 * density).toInt())
+                    if (thumb.tag == thumbnailUrl && bitmap != null) thumb.setImageBitmap(bitmap)
+                }
+            }
         }
     }
 

@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Unified selected/active primitive (V8): FILL INSIDE, no stroke.
-     One documented rule — a selected chip/segment/tab is a filled surface, never a second
-     outline duplicating its container's border. The ring is reserved for focus-visible only.
-     Applied everywhere bg_pill_active is referenced (nav tabs, segmented control, chips). -->
+<!-- Primary selected surface: vivid accent gradient with a quiet inner highlight. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/glass_fill_active" />
+    <gradient
+        android:type="linear"
+        android:angle="0"
+        android:startColor="@color/brand_gradient_start"
+        android:endColor="@color/brand_gradient_end" />
+    <stroke android:width="1dp" android:color="#4DFFFFFF" />
     <corners android:radius="@dimen/r_pill" />
 </shape>

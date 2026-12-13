@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nav capsule: navy glass with blue-tinted rim -->
+<!-- Floating glass capsule with a translucent fill and a fine top-lit edge. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#E01A2744" />
-            <corners android:radius="28dp" />
+            <solid android:color="@color/glass_fill" />
+            <corners android:radius="@dimen/r_sheet" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
             <solid android:color="@android:color/transparent" />
-            <corners android:radius="28dp" />
-            <stroke android:width="1.5dp" android:color="#406A8EB4" />
+            <corners android:radius="@dimen/r_sheet" />
+            <stroke android:width="1dp" android:color="@color/glass_stroke_bright" />
         </shape>
     </item>
 </layer-list>
