@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.mediahub.grabber.databinding.ActivityPickBinding
@@ -206,8 +207,14 @@ class PickActivity : AppCompatActivity() {
         val preserve = tab == kind
         tab = kind
         listOf(b.tabVideo to Kind.VIDEO, b.tabAudio to Kind.AUDIO, b.tabPhoto to Kind.IMAGE).forEach { (view, value) ->
-            view.setTextColor(getColor(if (kind == value) R.color.text else R.color.muted))
-            view.setBackgroundResource(if (kind == value) R.drawable.bg_pill_active else R.drawable.bg_pill)
+            val selected = kind == value
+            view.setTextColor(getColor(if (selected) R.color.text else R.color.muted))
+            view.setBackgroundResource(if (selected) R.drawable.bg_pill_active else R.drawable.bg_pill)
+            view.isSelected = selected
+            ViewCompat.setStateDescription(
+                view,
+                getString(if (selected) R.string.state_selected else R.string.state_not_selected)
+            )
         }
         b.mp3Row.visibility = if (kind == Kind.AUDIO) View.VISIBLE else View.GONE
         b.clipToggle.visibility = if (kind == Kind.IMAGE) View.GONE else View.VISIBLE
@@ -232,18 +239,24 @@ class PickActivity : AppCompatActivity() {
 
     private fun renderMp3() {
         b.mp3Switch.setImageResource(if (toMp3) R.drawable.ic_radio_on else R.drawable.ic_radio_off)
-        b.mp3Label.text = if (toMp3) "Convert to MP3" else "Keep original audio format"
+        b.mp3Label.text = getString(if (toMp3) R.string.pick_convert_mp3 else R.string.pick_keep_original_audio)
+        b.mp3Row.isSelected = toMp3
+        ViewCompat.setStateDescription(
+            b.mp3Row,
+            getString(if (toMp3) R.string.state_selected else R.string.state_not_selected)
+        )
     }
 
     private fun updateDownloadLabel() {
         val row = adapter.selectedRow()
         val what = when {
             row != null -> row.label + if (tab == Kind.AUDIO && (row.audioFormat == "mp3" || toMp3)) "  ·  MP3" else ""
-            tab == Kind.VIDEO -> "best quality"
-            else -> "best audio" + if (toMp3) "  ·  MP3" else ""
+            tab == Kind.VIDEO -> getString(R.string.quality_best_available)
+            else -> getString(R.string.quality_best_audio) + if (toMp3) "  ·  MP3" else ""
         }
         b.btnDownload.isEnabled = tab != Kind.IMAGE || row != null
-        b.btnDownload.text = if (tab == Kind.IMAGE && row == null) getString(R.string.photos_empty) else "Download  $what"
+        b.btnDownload.text = if (tab == Kind.IMAGE && row == null) getString(R.string.photos_empty)
+        else getString(R.string.action_download_fmt, what)
     }
 
     private fun download() {
@@ -253,7 +266,7 @@ class PickActivity : AppCompatActivity() {
         val url = Selection.url
         if (tab == Kind.IMAGE && row == null) return
         val playlist = Selection.collectionMode && tab == Kind.VIDEO && row == null
-        val job = Enqueuer.enqueue(
+        val enqueueResult = Enqueuer.enqueue(
             ctx = this,
             url = url,
             title = info.title,
@@ -266,7 +279,13 @@ class PickActivity : AppCompatActivity() {
             preset = row != null && (row.isPreset || !refined),
             clipRange = if (tab == Kind.IMAGE) "" else buildClipRange()
         )
-        Toast.makeText(this, "Queued · ${job.qualityLabel}", Toast.LENGTH_SHORT).show()
+        val job = enqueueResult.job
+        Toast.makeText(
+            this,
+            if (enqueueResult.serviceStart == ServiceStartResult.Started) "Queued · ${job.qualityLabel}"
+            else getString(R.string.queued_waiting_service),
+            Toast.LENGTH_SHORT
+        ).show()
         Selection.clear()
         startActivity(
             android.content.Intent(this, MainActivity::class.java)

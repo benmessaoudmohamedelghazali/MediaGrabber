@@ -12,6 +12,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -30,6 +31,11 @@ class DownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val scheduler = DownloadScheduler()
     private val directProcesses = DirectProcesses()
+    private val outputPublisher by lazy {
+        DownloadOutputPublisher(this, ::active, ::stage, { title, text, pct, ongoing ->
+            notify(title, text, pct, ongoing)
+        }, ::notifyDone)
+    }
     private val jobLocks = Array(64) { Any() }
     private fun active(job: Job): Boolean = scope.isActive && !directProcesses.isStopped(job.id) &&
         JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status == JobStatus.RUNNING
@@ -54,9 +60,17 @@ class DownloadService : Service() {
         const val ACTION_RESUME = "com.mediahub.grabber.RESUME"
         private const val NOTIF_THROTTLE_MS = 450L
 
-        fun start(ctx: Context) {
+        fun start(ctx: Context): ServiceStartResult {
             val i = Intent(ctx, DownloadService::class.java)
-            runCatching { ctx.startForegroundService(i) }
+            return try {
+                ctx.startForegroundService(i)
+                ServiceStartResult.Started
+            } catch (e: RuntimeException) {
+                val detail = DiagnosticRedaction.redact(e.message ?: e.javaClass.simpleName)
+                Log.e("DownloadService", "Could not start foreground service", e)
+                Diag.add("service", "foreground start failed: ${e.javaClass.simpleName}: $detail")
+                ServiceStartResult.Failed(detail)
+            }
         }
     }
 
@@ -300,51 +314,7 @@ class DownloadService : Service() {
     }
 
     private fun publishOutputs(job: Job, dir: File, produced: List<File>) {
-        MediaCatalog.load(this)
-        val previous = MediaCatalog.items.value.filter { it.jobId == job.id }
-        val checkpoint = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.pendingOutputs.orEmpty()
-        val present = produced.map { it.relativeTo(dir).invariantSeparatorsPath }.toSet()
-        val missing = checkpoint.any { path -> path !in present && !PublicationRecovery.published(previous, path) }
-        val tree = Prefs.treeUri(this)
-        stage(job, R.string.stage_saving)
-        val saveStarted = System.nanoTime()
-        notify(getString(R.string.stage_saving), produced.firstOrNull()?.name ?: job.title, 100, true)
-        var lastUri: String? = previous.lastOrNull()?.uri ?: job.mediaUri
-        var totalBytes = previous.sumOf { it.bytes }.coerceAtLeast(job.bytes)
-        var saved = 0
-        for (f in produced) {
-            if (!active(job)) return
-            val path = f.relativeTo(dir).invariantSeparatorsPath
-            if (PublicationRecovery.published(previous, path)) { saved++; continue }
-            val uri = if (tree.isNotEmpty()) copyToTree(tree, f) else MediaSaver.publish(this, f, job.kind)
-            if (uri != null) {
-                lastUri = uri.toString()
-                totalBytes += f.length()
-                saved++
-                // Persist EVERY output independently of history retention before removing staging.
-                MediaCatalog.record(this, job, uri.toString(), f.name, f.length(), MediaSaver.guessMime(f, job.kind), path)
-                runCatching { f.delete() }
-            }
-        }
-        Diag.add("timing", "job ${job.id.take(8)} saving=${elapsed(saveStarted)}ms")
-        val allSaved = !missing && saved == produced.size && (produced.isNotEmpty() || previous.isNotEmpty())
-        JobQueue.update(job.id) {
-            if (it.status != JobStatus.RUNNING) it else it.copy(
-                status = if (allSaved) JobStatus.DONE else JobStatus.FAILED,
-                savePending = !allSaved,
-                pendingOutputs = if (allSaved) emptyList() else it.pendingOutputs,
-                progress = if (allSaved) 100f else it.progress,
-                mediaUri = lastUri,
-                bytes = totalBytes,
-                finishedAt = System.currentTimeMillis(),
-                eta = "", speed = "",
-                error = if (allSaved) null else if (missing) "Staged output is missing; saved files were kept. Restore app storage before retrying." else "Saved $saved of ${produced.size} files; unsaved files remain in app storage",
-                displayName = if (tree.isNotEmpty()) Prefs.destinationLabel(this@DownloadService) else "Gallery / MediaGrabber"
-            )
-        }
-        if (allSaved) dir.deleteRecursively()
-        notifyDone(job.title, if (allSaved) "Download saved" else "Could not save every file", allSaved)
-        JobQueue.saveAsync(this)
+        outputPublisher.publish(job, dir, produced)
     }
 
     private fun notifyActive(force: Boolean = false) {
@@ -662,28 +632,6 @@ class DownloadService : Service() {
 
     private fun sanitizeFilename(raw: String): String =
         raw.replace(Regex("""[\\/:*?"<>|\u0000-\u001F]"""), "_").trim().take(100)
-
-    private fun copyToTree(treeUri: String, file: File): android.net.Uri? {
-        val root = runCatching {
-            android.provider.DocumentsContract.buildDocumentUriUsingTree(
-                android.net.Uri.parse(treeUri),
-                android.provider.DocumentsContract.getTreeDocumentId(android.net.Uri.parse(treeUri))
-            )
-        }.getOrNull() ?: return null
-        val mime = MediaSaver.guessMime(file) ?: "application/octet-stream"
-        val doc = runCatching {
-            android.provider.DocumentsContract.createDocument(contentResolver, root, mime, file.name)
-        }.getOrNull() ?: return null
-        val wrote = runCatching {
-            val out = contentResolver.openOutputStream(doc) ?: error("Unable to open destination")
-            out.use { stream -> file.inputStream().use { it.copyTo(stream) } }
-        }.isSuccess
-        if (!wrote) {
-            runCatching { android.provider.DocumentsContract.deleteDocument(contentResolver, doc) }
-            return null
-        }
-        return doc
-    }
 
     /** No network retry for optional artwork. Hidden outputs cannot leak into publication. */
     private fun finalizeOutputs(job: Job, dir: File, inputs: List<File>): List<File> {

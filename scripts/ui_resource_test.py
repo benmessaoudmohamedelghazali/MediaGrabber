@@ -67,6 +67,40 @@ class ThemeResourcesTest(unittest.TestCase):
         self.assertIn('navigation.height - navigation.paddingTop - navigation.paddingBottom', gallery_activity)
         self.assertNotIn('FrameLayout.LayoutParams(0, -1)', gallery_activity)
 
+    def test_audited_actions_have_48dp_targets_and_accessible_labels(self):
+        targets = {
+            'activity_player.xml': ('btnBack', 'btnSpeed', 'btnPip', 'btnExternal'),
+            'activity_playlist.xml': ('back', 'qBest', 'q720', 'q480', 'qAudio', 'btnSelectAll'),
+            'activity_pick.xml': ('back', 'tabVideo', 'tabAudio', 'tabPhoto', 'refineCancel'),
+            'item_job.xml': ('btnPause', 'btnResume', 'btnCancel', 'play'),
+            'item_playlist.xml': ('tick', 'btnDownload'),
+            'activity_settings.xml': ('themeSystem', 'themeLight', 'themeDark', 'rowFolderReset'),
+            'dialog_clipboard_sheet.xml': ('tabVideo', 'tabAudio', 'tabPhoto'),
+        }
+        for filename, names in targets.items():
+            layout = ET.parse(RES / 'layout' / filename)
+            for name in names:
+                view = next(e for e in layout.iter() if e.attrib.get(A + 'id') == f'@+id/{name}')
+                self.assertEqual('48dp', view.attrib.get(A + 'layout_height'), (filename, name))
+        for filename, name in (
+            ('activity_player.xml', 'btnBack'),
+            ('activity_pick.xml', 'back'),
+            ('activity_playlist.xml', 'back'),
+            ('item_playlist.xml', 'tick'),
+            ('item_playlist.xml', 'thumb'),
+        ):
+            layout = ET.parse(RES / 'layout' / filename)
+            view = next(e for e in layout.iter() if e.attrib.get(A + 'id') == f'@+id/{name}')
+            self.assertTrue(view.attrib.get(A + 'contentDescription'), (filename, name))
+
+    def test_quality_rows_have_a_minimum_touch_target_and_selected_state(self):
+        layout = ET.parse(RES / 'layout/item_quality.xml')
+        card = next(e for e in layout.iter() if e.attrib.get(A + 'id') == '@+id/card')
+        self.assertEqual('48dp', card.attrib.get(A + 'minHeight'))
+        adapter = (ROOT / 'app/src/main/java/com/mediahub/grabber/QualityAdapter.kt').read_text(encoding='utf-8')
+        self.assertIn('ViewCompat.setStateDescription', adapter)
+        self.assertIn('R.string.state_selected', adapter)
+
     def test_all_resource_xml_parses(self):
         for file in RES.rglob('*.xml'):
             ET.parse(file)

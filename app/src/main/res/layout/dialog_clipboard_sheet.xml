@@ -40,7 +40,7 @@
                 android:id="@+id/platformBadge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Web Media"
+                android:text="@string/pick_web_media"
                 android:textColor="@color/accent"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -78,7 +78,7 @@
         <TextView
             android:id="@+id/tabVideo"
             android:layout_width="0dp"
-            android:layout_height="38dp"
+            android:layout_height="48dp"
             android:layout_weight="1"
             android:background="@drawable/bg_pill_active"
             android:gravity="center"
@@ -90,7 +90,7 @@
         <TextView
             android:id="@+id/tabAudio"
             android:layout_width="0dp"
-            android:layout_height="38dp"
+            android:layout_height="48dp"
             android:layout_marginStart="4dp"
             android:layout_weight="1"
             android:background="@drawable/bg_pill"
@@ -101,7 +101,7 @@
         <TextView
             android:id="@+id/tabPhoto"
             android:layout_width="0dp"
-            android:layout_height="38dp"
+            android:layout_height="48dp"
             android:layout_marginStart="4dp"
             android:layout_weight="1"
             android:background="@drawable/bg_pill"

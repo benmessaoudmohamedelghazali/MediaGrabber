@@ -250,7 +250,7 @@
                     <TextView
                         android:id="@+id/themeSystem"
                         android:layout_width="0dp"
-                        android:layout_height="40dp"
+                        android:layout_height="48dp"
                         android:layout_weight="1"
                         android:gravity="center"
                         android:text="@string/theme_system"
@@ -260,7 +260,7 @@
                     <TextView
                         android:id="@+id/themeLight"
                         android:layout_width="0dp"
-                        android:layout_height="40dp"
+                        android:layout_height="48dp"
                         android:layout_weight="1"
                         android:gravity="center"
                         android:text="@string/theme_light"
@@ -270,7 +270,7 @@
                     <TextView
                         android:id="@+id/themeDark"
                         android:layout_width="0dp"
-                        android:layout_height="40dp"
+                        android:layout_height="48dp"
                         android:layout_weight="1"
                         android:gravity="center"
                         android:text="@string/theme_dark"
@@ -514,7 +514,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Download folder"
+                        android:text="@string/download_folder_title"
                         android:textColor="@color/text"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -525,7 +525,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Gallery › MediaGrabber"
+                    android:text="@string/default_destination"
                     android:textColor="@color/accent2"
                     android:textSize="13sp" />
 
@@ -533,7 +533,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Tap to pick any folder — SD card, Downloads, a cloud folder."
+                    android:text="@string/download_folder_subtitle"
                     android:textColor="@color/muted"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -541,13 +541,13 @@
             <TextView
                 android:id="@+id/rowFolderReset"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="48dp"
                 android:layout_marginTop="8dp"
                 android:background="@drawable/bg_pill"
                 android:gravity="center"
                 android:paddingTop="10dp"
                 android:paddingBottom="10dp"
-                android:text="Reset to Gallery"
+                android:text="@string/reset_to_gallery"
                 android:textColor="@color/muted"
                 android:textSize="12sp" />
 
@@ -593,13 +593,13 @@
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:layout_marginEnd="14dp"
-                        android:contentDescription="Downloads"
+                        android:contentDescription="@string/settings_downloads"
                         android:src="@drawable/ic_downloads" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Downloads at the same time"
+                        android:text="@string/parallel_downloads_title"
                         android:textColor="@color/text"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -610,7 +610,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="3 at once · the connection is split between them"
+                    android:text="@string/parallel_one_at_time"
                     android:textColor="@color/muted"
                     android:textSize="11sp" />
 
@@ -698,7 +698,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Media Grabber is free, has no ads and no tracking."
+                    android:text="@string/donation_subtitle"
                     android:textColor="@color/muted"
                     android:textSize="11sp" />
 
@@ -709,7 +709,7 @@
                     android:layout_marginTop="14dp"
                     android:background="@drawable/bg_pill_active"
                     android:gravity="center"
-                    android:text="Open Ko-fi"
+                    android:text="@string/donation_open_default"
                     android:textColor="@color/accent"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -719,7 +719,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="18dp"
-                    android:text="BANK TRANSFER"
+                    android:text="@string/bank_transfer"
                     android:textColor="@color/muted"
                     android:textSize="10sp"
                     android:textStyle="bold" />
@@ -729,7 +729,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Algeria · CCP / Baridimob"
+                    android:text="@string/bank_transfer_hint"
                     android:textColor="@color/muted"
                     android:textSize="11sp" />
 
@@ -755,14 +755,14 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="RIP (20 digits)"
+                            android:text="@string/rip_label"
                             android:textColor="@color/muted"
                             android:textSize="9sp" />
 
                         <TextView
                             android:id="@+id/ripValue"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
+                            android:layout_height="48dp"
                             android:text=""
                             android:textColor="@color/text"
                             android:textIsSelectable="true"
@@ -778,7 +778,7 @@
                         android:paddingTop="7dp"
                         android:paddingEnd="12dp"
                         android:paddingBottom="7dp"
-                        android:text="Copy"
+                        android:text="@string/action_copy"
                         android:textColor="@color/accent2"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -806,14 +806,14 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="CCP + clé"
+                            android:text="@string/copy_ccp"
                             android:textColor="@color/muted"
                             android:textSize="9sp" />
 
                         <TextView
                             android:id="@+id/ccpValue"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
+                            android:layout_height="48dp"
                             android:text=""
                             android:textColor="@color/text"
                             android:textIsSelectable="true"
@@ -829,7 +829,7 @@
                         android:paddingTop="7dp"
                         android:paddingEnd="12dp"
                         android:paddingBottom="7dp"
-                        android:text="Copy"
+                        android:text="@string/action_copy"
                         android:textColor="@color/accent2"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -858,14 +858,14 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="RedotPay UID"
+                            android:text="@string/copy_redot"
                             android:textColor="@color/muted"
                             android:textSize="9sp" />
 
                         <TextView
                             android:id="@+id/redotValue"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
+                            android:layout_height="48dp"
                             android:text=""
                             android:textColor="@color/text"
                             android:textIsSelectable="true"
@@ -881,7 +881,7 @@
                         android:paddingTop="7dp"
                         android:paddingEnd="12dp"
                         android:paddingBottom="7dp"
-                        android:text="Copy"
+                        android:text="@string/action_copy"
                         android:textColor="@color/accent2"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -891,7 +891,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="Tips are voluntary and never unlock anything — every feature is already yours."
+                    android:text="@string/donation_disclaimer"
                     android:textColor="@color/muted"
                     android:textSize="10sp" />
             </LinearLayout>
@@ -951,7 +951,7 @@
                 android:layout_marginStart="4dp"
                 android:layout_marginTop="24dp"
                 android:layout_marginBottom="8dp"
-                android:text="ENGINE"
+                android:text="@string/settings_engine"
                 android:textColor="@color/muted"
                 android:textSize="10sp"
                 android:textStyle="bold" />
@@ -991,7 +991,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="aria2c (16x parallel)"
+                        android:text="@string/engine_aria2"
                         android:textColor="@color/accent"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -999,7 +999,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Change →"
+                    android:text="@string/action_change"
                     android:textColor="@color/muted"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -1023,13 +1023,13 @@
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:layout_marginEnd="14dp"
-                        android:contentDescription="Speed test"
+                        android:contentDescription="@string/speed_test_title"
                         android:src="@drawable/ic_gauge" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Test download speed"
+                        android:text="@string/speed_test_title"
                         android:textColor="@color/accent2"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -1040,7 +1040,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Measures aria2c vs the built-in engine and keeps the faster one (~30 s, 20 MB)."
+                    android:text="@string/speed_test_subtitle"
                     android:textColor="@color/muted"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -1064,13 +1064,13 @@
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:layout_marginEnd="14dp"
-                        android:contentDescription="Cache"
+                        android:contentDescription="@string/cache_title"
                         android:src="@drawable/ic_cache" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Clear cached link data"
+                        android:text="@string/cache_title"
                         android:textColor="@color/text"
                         android:textSize="15sp" />
                 </LinearLayout>
@@ -1079,7 +1079,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Forces a fresh read next time a link is opened"
+                    android:text="@string/cache_subtitle"
                     android:textColor="@color/muted"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -1104,13 +1104,13 @@
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:layout_marginEnd="14dp"
-                        android:contentDescription="Engine"
+                        android:contentDescription="@string/engine_details"
                         android:src="@drawable/ic_engine" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Engine details"
+                        android:text="@string/engine_details"
                         android:textColor="@color/text"
                         android:textSize="15sp" />
                 </LinearLayout>
@@ -1119,7 +1119,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Versions, timings and the technical log"
+                    android:text="@string/engine_details_sub"
                     android:textColor="@color/muted"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -1167,7 +1167,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Send →"
+                    android:text="@string/action_send"
                     android:textColor="@color/accent"
                     android:textSize="12sp"
                     android:textStyle="bold" />
@@ -1216,7 +1216,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Check →"
+                    android:text="@string/action_check"
                     android:textColor="@color/accent"
                     android:textSize="12sp"
                     android:textStyle="bold" />
@@ -1228,7 +1228,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
                 android:gravity="center"
-                android:text="Media Grabber"
+                android:text="@string/app_name"
                 android:textColor="@color/muted"
                 android:textSize="11sp" />
         </LinearLayout>

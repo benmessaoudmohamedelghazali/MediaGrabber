@@ -2,6 +2,7 @@ package com.mediahub.grabber
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.core.view.ViewCompat
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.mediahub.grabber.databinding.ItemQualityBinding
@@ -61,8 +62,8 @@ class QualityAdapter(
             val ctx = b.root.context
             b.label.text = row.label
             b.sub.text = row.sub
-            b.size.text = if (row.size > 0) human(row.size) else "size unknown"
-            b.tag.text = if (row.kind == Kind.IMAGE) ctx.getString(R.string.photos_tab) else if (row.kind == Kind.AUDIO) (if (row.audioFormat == "mp3") "MP3" else ctx.getString(R.string.gallery_audio)) else if (row.progressive) "video+audio" else "needs mux"
+            b.size.text = if (row.size > 0) human(row.size) else ctx.getString(R.string.quality_size_unknown)
+            b.tag.text = if (row.kind == Kind.IMAGE) ctx.getString(R.string.photos_tab) else if (row.kind == Kind.AUDIO) (if (row.audioFormat == "mp3") "MP3" else ctx.getString(R.string.gallery_audio)) else if (row.progressive) ctx.getString(R.string.quality_video_audio) else ctx.getString(R.string.quality_needs_mux)
 
             b.radio.setImageResource(
                 if (isSelected) R.drawable.ic_radio_on else R.drawable.ic_radio_off
@@ -73,8 +74,11 @@ class QualityAdapter(
             b.label.setTextColor(
                 ContextCompat.getColor(ctx, if (isSelected) R.color.accent2 else R.color.text)
             )
+            ViewCompat.setStateDescription(
+                b.root,
+                ctx.getString(if (isSelected) R.string.state_selected else R.string.state_not_selected)
+            )
             b.root.setOnClickListener { onTap() }
-            b.radio.setOnClickListener { onTap() }
         }
     }
 }

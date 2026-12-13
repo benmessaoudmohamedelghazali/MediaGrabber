@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.4.2 Xenon — planned stable release (release gate pending)
+- Expands compact interactive controls to accessible 48dp targets and announces selected states for the quality and playlist controls; adds EN/FR/AR labels to the audited player, picker, playlist, queue and update surfaces.
+- Foreground download-service startup now returns an explicit result, logs refusal, preserves queued jobs and offers an in-app retry.
+- Engine update failures retain their outcome and retry later with persisted exponential backoff capped at one day; Settings keeps a manual retry route.
+- App-update APK download/progress now lives in a lifecycle-owned state model, is cancellable across Activity recreation, and retains HTTPS, size, package, version and signer checks.
+- Extracts playlist/link classification and output publication into focused collaborators without changing queue checkpoints or publication recovery.
+- Release remains blocked pending green CI, production-signed APK verification, and physical-device smoke tests. No stable APK has been published for this entry.
+
 ## v4.4.1-test5 — Bottom navigation sizing fix (version code 69)
 - Fixed the Home and Gallery glass navigation indicator expanding its wrap-content parent to the full screen height; the active pill is now bounded to the nav capsule.
 - Preserves the four navigation destinations and active-tab slide, including responsive sizing for the capsule's padding.

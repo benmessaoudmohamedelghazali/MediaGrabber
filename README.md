@@ -29,7 +29,13 @@ An open-source, ad-free, zero-tracking Android downloader powered by **yt-dlp**,
 
 ---
 
-## Find, select, recover (v3.7.0)
+## Current source — 4.4.1 test5 (version code 69)
+
+The source includes the Liquid Glass redesign and the bottom-navigation sizing fix. The
+`v4.4.1-test5` release workflow still requires approval; do not treat that tag as a published
+APK unless its signed workflow artifact is available. The next planned stable release is
+**4.4.2 Xenon**; accessibility, service recovery, update lifecycle, and localization changes
+are being validated before publication.
 
 - Retry a retained failed download, or retry all failures, without restarting paused/completed jobs.
 - Select multiple queue cards for pause/resume/retry/cancel/history actions.
@@ -37,6 +43,8 @@ An open-source, ad-free, zero-tracking Android downloader powered by **yt-dlp**,
 - Illustrated bottom tabs and swipe navigation, with browser and system gestures protected.
 - Searchable Settings with category shortcuts; English, French and Arabic labels.
 - Save-stage checkpoints reuse staging rather than blindly re-downloading partially published jobs.
+- Accessible 48dp controls and TalkBack state descriptions are being added to the player, quality picker, playlist, and queue surfaces.
+- A service-start refusal leaves jobs queued and offers a retry; APK updates now report lifecycle-safe progress and preserve signer checks.
 
 See [the guide, recovery boundaries and phone checklist](docs/v3.7.0-navigation-and-recovery.md).
 

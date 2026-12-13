@@ -21,6 +21,9 @@ object Prefs {
     private const val K_EMBED_THUMB = "embed_thumb"
     private const val K_SPONSORBLOCK = "sponsor_block"
     private const val K_ENGINE_CHECK = "last_engine_check_ms"
+    private const val K_ENGINE_FAILURES = "engine_update_failures"
+    private const val K_ENGINE_RETRY_AT = "engine_update_retry_at_ms"
+    private const val K_ENGINE_UPDATE_STATUS = "engine_update_status"
     private const val K_ENGINE_MODE = "engine_mode"
     private const val K_TELEGRAM_DISMISSED = "telegram_prompt_dismissed"
     private const val K_PALETTE = "accent_palette"
@@ -36,10 +39,10 @@ object Prefs {
 
     fun destinationLabel(ctx: Context): String {
         val uri = treeUri(ctx)
-        if (uri.isEmpty()) return "Gallery › MediaGrabber"
+        if (uri.isEmpty()) return ctx.getString(R.string.default_destination)
         val label = sp(ctx).getString(K_FOLDER_LABEL, "") ?: ""
         if (label.isNotEmpty()) return label
-        return DocumentFile.fromTreeUri(ctx, android.net.Uri.parse(uri))?.name ?: "Chosen folder"
+        return DocumentFile.fromTreeUri(ctx, android.net.Uri.parse(uri))?.name ?: ctx.getString(R.string.chosen_folder)
     }
 
     fun watchClipboard(ctx: Context): Boolean = sp(ctx).getBoolean(K_WATCH_CLIP, true)
@@ -99,6 +102,29 @@ object Prefs {
 
     fun lastEngineCheckMs(ctx: Context): Long = sp(ctx).getLong(K_ENGINE_CHECK, 0L)
     fun setLastEngineCheckMs(ctx: Context, ms: Long) = sp(ctx).edit().putLong(K_ENGINE_CHECK, ms).apply()
+    fun engineUpdateRetryAtMs(ctx: Context): Long = sp(ctx).getLong(K_ENGINE_RETRY_AT, 0L)
+    fun engineUpdateFailures(ctx: Context): Int = sp(ctx).getInt(K_ENGINE_FAILURES, 0).coerceAtLeast(0)
+    fun engineUpdateStatus(ctx: Context): String = sp(ctx).getString(K_ENGINE_UPDATE_STATUS, "").orEmpty()
+
+    fun recordEngineUpdateSuccess(ctx: Context, atMs: Long, status: String) {
+        sp(ctx).edit()
+            .putLong(K_ENGINE_CHECK, atMs)
+            .putInt(K_ENGINE_FAILURES, 0)
+            .putLong(K_ENGINE_RETRY_AT, 0L)
+            .putString(K_ENGINE_UPDATE_STATUS, status)
+            .apply()
+    }
+
+    fun recordEngineUpdateFailure(ctx: Context, atMs: Long, status: String): Long {
+        val failures = (engineUpdateFailures(ctx) + 1).coerceAtMost(31)
+        val retryAt = EngineUpdatePolicy.retryAt(atMs, failures)
+        sp(ctx).edit()
+            .putInt(K_ENGINE_FAILURES, failures)
+            .putLong(K_ENGINE_RETRY_AT, retryAt)
+            .putString(K_ENGINE_UPDATE_STATUS, status.take(240))
+            .apply()
+        return retryAt
+    }
 
     fun paletteKey(ctx: Context): String = sp(ctx).getString(K_PALETTE, Palettes.DEFAULT) ?: Palettes.DEFAULT
     fun setPaletteKey(ctx: Context, key: String) = sp(ctx).edit().putString(K_PALETTE, key).apply()

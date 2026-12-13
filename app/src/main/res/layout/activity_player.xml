@@ -35,9 +35,10 @@
 
         <ImageView
             android:id="@+id/btnBack"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="@drawable/bg_pill"
+            android:contentDescription="@string/action_back"
             android:padding="8dp"
             android:src="@drawable/ic_back" />
 
@@ -56,9 +57,10 @@
         <TextView
             android:id="@+id/btnSpeed"
             android:layout_width="wrap_content"
-            android:layout_height="34dp"
+            android:layout_height="48dp"
             android:layout_marginStart="6dp"
             android:background="@drawable/bg_pill"
+            android:contentDescription="@string/player_speed_action"
             android:gravity="center"
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
@@ -70,26 +72,28 @@
         <TextView
             android:id="@+id/btnPip"
             android:layout_width="wrap_content"
-            android:layout_height="34dp"
+            android:layout_height="48dp"
             android:layout_marginStart="6dp"
             android:background="@drawable/bg_pill"
+            android:contentDescription="@string/player_pip"
             android:gravity="center"
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
-            android:text="PiP"
+            android:text="@string/player_pip_short"
             android:textColor="@color/text"
             android:textSize="12sp" />
 
         <TextView
             android:id="@+id/btnExternal"
             android:layout_width="wrap_content"
-            android:layout_height="34dp"
+            android:layout_height="48dp"
             android:layout_marginStart="6dp"
             android:background="@drawable/bg_pill"
+            android:contentDescription="@string/player_open_external"
             android:gravity="center"
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
-            android:text="Open"
+            android:text="@string/player_open_external_short"
             android:textColor="@color/muted"
             android:textSize="12sp" />
     </LinearLayout>

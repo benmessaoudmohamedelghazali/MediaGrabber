@@ -29,10 +29,13 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.mediahub.grabber.databinding.ActivityMainBinding
 import com.mediahub.grabber.engine.AppUpdater
+import com.mediahub.grabber.engine.AppUpdateUi
+import com.mediahub.grabber.engine.AppUpdateViewModel
 import com.mediahub.grabber.engine.FastMetaProbe
 import com.mediahub.grabber.ui.ClipboardSheetDialog
 import com.mediahub.grabber.ui.LiquidGlass
@@ -47,6 +50,8 @@ import java.io.ByteArrayInputStream
 class MainActivity : AppCompatActivity() {
 
     private lateinit var b: ActivityMainBinding
+    private val appUpdateViewModel by lazy { ViewModelProvider(this)[AppUpdateViewModel::class.java] }
+    private lateinit var appUpdateUi: AppUpdateUi
     private lateinit var mediaActions: MediaActions
     private lateinit var activeAdapter: JobAdapter
     private lateinit var completedAdapter: JobAdapter
@@ -110,6 +115,12 @@ class MainActivity : AppCompatActivity() {
         mediaActions = MediaActions(this, savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
+        appUpdateUi = AppUpdateUi(this, appUpdateViewModel)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                appUpdateViewModel.state.collect(appUpdateUi::render)
+            }
+        }
 
         LiquidGlass.enableEdgeToEdge(this, b.rootContainer)
         LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 24f)
@@ -140,7 +151,14 @@ class MainActivity : AppCompatActivity() {
             runCatching { MediaCatalog.backfill(applicationContext, JobQueue.jobs.value) }
             if (JobQueue.queued().isNotEmpty()) {
                 withContext(Dispatchers.Main) {
-                    if (!isFinishing && !isDestroyed) DownloadService.start(this@MainActivity)
+                    if (!isFinishing && !isDestroyed) {
+                        val result = DownloadService.start(this@MainActivity)
+                        ServiceStartFeedback.show(
+                            b.root,
+                            result,
+                            retry = { DownloadService.start(this@MainActivity) }
+                        )
+                    }
                 }
             }
         }
@@ -236,9 +254,19 @@ class MainActivity : AppCompatActivity() {
             kotlinx.coroutines.delay(8_000L)
             runCatching { Ytdlp.initCore(ctx) }
             val now = System.currentTimeMillis()
-            if (now - Prefs.lastEngineCheckMs(ctx) > 24L * 60 * 60 * 1000) {
-                Prefs.setLastEngineCheckMs(ctx, now)
-                runCatching { Ytdlp.updateEngine(ctx) }
+            if (EngineUpdatePolicy.shouldAttempt(
+                    now,
+                    Prefs.lastEngineCheckMs(ctx),
+                    Prefs.engineUpdateRetryAtMs(ctx)
+                )
+            ) {
+                val result = Ytdlp.updateEngine(ctx)
+                if (result.success) {
+                    Prefs.recordEngineUpdateSuccess(ctx, now, result.detail)
+                } else {
+                    val retryAt = Prefs.recordEngineUpdateFailure(ctx, now, result.detail)
+                    Diag.add("engine", "automatic update retry available after $retryAt")
+                }
             }
         }
 
@@ -251,8 +279,14 @@ class MainActivity : AppCompatActivity() {
         }
         maybeStartClipWatcher()
         lifecycleScope.launch {
-            AppUpdater.checkForUpdate(this@MainActivity)?.let {
-                AppUpdater.showUpdateDialog(this@MainActivity, it)
+            when (val result = AppUpdater.checkForUpdate(applicationContext)) {
+                is AppUpdater.CheckResult.Available -> {
+                    AppUpdater.showUpdateDialog(this@MainActivity, result.release) { release ->
+                        appUpdateViewModel.download(applicationContext, release)
+                    }
+                }
+                AppUpdater.CheckResult.UpToDate -> Unit
+                is AppUpdater.CheckResult.Failed -> Diag.add("app-update", result.detail)
             }
         }
     }
@@ -760,7 +794,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 // Cancellation before this point leaves the queue untouched. Once committed,
                 // finish append + service wake-up even if the Activity is recreated meanwhile.
-                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+                val serviceStart = withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
                     JobQueue.load(ctx)
                     JobQueue.addAll(jobs)
                     DownloadService.start(ctx)
@@ -768,6 +802,11 @@ class MainActivity : AppCompatActivity() {
                 toast(getString(R.string.import_queued, jobs.size, parallel))
                 showActive = true
                 switchNav(2)
+                ServiceStartFeedback.show(
+                    b.root,
+                    serviceStart,
+                    retry = { DownloadService.start(ctx) }
+                )
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -899,7 +938,7 @@ class MainActivity : AppCompatActivity() {
             Intent.ACTION_VIEW -> intent.dataString ?: return
             else -> {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
-                Regex("https?://\\S+").find(text)?.value ?: return
+                LinkIntakePolicy.extractUrl(text) ?: return
             }
         }
         b.urlInput.setText(url)
@@ -922,7 +961,7 @@ class MainActivity : AppCompatActivity() {
     private fun pasteFromClipboard() {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val text = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
-        val url = Regex("https?://\\S+").find(text)?.value
+        val url = LinkIntakePolicy.extractUrl(text)
         if (url != null) {
             b.urlInput.setText(url)
             toast("Link pasted")
@@ -946,7 +985,7 @@ class MainActivity : AppCompatActivity() {
         Selection.url = url
         Selection.media = quick
         Selection.refined = cached != null
-        Selection.collectionMode = looksLikeCollection(url) || quick.isCollection
+        Selection.collectionMode = LinkIntakePolicy.looksLikeCollection(url) || quick.isCollection
         Selection.thumbJob = quick.thumbnail?.takeIf { it.startsWith("http") }?.let {
             lifecycleScope.async(Dispatchers.IO) { Thumbs.load(it, 640) }
         }
@@ -955,13 +994,6 @@ class MainActivity : AppCompatActivity() {
         startActivity(
             Intent(this, if (playlist) PlaylistActivity::class.java else PickActivity::class.java)
         )
-    }
-
-    private fun looksLikeCollection(url: String): Boolean {
-        val u = url.lowercase()
-        return u.contains("list=") || u.contains("/playlist") || u.contains("/sets/") ||
-            u.contains("/channel/") || u.contains("/@") || u.contains("/user/") ||
-            u.contains("/c/") || Regex("/(videos|shorts|reels)/?$").containsMatchIn(u)
     }
 
     private fun openFile(job: Job) {

@@ -95,7 +95,7 @@
             <TextView
                 android:id="@+id/btnPause"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:layout_height="48dp"
                 android:background="@drawable/bg_pill"
                 android:gravity="center"
                 android:paddingStart="14dp"
@@ -108,7 +108,7 @@
             <TextView
                 android:id="@+id/btnResume"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:layout_height="48dp"
                 android:background="@drawable/bg_pill_active"
                 android:gravity="center"
                 android:paddingStart="14dp"
@@ -121,7 +121,7 @@
             <TextView
                 android:id="@+id/btnCancel"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:layout_height="48dp"
                 android:layout_marginStart="8dp"
                 android:background="@drawable/bg_pill"
                 android:gravity="center"
@@ -147,7 +147,7 @@
             <TextView
                 android:id="@+id/play"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:layout_height="48dp"
                 android:layout_marginStart="8dp"
                 android:background="@drawable/bg_pill_active"
                 android:gravity="center"

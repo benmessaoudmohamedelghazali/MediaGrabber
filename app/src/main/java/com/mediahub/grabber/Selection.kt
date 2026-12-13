@@ -27,8 +27,9 @@ object Enqueuer {
         ctx: Context, url: String, title: String, uploader: String, kind: Kind,
         row: FormatRow?, label: String, audioFormat: String? = null,
         playlist: Boolean = false, preset: Boolean = false, parallel: Int = 1,
-        playlistIndex: Int = 0, clipRange: String = ""
-    ): Job {
+        playlistIndex: Int = 0, clipRange: String = "", startService: Boolean = true
+    ): EnqueueResult {
+        fun startResult() = if (startService) DownloadService.start(ctx) else ServiceStartResult.NotRequested
         JobQueue.load(ctx.applicationContext)
         if (kind == Kind.IMAGE && row?.formatId == "photos-all") {
             // Persist only the original post plus ordinal; signed CDN links stay RAM-only.
@@ -39,14 +40,12 @@ object Enqueuer {
             }
             require(jobs.isNotEmpty())
             JobQueue.addAll(jobs)
-            DownloadService.start(ctx)
-            return jobs.first()
+            return EnqueueResult(jobs.first(), startResult())
         }
         val job = buildJob(url, title, uploader, kind, row, label, audioFormat,
             playlist, preset, parallel, playlistIndex, clipRange)
         JobQueue.add(job)
-        DownloadService.start(ctx)
-        return job
+        return EnqueueResult(job, startResult())
     }
 
     fun buildJob(

@@ -10,11 +10,17 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.widget.doAfterTextChanged
+import androidx.core.view.ViewCompat
 import androidx.appcompat.app.AppCompatActivity
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.repeatOnLifecycle
 import com.mediahub.grabber.databinding.ActivitySettingsBinding
 import com.mediahub.grabber.engine.AppUpdater
+import com.mediahub.grabber.engine.AppUpdateUi
+import com.mediahub.grabber.engine.AppUpdateViewModel
 import com.mediahub.grabber.engine.LogReporter
 import com.mediahub.grabber.ui.LiquidGlass
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +30,8 @@ import kotlinx.coroutines.withContext
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var b: ActivitySettingsBinding
+    private val appUpdateViewModel by lazy { ViewModelProvider(this)[AppUpdateViewModel::class.java] }
+    private lateinit var appUpdateUi: AppUpdateUi
     @Volatile private var testingSpeed = false
     private var runningDiagnostics = false
 
@@ -34,16 +42,22 @@ class SettingsActivity : AppCompatActivity() {
                 uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             )
         }
-        val name = DocumentFile.fromTreeUri(this, uri)?.name ?: "Chosen folder"
+        val name = DocumentFile.fromTreeUri(this, uri)?.name ?: getString(R.string.chosen_folder)
         Prefs.setTree(this, uri.toString(), name)
         render()
-        toast("Downloads will be saved to $name")
+        toast(getString(R.string.downloads_saved_to, name))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         b = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(b.root)
+        appUpdateUi = AppUpdateUi(this, appUpdateViewModel)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                appUpdateViewModel.state.collect(appUpdateUi::render)
+            }
+        }
 
         LiquidGlass.enableEdgeToEdge(this, b.root)
         LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 30f)
@@ -136,7 +150,7 @@ class SettingsActivity : AppCompatActivity() {
         b.rowFolderReset.setOnClickListener {
             Prefs.setTree(this, null, "")
             render()
-            toast("Back to Gallery")
+            toast(getString(R.string.back_to_gallery))
         }
         b.rowAsk.root.setOnClickListener { Prefs.setAskOnLink(this, !Prefs.askOnLink(this)); render() }
         b.rowClip.root.setOnClickListener {
@@ -159,7 +173,7 @@ class SettingsActivity : AppCompatActivity() {
             InfoCache.clear(this)
             ExtractionSnapshots.store.clear()
             com.mediahub.grabber.engine.DirectStreamCache.clear()
-            toast("Cached link data cleared")
+            toast(getString(R.string.cache_cleared))
             render()
         }
         b.rowEngine.setOnClickListener { showEngineInfo() }
@@ -170,9 +184,9 @@ class SettingsActivity : AppCompatActivity() {
         b.version.setOnClickListener { checkUpdates() }
 
         b.btnDonate.setOnClickListener { showDonationPopup() }
-        b.btnCopyRip.setOnClickListener { copy("RIP", Support.RIP) }
-        b.btnCopyCcp.setOnClickListener { copy("CCP + clé", Support.ccpPretty) }
-        b.btnCopyRedot.setOnClickListener { copy("RedotPay UID", Support.REDOTPAY_ID) }
+        b.btnCopyRip.setOnClickListener { copy(getString(R.string.copy_rip), Support.RIP) }
+        b.btnCopyCcp.setOnClickListener { copy(getString(R.string.copy_ccp), Support.ccpPretty) }
+        b.btnCopyRedot.setOnClickListener { copy(getString(R.string.copy_redot), Support.REDOTPAY_ID) }
         buildParallelChips()
         b.rowEngineMode.setOnClickListener { showEngineModePicker() }
         b.rowSpeedTest.setOnClickListener { runSpeedTest() }
@@ -247,9 +261,17 @@ class SettingsActivity : AppCompatActivity() {
     private fun checkUpdates() {
         toast(getString(R.string.checking_updates))
         lifecycleScope.launch {
-            val rel = AppUpdater.checkForUpdate(this@SettingsActivity, force = true)
-            if (rel != null) AppUpdater.showUpdateDialog(this@SettingsActivity, rel)
-            else toast(getString(R.string.up_to_date, BuildInfo.version))
+            when (val result = AppUpdater.checkForUpdate(applicationContext, force = true)) {
+                is AppUpdater.CheckResult.Available -> AppUpdater.showUpdateDialog(
+                    this@SettingsActivity,
+                    result.release
+                ) { release ->
+                    appUpdateViewModel.download(applicationContext, release)
+                }
+                AppUpdater.CheckResult.UpToDate -> toast(getString(R.string.up_to_date, BuildInfo.version))
+                is AppUpdater.CheckResult.Failed ->
+                    toast(getString(R.string.update_check_failed, result.detail))
+            }
         }
     }
 
@@ -270,6 +292,10 @@ class SettingsActivity : AppCompatActivity() {
             segment.setTextColor(getColor(if (active) R.color.cta_text else R.color.muted))
             segment.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
             segment.isSelected = active
+            ViewCompat.setStateDescription(
+                segment,
+                getString(if (active) R.string.state_selected else R.string.state_not_selected)
+            )
         }
     }
 
@@ -361,7 +387,7 @@ class SettingsActivity : AppCompatActivity() {
         applyToggle(b.rowEmbedSubs, R.drawable.ic_subs, R.string.set_subs_title, R.string.set_subs_sub, Prefs.embedSubs(this))
         applyToggle(b.rowEmbedThumb, R.drawable.ic_image, R.string.set_thumb_title, R.string.set_thumb_sub, Prefs.embedThumbnail(this))
         applyToggle(b.rowSponsorBlock, R.drawable.ic_shield, R.string.set_sponsor_title, R.string.set_sponsor_sub, Prefs.sponsorBlock(this))
-        b.version.text = "Media Grabber v${BuildInfo.version} · vc${BuildInfo.code}"
+        b.version.text = getString(R.string.app_version, BuildInfo.version, BuildInfo.code)
         b.paletteName.text = PalettePrefs.selected(this).name
     }
 
@@ -406,7 +432,13 @@ class SettingsActivity : AppCompatActivity() {
             chip.textSize = 13f
             chip.setTextColor(getColor(if (n == current) R.color.accent2 else R.color.muted))
             chip.setBackgroundResource(if (n == current) R.drawable.bg_pill_active else R.drawable.bg_pill)
-            val lp = LinearLayout.LayoutParams(0, (34 * resources.displayMetrics.density).toInt(), 1f)
+            chip.isSelected = n == current
+            chip.contentDescription = getString(R.string.parallel_option, n)
+            ViewCompat.setStateDescription(
+                chip,
+                getString(if (n == current) R.string.state_selected else R.string.state_not_selected)
+            )
+            val lp = LinearLayout.LayoutParams(0, (48 * resources.displayMetrics.density).toInt(), 1f)
             lp.marginEnd = (4 * resources.displayMetrics.density).toInt()
             chip.layoutParams = lp
             LiquidGlass.attachPressSpring(chip)
@@ -417,9 +449,9 @@ class SettingsActivity : AppCompatActivity() {
             b.parallelChips.addView(chip)
         }
         b.parallelSub.text = when (current) {
-            1 -> "One at a time · gentlest on battery"
-            in 2..4 -> "$current at once · recommended"
-            else -> "$current at once · maximum throughput (40-conn pool)"
+            1 -> getString(R.string.parallel_one_at_time)
+            in 2..4 -> getString(R.string.parallel_recommended, current)
+            else -> getString(R.string.parallel_maximum, current)
         }
     }
 
@@ -427,7 +459,7 @@ class SettingsActivity : AppCompatActivity() {
         b.donateSub.text = Support.BLURB
         if (Support.hasKoFi) {
             b.btnDonate.visibility = View.VISIBLE
-            b.btnDonate.text = "Open ${Support.PROVIDER}"
+            b.btnDonate.text = getString(R.string.donation_open, Support.PROVIDER)
         } else {
             b.btnDonate.visibility = View.GONE
         }
@@ -451,7 +483,7 @@ class SettingsActivity : AppCompatActivity() {
         (view.findViewById<TextView>(R.id.btnDonationView)).setOnClickListener {
             dlg.dismiss()
             scrollTo(b.ripRow)
-            toast("Donation details are shown below")
+            toast(getString(R.string.donation_details_below))
         }
         (view.findViewById<TextView>(R.id.btnDonationClose)).setOnClickListener { dlg.dismiss() }
         dlg.show()
@@ -472,7 +504,7 @@ class SettingsActivity : AppCompatActivity() {
         (view.findViewById<TextView>(R.id.btnTelegramNever)).setOnClickListener {
             dlg.dismiss()
             Prefs.setTelegramPromptDismissed(this, true)
-            toast("Telegram invite won't appear again")
+            toast(getString(R.string.telegram_invite_dismissed))
         }
         if (Prefs.telegramPromptDismissed(this)) {
             view.findViewById<TextView>(R.id.btnTelegramNever).text = getString(R.string.telegram_never_ask)
@@ -481,21 +513,21 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun copy(label: String, value: String) {
-        if (value.isBlank()) { toast("Nothing to copy"); return }
+        if (value.isBlank()) { toast(getString(R.string.nothing_to_copy)); return }
         val cm = getSystemService(android.content.ClipboardManager::class.java)
         cm.setPrimaryClip(android.content.ClipData.newPlainText(label, value))
-        toast("$label copied")
+        toast(getString(R.string.copied_label, label))
     }
 
     private fun openDonation() {
         if (!Support.hasKoFi) {
-            toast("No donation link configured in support.properties")
+            toast(getString(R.string.donation_not_configured))
             return
         }
         val ok = runCatching {
             startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Support.KOFI_URL)))
         }.isSuccess
-        if (!ok) copy("Support link", Support.KOFI_URL)
+        if (!ok) copy(getString(R.string.support_link), Support.KOFI_URL)
     }
 
     private fun renderEngineMode() {
@@ -530,48 +562,78 @@ class SettingsActivity : AppCompatActivity() {
         val engine = SpeedTest.chosen(this)
         val bps = SpeedTest.lastBps(this)
         b.speedTestResult.text = when {
-            engine == null -> "Tap to benchmark aria2c vs built-in engine"
-            else -> "Engine: " + (if (engine == SpeedTest.Engine.ARIA2) "aria2c" else "built-in") +
-                " · measured ${human(bps)}/s · tap to re-test"
+            engine == null -> getString(R.string.speed_test_not_run)
+            else -> getString(
+                R.string.speed_test_measured,
+                getString(if (engine == SpeedTest.Engine.ARIA2) R.string.engine_aria2_short else R.string.engine_builtin_short),
+                human(bps)
+            )
         }
     }
 
     private fun runSpeedTest() {
         if (testingSpeed) return
         testingSpeed = true
-        b.speedTestResult.text = "Benchmarking aria2c vs built-in…"
+        b.speedTestResult.setText(R.string.speed_test_running)
         lifecycleScope.launch {
             val res = withContext(Dispatchers.IO) { runCatching { SpeedTest.run(applicationContext) } }
             testingSpeed = false
             res.onSuccess {
                 b.speedTestResult.text = it.note
-                if (it.winner != null) toast("Selected ${if (it.winner == SpeedTest.Engine.ARIA2) "aria2c" else "built-in"}")
+                if (it.winner != null) toast(
+                    getString(
+                        R.string.speed_test_selected,
+                        getString(if (it.winner == SpeedTest.Engine.ARIA2) R.string.engine_aria2_short else R.string.engine_builtin_short)
+                    )
+                )
             }.onFailure {
-                b.speedTestResult.text = "Benchmark failed — previous engine choice unchanged"
+                b.speedTestResult.setText(R.string.speed_test_failed)
             }
         }
     }
 
     private fun showEngineInfo() {
-        val text = Diag.dump(this)
+        val updateStatus = Prefs.engineUpdateStatus(this).ifEmpty {
+            getString(R.string.engine_update_status_none)
+        }
+        val text = getString(R.string.engine_update_status, updateStatus) + "\n\n" + Diag.dump(this)
         val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle("Engine details")
+            .setTitle(R.string.engine_details)
             .setMessage(text)
-            .setPositiveButton("Close", null)
-            .setNegativeButton("Copy log") { _, _ -> copy("Diagnostic log", text) }
+            .setPositiveButton(R.string.engine_update_now) { _, _ -> updateEngineNow() }
+            .setNegativeButton(R.string.action_copy_log) { _, _ -> copy(getString(R.string.action_copy_log), text) }
         if (BuildConfig.DEBUG) {
-            dialog.setNeutralButton("Run diagnostics") { _, _ -> confirmDeveloperDiagnostics() }
+            dialog.setNeutralButton(R.string.action_run_diagnostics) { _, _ -> confirmDeveloperDiagnostics() }
         }
         dialog.show()
+    }
+
+    private fun updateEngineNow() {
+        toast(getString(R.string.engine_update_running))
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                Ytdlp.updateEngine(applicationContext)
+            }
+            val now = System.currentTimeMillis()
+            val message = if (result.success) {
+                Prefs.recordEngineUpdateSuccess(applicationContext, now, result.detail)
+                getString(R.string.engine_update_succeeded, result.detail)
+            } else {
+                val retryAt = Prefs.recordEngineUpdateFailure(applicationContext, now, result.detail)
+                Diag.add("engine", "manual update retry available after $retryAt")
+                getString(R.string.engine_update_failed, result.detail)
+            }
+            if (!isFinishing && !isDestroyed) toast(message)
+        }
     }
 
     private fun confirmDeveloperDiagnostics() {
         if (!BuildConfig.DEBUG || runningDiagnostics) return
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle("Developer self-checks")
-            .setMessage("Runs local engine initialization, executable, planner, queue-codec, storage and security-policy checks. No media is downloaded or published. This is not the full CI test suite and cannot guarantee that downloads work. First engine setup may take a moment.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Run checks") { _, _ -> runDeveloperDiagnostics() }
+            .setTitle(R.string.developer_self_checks)
+            .setMessage(R.string.developer_self_checks_message)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.developer_run_checks) { _, _ -> runDeveloperDiagnostics() }
             .show()
     }
 
@@ -579,8 +641,8 @@ class SettingsActivity : AppCompatActivity() {
         if (!BuildConfig.DEBUG || runningDiagnostics) return
         runningDiagnostics = true
         val progress = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle("Developer self-checks")
-            .setMessage("Running local checks…")
+            .setTitle(R.string.developer_self_checks)
+            .setMessage(R.string.developer_checks_running)
             .setCancelable(false)
             .show()
         lifecycleScope.launch {
@@ -590,10 +652,10 @@ class SettingsActivity : AppCompatActivity() {
                 }
                 if (!isFinishing && !isDestroyed) {
                     com.google.android.material.dialog.MaterialAlertDialogBuilder(this@SettingsActivity)
-                        .setTitle("Self-check results")
+                        .setTitle(R.string.developer_checks_results)
                         .setMessage(report)
-                        .setPositiveButton("Close", null)
-                        .setNegativeButton("Copy results") { _, _ -> copy("Developer self-checks", report) }
+                        .setPositiveButton(android.R.string.ok, null)
+                        .setNegativeButton(R.string.developer_copy_results) { _, _ -> copy(getString(R.string.developer_self_checks), report) }
                         .show()
                 }
             } finally {

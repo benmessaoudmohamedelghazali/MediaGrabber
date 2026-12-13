@@ -10,12 +10,12 @@
     <ImageView
         android:id="@+id/back"
         android:layout_width="44dp"
-        android:layout_height="44dp"
+        android:layout_height="48dp"
         android:layout_marginStart="10dp"
         android:layout_marginTop="10dp"
         android:padding="10dp"
         android:src="@drawable/ic_back"
-        android:contentDescription="back"
+        android:contentDescription="@string/action_back"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
@@ -27,7 +27,7 @@
         android:layout_marginEnd="16dp"
         android:ellipsize="end"
         android:maxLines="2"
-        android:text="Playlist"
+        android:text="@string/playlist_title"
         android:textColor="@color/text"
         android:textSize="15sp"
         android:textStyle="bold"
@@ -43,7 +43,7 @@
         android:layout_marginStart="18dp"
         android:layout_marginTop="2dp"
         android:layout_marginEnd="18dp"
-        android:text="Reading playlist…"
+        android:text="@string/playlist_loading"
         android:textColor="@color/muted"
         android:textSize="11sp"
         app:layout_constraintEnd_toEndOf="parent"
@@ -66,47 +66,47 @@
         <TextView
             android:id="@+id/qBest"
             android:layout_width="0dp"
-            android:layout_height="38dp"
+            android:layout_height="48dp"
             android:layout_weight="1"
             android:background="@drawable/bg_pill_active"
             android:gravity="center"
-            android:text="Best"
+            android:text="@string/quality_best"
             android:textColor="@color/accent2"
             android:textSize="12sp" />
 
         <TextView
             android:id="@+id/q720"
             android:layout_width="0dp"
-            android:layout_height="38dp"
+            android:layout_height="48dp"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:background="@drawable/bg_pill"
             android:gravity="center"
-            android:text="720p"
+            android:text="@string/quality_720p"
             android:textColor="@color/muted"
             android:textSize="12sp" />
 
         <TextView
             android:id="@+id/q480"
             android:layout_width="0dp"
-            android:layout_height="38dp"
+            android:layout_height="48dp"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:background="@drawable/bg_pill"
             android:gravity="center"
-            android:text="480p"
+            android:text="@string/quality_480p"
             android:textColor="@color/muted"
             android:textSize="12sp" />
 
         <TextView
             android:id="@+id/qAudio"
             android:layout_width="0dp"
-            android:layout_height="38dp"
+            android:layout_height="48dp"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:background="@drawable/bg_pill"
             android:gravity="center"
-            android:text="Audio"
+            android:text="@string/quality_audio"
             android:textColor="@color/muted"
             android:textSize="12sp" />
     </LinearLayout>
@@ -128,12 +128,12 @@
         <TextView
             android:id="@+id/btnSelectAll"
             android:layout_width="wrap_content"
-            android:layout_height="34dp"
+            android:layout_height="48dp"
             android:background="@drawable/bg_pill"
             android:gravity="center"
             android:paddingStart="14dp"
             android:paddingEnd="14dp"
-            android:text="Select all"
+            android:text="@string/playlist_select_all"
             android:textColor="@color/accent2"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -185,7 +185,7 @@
         android:background="@drawable/bg_pill"
         android:backgroundTint="@color/accent2"
         android:gravity="center"
-        android:text="Select videos to download"
+        android:text="@string/playlist_download_hint"
         android:textColor="@color/cta_text"
         android:textSize="14sp"
         android:textStyle="bold"

@@ -30,6 +30,16 @@ def string_lines(path):
 def names(path):
     return {element.get('name') for element in ET.parse(path).getroot() if element.get('name')}
 
+def string_names(folder):
+    found = set()
+    for path in (RES / folder).glob('*.xml'):
+        found.update(
+            element.get('name')
+            for element in ET.parse(path).getroot()
+            if element.tag == 'string' and element.get('name')
+        )
+    return found
+
 
 class StringResourceTest(unittest.TestCase):
     def test_apostrophes_are_escaped(self):
@@ -60,6 +70,18 @@ class StringResourceTest(unittest.TestCase):
                              f'{locale} is missing: {sorted(base - localised)}')
             self.assertEqual(set(), localised - base,
                              f'{locale} has keys with no English default: {sorted(localised - base)}')
+
+    def test_kotlin_string_references_exist_in_all_locales(self):
+        names_by_locale = {
+            locale: string_names(folder)
+            for locale, folder in (('en', 'values'), ('fr', 'values-fr'), ('ar', 'values-ar'))
+        }
+        used = set()
+        for path in (ROOT / 'app/src/main/java').rglob('*.kt'):
+            used.update(re.findall(r'(?<!android\.)R\.string\.([A-Za-z0-9_]+)', path.read_text(encoding='utf-8')))
+        for locale, defined in names_by_locale.items():
+            self.assertEqual(set(), used - defined,
+                             f'{locale} is missing referenced keys: {sorted(used - defined)}')
 
 
 if __name__ == '__main__':

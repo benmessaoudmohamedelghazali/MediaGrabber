@@ -23,6 +23,7 @@ import java.io.File
  * private storage (exactly what `check_dependencies()` does in grab.py).
  */
 object Ytdlp {
+    data class EngineUpdateResult(val success: Boolean, val detail: String, val version: String)
 
     @Volatile private var coreReady = false      // yt-dlp + CPython (metadata)
     @Volatile private var mediaReady = false     // + ffmpeg + aria2 (downloads)
@@ -90,14 +91,18 @@ object Ytdlp {
     fun init(ctx: Context, onStep: (String) -> Unit = {}) = initMedia(ctx, onStep)
 
     /** Pulls the newest yt-dlp release (sites change weekly – this is the fix). */
-    fun updateEngine(ctx: Context): String = runCatching {
+    fun updateEngine(ctx: Context): EngineUpdateResult = try {
         val status = YoutubeDL.getInstance().updateYoutubeDL(ctx, YoutubeDL.UpdateChannel.STABLE)
         InfoCache.clear(ctx)
         com.mediahub.grabber.engine.DirectStreamCache.clear()
         ExtractionSnapshots.store.clear()
         version = runCatching { YoutubeDL.getInstance().version(ctx) ?: version }.getOrDefault(version)
-        status?.name ?: "UPDATED"
-    }.getOrElse { "ERROR: ${it.message}" }
+        EngineUpdateResult(true, status?.name ?: "UPDATED", version)
+    } catch (e: Exception) {
+        val detail = "ERROR: ${DiagnosticRedaction.redact(e.message ?: e.javaClass.simpleName)}".take(240)
+        Diag.add("engine", "update failed: ${e.javaClass.simpleName}")
+        EngineUpdateResult(false, detail, version)
+    }
 
     @Volatile private var warmed = false
 
