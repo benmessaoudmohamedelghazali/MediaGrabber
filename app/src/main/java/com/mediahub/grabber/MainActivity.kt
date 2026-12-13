@@ -361,6 +361,10 @@ class MainActivity : AppCompatActivity() {
             tv.setTextColor(col)
             tv.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         }
+        val (gStart, gEnd) = AppColors.currentGradient()
+        b.navIndicator.background = LiquidGlass.gradientPill(this, gStart, gEnd, 26f, 0x4DFFFFFF)
+        b.btnFetch.background = LiquidGlass.gradientPill(this, gStart, gEnd, 28f, 0x33FFFFFF)
+        b.btnWebGrab.background = LiquidGlass.gradientPill(this, gStart, gEnd, 28f, 0x33FFFFFF)
         b.destLabel.setTextColor(accent2)
     }
 

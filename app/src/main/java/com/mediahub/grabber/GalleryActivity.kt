@@ -232,6 +232,8 @@ class GalleryActivity : AppCompatActivity() {
             navIndicator.translationX = tab.left.toFloat()
         }
         accentListener = AppColors.register { _, _ ->
+            val (gStart, gEnd) = AppColors.currentGradient()
+            navIndicator.background = LiquidGlass.gradientPill(this, gStart, gEnd, 26f, 0x4DFFFFFF)
             navTabs.forEachIndexed { i, tv ->
                 val active = i == 2
                 val col = if (active) android.graphics.Color.WHITE else getColor(R.color.muted)
@@ -283,10 +285,16 @@ class GalleryActivity : AppCompatActivity() {
             val entries = MediaCatalog.items.value
             val selected = withContext(Dispatchers.Default) { CatalogRules.query(entries, type, search, sort) }
             summary.text = getString(R.string.gallery_summary, selected.size, human(selected.sumOf { it.bytes }))
+            val (gStart, gEnd) = AppColors.currentGradient()
             filterButtons.forEach { (key, btn) ->
                 val active = key == type
-                btn.setBackgroundResource(if (active) R.drawable.glass_cta else R.drawable.bg_pill)
-                btn.setTextColor(if (active) android.graphics.Color.WHITE else getColor(R.color.muted))
+                if (active) {
+                    btn.background = LiquidGlass.gradientPill(this@GalleryActivity, gStart, gEnd, 20f, 0x33FFFFFF)
+                    btn.setTextColor(android.graphics.Color.WHITE)
+                } else {
+                    btn.setBackgroundResource(R.drawable.bg_pill)
+                    btn.setTextColor(getColor(R.color.muted))
+                }
             }
             val rows = mutableListOf<Row>()
             var lastDate = ""

@@ -69,9 +69,9 @@
             android:id="@+id/progress"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="4dp"
+            android:layout_height="6dp"
             android:layout_marginTop="8dp"
-            android:progressTint="@color/accent"
+            android:progressDrawable="@drawable/bg_progress_job"
             android:visibility="gone" />
 
         <TextView
