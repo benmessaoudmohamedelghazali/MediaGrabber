@@ -112,7 +112,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(b.root)
 
         LiquidGlass.enableEdgeToEdge(this, b.rootContainer)
-        LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 24f)
+        // backdrop blur removed for clean design
         LiquidGlass.attachPressSpring(
             b.btnPaste, b.btnBatchImport, b.btnFetch, b.btnSettings,
             b.destChip, b.btnMp3Quick, b.tabActive, b.tabDone,
@@ -372,9 +372,9 @@ class MainActivity : AppCompatActivity() {
             tv.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         }
         val (gStart, gEnd) = AppColors.currentGradient()
-        b.navIndicator.background = LiquidGlass.gradientPill(this, gStart, gEnd, 26f, 0x4DFFFFFF)
-        b.btnFetch.background = LiquidGlass.gradientPill(this, gStart, gEnd, 28f, 0x33FFFFFF)
-        b.btnWebGrab.background = LiquidGlass.gradientPill(this, gStart, gEnd, 28f, 0x33FFFFFF)
+        // nav indicator uses XML drawable
+        // CTA uses XML drawable
+        // uses XML drawable
         b.destLabel.setTextColor(accent2)
     }
 
@@ -584,7 +584,7 @@ class MainActivity : AppCompatActivity() {
         val selectedAdapter = if (showActive) activeAdapter else completedAdapter
         if (b.recycler.adapter !== selectedAdapter) b.recycler.adapter = selectedAdapter
         val (gradientStart, gradientEnd) = AppColors.currentGradient()
-        val activeSegment = LiquidGlass.gradientPill(this, gradientStart, gradientEnd, 24f, 0x4DFFFFFF)
+        val activeSegment = getDrawable(R.drawable.bg_nav_tab_active)
         b.tabActive.background = if (showActive) activeSegment else null
         b.tabDone.background = if (showActive) null else activeSegment
         b.tabActive.setTextColor(getColor(if (showActive) R.color.text else R.color.muted))

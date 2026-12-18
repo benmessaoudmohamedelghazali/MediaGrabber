@@ -1,10 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Job card scrim: navy overlay for thumbnail backdrop readability -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient
-        android:type="linear"
-        android:angle="135"
-        android:startColor="#D9121D36"
-        android:endColor="#A6121D36" />
-    <corners android:radius="@dimen/r_card" />
+    <solid android:color="#CC121D36" />
+    <corners android:radius="20dp" />
 </shape>

@@ -46,7 +46,7 @@ class SettingsActivity : AppCompatActivity() {
         setContentView(b.root)
 
         LiquidGlass.enableEdgeToEdge(this, b.root)
-        LiquidGlass.applyBackdropBlur(b.auroraBackdrop, 30f)
+        // backdrop blur removed for clean design
         LiquidGlass.attachPressSpring(
             b.back, b.searchToggle, b.rowTheme, b.rowPalette, b.rowMotion, b.rowFolder, b.rowFolderReset,
             b.themeSystem, b.themeLight, b.themeDark,
@@ -266,7 +266,7 @@ class SettingsActivity : AppCompatActivity() {
         val gradient = AppColors.currentGradient()
         listOf(b.themeSystem, b.themeLight, b.themeDark).forEachIndexed { index, segment ->
             val active = index == selected
-            segment.background = if (active) LiquidGlass.gradientPill(this, gradient.first, gradient.second, 20f, 0x4DFFFFFF) else null
+            segment.background = if (active) getDrawable(R.drawable.bg_nav_tab_active) else null
             segment.setTextColor(getColor(if (active) R.color.cta_text else R.color.muted))
             segment.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
             segment.isSelected = active
