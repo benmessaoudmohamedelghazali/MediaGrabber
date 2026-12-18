@@ -18,12 +18,12 @@ import android.content.res.Configuration
  */
 object AppColors {
 
-    /** Fallback values mirror the default (Crimson) palette so the controller is valid before init. */
+    /** Fallback values mirror the default (Rose Pink) palette so the controller is valid before init. */
     private object Defaults {
-        const val ACCENT = 0xFFE0392B.toInt()
-        const val ACCENT2 = 0xFFFF6B5E.toInt()
-        const val GRADIENT_START = 0xFFE0392B.toInt()
-        const val GRADIENT_END = 0xFFFF6B5E.toInt()
+        const val ACCENT = 0xFFB3436B.toInt()
+        const val ACCENT2 = 0xFF6A8EB4.toInt()
+        const val GRADIENT_START = 0xFFB3436B.toInt()
+        const val GRADIENT_END = 0xFFD4668A.toInt()
     }
 
     private var accent = Defaults.ACCENT

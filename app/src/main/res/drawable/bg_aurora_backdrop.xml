@@ -1,36 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Aurora backdrop: deep navy with refracted teal and violet light. -->
+<!-- Aurora backdrop: deep navy base + pink glow (top-left) + blue glow (bottom-right) -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/bg" />
 
-    <!-- Cool glow rises through the left side, like light through tinted glass. -->
-    <item android:left="-150dp" android:top="90dp">
+    <!-- Top-left pink/magenta glow -->
+    <item android:left="-60dp" android:top="-90dp">
         <shape android:shape="rectangle">
             <gradient
                 android:type="radial"
                 android:startColor="@color/aurora_teal"
                 android:endColor="#00000000"
-                android:gradientRadius="520dp" />
+                android:gradientRadius="440dp" />
         </shape>
     </item>
 
-    <!-- Violet light blooms from the right and trails into the lower edge. -->
-    <item android:right="-140dp" android:top="-70dp">
+    <!-- Bottom-right blue glow -->
+    <item android:right="-60dp" android:bottom="-90dp">
         <shape android:shape="rectangle">
             <gradient
                 android:type="radial"
                 android:startColor="@color/aurora_violet"
                 android:endColor="#00000000"
-                android:gradientRadius="560dp" />
+                android:gradientRadius="440dp" />
         </shape>
     </item>
 
-    <!-- A restrained blue sheen provides depth behind the translucent surfaces. -->
+    <!-- Faint blue sheen for glass depth -->
     <item android:top="0dp">
         <shape android:shape="rectangle">
             <gradient
                 android:type="linear"
-                android:startColor="#123B70A6"
+                android:startColor="#0D6A8EB4"
                 android:endColor="#00000000"
                 android:angle="90" />
         </shape>
