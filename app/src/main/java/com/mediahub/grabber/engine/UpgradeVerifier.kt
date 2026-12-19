@@ -28,17 +28,14 @@ object UpgradeVerifier {
                 val signingInfo = info.signingInfo
                 
                 if (signingInfo != null) {
-                    val hasV1 = signingInfo.hasSigningCertificateHistory()
-                    val hasV2 = !signingInfo.hasPastSigningCertificates()
+                    // Check if signing info is available
+                    val hasCurrentSigs = signingInfo.apkContentsSigners?.isNotEmpty() == true
+                    val hasHistory = signingInfo.signingCertificateHistory?.isNotEmpty() == true
                     
-                    Diag.add("upgrade", "Signature check: v1=$hasV1, v2/v3=$hasV2")
+                    Diag.add("upgrade", "Signature check: current=$hasCurrentSigs, history=$hasHistory")
                     
-                    // For upgrades, we want consistent signing
-                    if (hasV1 && hasV2) {
-                        Diag.add("upgrade", "✅ Multi-signature scheme detected (good for compatibility)")
-                        return@runCatching true
-                    } else if (hasV1 || hasV2) {
-                        Diag.add("upgrade", "⚠️ Single signature scheme (may limit compatibility)")
+                    if (hasCurrentSigs) {
+                        Diag.add("upgrade", "✅ Valid signing certificate present (upgrades will work)")
                         return@runCatching true
                     }
                 }
