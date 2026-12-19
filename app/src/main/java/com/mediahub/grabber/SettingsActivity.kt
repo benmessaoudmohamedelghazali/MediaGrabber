@@ -296,6 +296,7 @@ class SettingsActivity : AppCompatActivity() {
             (b.settingsCategories.getChildAt(index) as? TextView)?.setTextColor(accent)
         }
         renderThemeSegments()
+        buildParallelChips()
     }
 
     private fun showThemePicker() {
@@ -426,13 +427,16 @@ class SettingsActivity : AppCompatActivity() {
     private fun buildParallelChips() {
         b.parallelChips.removeAllViews()
         val current = Prefs.parallelDownloads(this)
+        val (gradientStart, gradientEnd) = AppColors.currentGradient()
         for (n in 1..10) {
             val chip = TextView(this)
             chip.text = n.toString()
             chip.gravity = android.view.Gravity.CENTER
             chip.textSize = 13f
-            chip.setTextColor(getColor(if (n == current) R.color.accent2 else R.color.muted))
-            chip.setBackgroundResource(if (n == current) R.drawable.bg_pill_active else R.drawable.bg_pill)
+            chip.setTextColor(if (n == current) android.graphics.Color.WHITE else getColor(R.color.muted))
+            chip.background = if (n == current) {
+                LiquidGlass.gradientPill(this, gradientStart, gradientEnd, 12f, 0x33FFFFFF)
+            } else getDrawable(R.drawable.bg_pill)
             val lp = LinearLayout.LayoutParams(0, (34 * resources.displayMetrics.density).toInt(), 1f)
             lp.marginEnd = (4 * resources.displayMetrics.density).toInt()
             chip.layoutParams = lp
