@@ -248,19 +248,7 @@ class GalleryActivity : AppCompatActivity() {
         })
         accentListener = AppColors.register { accent, accent2 ->
             PaletteStyler.apply(root, this@GalleryActivity, accent, accent2)
-            val activeBg = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                setColor(accent)
-                cornerRadius = 22f * resources.displayMetrics.density
-            }
-            navTabs.forEachIndexed { i, tv ->
-                val active = i == 2
-                val col = if (active) android.graphics.Color.WHITE else getColor(R.color.muted)
-                tv.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(col)
-                tv.setTextColor(col)
-                tv.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
-                tv.background = if (active) activeBg else null
-            }
+            NavigationStyler.apply(navTabs, activeIndex = 2, context = this@GalleryActivity, accent = accent)
         }
         // Keep the content clear of the nav even if the bar grows at fontScale 1.3/2.0:
         // bottom-inset = nav height (bottom - top) + s4 gutter, recomputed on every re-layout.
