@@ -27,6 +27,7 @@ class SettingsActivity : AppCompatActivity() {
     @Volatile private var testingSpeed = false
     private var runningDiagnostics = false
     private var accentListener: ((Int, Int) -> Unit)? = null
+    private var accentListener: ((Int, Int) -> Unit)? = null
 
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -293,6 +294,19 @@ class SettingsActivity : AppCompatActivity() {
         renderThemeSegments()
     }
 
+    private fun applyPaletteColors(accent: Int, accent2: Int) {
+        if (!::b.isInitialized || isFinishing || isDestroyed) return
+        PaletteStyler.apply(b.root, this, accent, accent2)
+        b.paletteName.setTextColor(accent2)
+        b.themeValue.setTextColor(accent2)
+        b.settingsSearch.setHintTextColor(accent2)
+        b.searchToggle.imageTintList = android.content.res.ColorStateList.valueOf(accent2)
+        for (index in 0 until b.settingsCategories.childCount) {
+            (b.settingsCategories.getChildAt(index) as? TextView)?.setTextColor(accent)
+        }
+        renderThemeSegments()
+    }
+
     private fun showThemePicker() {
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle(R.string.theme_title)
@@ -351,7 +365,7 @@ class SettingsActivity : AppCompatActivity() {
                 cell.addView(TextView(this).apply {
                     text = palette.name
                     textSize = 12f
-                    setTextColor(getColor(if (selected) R.color.accent2 else R.color.muted))
+                    setTextColor(if (selected) AppColors.currentAccent2() else getColor(R.color.muted))
                     gravity = android.view.Gravity.CENTER
                     setPadding(0, (4 * density).toInt(), 0, (2 * density).toInt())
                 })
@@ -622,6 +636,12 @@ class SettingsActivity : AppCompatActivity() {
                 progress.dismiss()
             }
         }
+    }
+
+    override fun onDestroy() {
+        accentListener?.let { AppColors.unregister(it) }
+        accentListener = null
+        super.onDestroy()
     }
 
     override fun onDestroy() {
