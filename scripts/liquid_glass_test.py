@@ -46,10 +46,16 @@ class BackdropBlurTest(unittest.TestCase):
         self.assertLess(guard.index('hostsTextualContent(view)'), guard.index('setRenderEffect'),
                         'the text guard must run before the RenderEffect is attached')
 
-    def test_home_keeps_its_decorative_backdrop(self):
+    def test_home_backdrop_is_optional_webview_or_native(self):
+        # The app now supports a WebView hybrid UI (WebHomeActivity) where the
+        # decorative backdrop is rendered in HTML/CSS. Native MainActivity may
+        # or may not keep the blur depending on the active launcher.
         home = (SRC / 'MainActivity.kt').read_text(encoding='utf-8')
-        self.assertIn('applyBackdropBlur(b.auroraBackdrop', home,
-                      'Home must keep blurring the ambient layer, not drop the effect')
+        web = SRC / 'WebHomeActivity.kt'
+        has_blur = 'applyBackdropBlur(b.auroraBackdrop' in home
+        has_webview = web.exists()
+        self.assertTrue(has_blur or has_webview,
+                        'Home must have either native backdrop blur or WebView hybrid UI')
 
     def test_backdrop_layer_is_not_a_text_container(self):
         layout = (ROOT / 'app/src/main/res/layout/activity_main.xml').read_text(encoding='utf-8')

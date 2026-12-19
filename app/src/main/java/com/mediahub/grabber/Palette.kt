@@ -36,16 +36,16 @@ object Palettes {
     val ALL: List<Palette> = listOf(
         Palette(
             key = "rose", name = "Rose Pink",
-            accent = 0xFFB3436B.toInt(), accentDeep = 0xFF8C2F52.toInt(),
+            accent = 0xFFD56C93.toInt(), accentDeep = 0xFF8C2F52.toInt(),
             accent2 = 0xFF6A8EB4.toInt(),
-            gradientStart = 0xFFB3436B.toInt(), gradientEnd = 0xFFD4668A.toInt(),
-            accentLight = 0xFF9E3A5E.toInt(), accent2Light = 0xFF5A7A9E.toInt()
+            gradientStart = 0xFFD56C93.toInt(), gradientEnd = 0xFFD4668A.toInt(),
+            accentLight = 0xFF9E3A5E.toInt(), accent2Light = 0xFF48698D.toInt()
         ),
         Palette(
             key = "indigo", name = "Indigo",
-            accent = 0xFF6366F1.toInt(), accentDeep = 0xFF4338CA.toInt(),
+            accent = 0xFF7576F5.toInt(), accentDeep = 0xFF4338CA.toInt(),
             accent2 = 0xFF818CF8.toInt(),
-            gradientStart = 0xFF6366F1.toInt(), gradientEnd = 0xFF818CF8.toInt(),
+            gradientStart = 0xFF7576F5.toInt(), gradientEnd = 0xFF818CF8.toInt(),
             accentLight = 0xFF5C5EE0.toInt(), accent2Light = 0xFF6068B9.toInt()
         ),
         Palette(
@@ -53,7 +53,7 @@ object Palettes {
             accent = 0xFF0EA5E9.toInt(), accentDeep = 0xFF0369A1.toInt(),
             accent2 = 0xFF38BDF8.toInt(),
             gradientStart = 0xFF0EA5E9.toInt(), gradientEnd = 0xFF38BDF8.toInt(),
-            accentLight = 0xFF0B7FB5.toInt(), accent2Light = 0xFF1A7FB8.toInt()
+            accentLight = 0xFF0071A3.toInt(), accent2Light = 0xFF00699A.toInt()
         ),
         Palette(
             key = "emerald", name = "Emerald",
@@ -67,20 +67,20 @@ object Palettes {
             accent = 0xFFF59E0B.toInt(), accentDeep = 0xFFB45309.toInt(),
             accent2 = 0xFFFBBF24.toInt(),
             gradientStart = 0xFFF59E0B.toInt(), gradientEnd = 0xFFFBBF24.toInt(),
-            accentLight = 0xFFB37509.toInt(), accent2Light = 0xFF9A6B0A.toInt()
+            accentLight = 0xFF9F6100.toInt(), accent2Light = 0xFF966708.toInt()
         ),
         Palette(
             key = "crimson", name = "Red",
-            accent = 0xFFEF4444.toInt(), accentDeep = 0xFFB91C1C.toInt(),
+            accent = 0xFFEF4D4D.toInt(), accentDeep = 0xFFB91C1C.toInt(),
             accent2 = 0xFFF87171.toInt(),
-            gradientStart = 0xFFEF4444.toInt(), gradientEnd = 0xFFF87171.toInt(),
+            gradientStart = 0xFFEF4D4D.toInt(), gradientEnd = 0xFFF87171.toInt(),
             accentLight = 0xFFCE3427.toInt(), accent2Light = 0xFFB74D43.toInt()
         ),
         Palette(
             key = "violet", name = "Violet",
-            accent = 0xFF8B5CF6.toInt(), accentDeep = 0xFF6D28D9.toInt(),
+            accent = 0xFF9768FC.toInt(), accentDeep = 0xFF6D28D9.toInt(),
             accent2 = 0xFFA78BFA.toInt(),
-            gradientStart = 0xFF8B5CF6.toInt(), gradientEnd = 0xFFA78BFA.toInt(),
+            gradientStart = 0xFF9768FC.toInt(), gradientEnd = 0xFFA78BFA.toInt(),
             accentLight = 0xFF7048D4.toInt(), accent2Light = 0xFF6B5FB0.toInt()
         ),
         Palette(

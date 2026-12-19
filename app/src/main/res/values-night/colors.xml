@@ -10,9 +10,9 @@
     <color name="glass_stroke_bright">#2A3F5F</color>
     <color name="glass_stroke_dim">#1F2F52</color>
     <color name="glass_stroke_active">#B3436B</color>
-    <color name="accent">#B3436B</color>
+    <color name="accent">#D56C93</color>
     <color name="accent_deep">#8C2F52</color>
-    <color name="accent2">#6A8EB4</color>
+    <color name="accent2">#6AA0C6</color>
     <color name="brand_gradient_start">#B3436B</color>
     <color name="brand_gradient_end">#D4668A</color>
     <color name="success">#34D399</color>

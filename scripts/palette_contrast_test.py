@@ -60,7 +60,7 @@ def palettes():
 class PaletteContrastTest(unittest.TestCase):
     def test_every_palette_defines_both_theme_pairs(self):
         parsed = palettes()
-        self.assertEqual(6, len(parsed), f'expected 6 palettes, parsed {sorted(parsed)}')
+        self.assertEqual(8, len(parsed), f'expected 8 palettes, parsed {sorted(parsed)}')
         for key, fields in parsed.items():
             self.assertEqual(set(FIELDS), set(fields),
                              f'{key} is missing {set(FIELDS) - set(fields)}')

@@ -30,6 +30,7 @@ class DownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val scheduler = DownloadScheduler()
     private val directProcesses = DirectProcesses()
+    private val activeProcessIds = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val jobLocks = Array(64) { Any() }
     private fun active(job: Job): Boolean = scope.isActive && !directProcesses.isStopped(job.id) &&
         JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status == JobStatus.RUNNING
@@ -112,7 +113,8 @@ class DownloadService : Service() {
         JobQueue.saveAsync(this)
         directProcesses.stop(id)
         // Kill process WITHOUT deleting .part / .aria2 files so resume continues from exact byte.
-        runCatching { YoutubeDL.getInstance().destroyProcessById("job-$id") }
+        val pid = activeProcessIds.remove(id) ?: "job-$id"
+        runCatching { YoutubeDL.getInstance().destroyProcessById(pid) }
     }
 
     private fun resumeJob(id: String) {
@@ -133,7 +135,8 @@ class DownloadService : Service() {
         }
         JobQueue.saveAsync(this)
         directProcesses.stop(id)
-        runCatching { YoutubeDL.getInstance().destroyProcessById("job-$id") }
+        val pid = activeProcessIds.remove(id) ?: "job-$id"
+        runCatching { YoutubeDL.getInstance().destroyProcessById(pid) }
     }
 
     private fun isWifiConnected(): Boolean {
@@ -463,6 +466,7 @@ class DownloadService : Service() {
                 Diag.add("download", "job ${job.id.take(8)} reusing fresh extraction; no page extraction requested")
             }
             val processId = "job-${job.id}-${java.util.UUID.randomUUID()}"
+            activeProcessIds[job.id] = processId
             EngineProcessGuard.run(processId, { active(job) }, { YoutubeDL.getInstance().destroyProcessById(it) }) {
             YoutubeDL.getInstance().execute(req, processId) { progress, eta, line ->
                 if (!firstFallbackProgress && progress > 0) {
@@ -841,7 +845,10 @@ class DownloadService : Service() {
 
     override fun onDestroy() {
         directProcesses.close()
-        JobQueue.running().forEach { job -> runCatching { YoutubeDL.getInstance().destroyProcessById("job-${job.id}") } }
+        JobQueue.running().forEach { job ->
+            val pid = activeProcessIds.remove(job.id) ?: "job-${job.id}"
+            runCatching { YoutubeDL.getInstance().destroyProcessById(pid) }
+        }
         stopForegroundCompat()
         scope.cancel()
         super.onDestroy()
