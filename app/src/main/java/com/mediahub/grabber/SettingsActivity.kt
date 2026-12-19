@@ -325,6 +325,7 @@ class SettingsActivity : AppCompatActivity() {
                     contentDescription = palette.name + if (selected) ", selected" else ""
                     setOnClickListener {
                         PalettePrefs.setSelected(this@SettingsActivity, palette.key)
+                        AppColors.init(applicationContext)
                         buildPaletteSwatches()
                         render()
                         applyPaletteColors(AppColors.currentAccent(), AppColors.currentAccent2())
