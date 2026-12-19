@@ -376,7 +376,7 @@ class V6HomeActivity : AppCompatActivity() {
             }
             JobStatus.FAILED -> {
                 actions.addView(smallButton("Retry") { sendQueueAction(DownloadService.ACTION_RETRY, job.id) }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(7) })
-                actions.addView(smallButton("Remove") { JobQueue.removeHistory(job.id) }, LinearLayout.LayoutParams(0, dp(40), 1f))
+                actions.addView(smallButton("Remove") { removeHistory(job.id) }, LinearLayout.LayoutParams(0, dp(40), 1f))
             }
             JobStatus.DONE, JobStatus.CANCELED -> actions.addView(smallButton("Remove from history") {
                 JobQueue.removeHistory(job.id)
@@ -385,6 +385,10 @@ class V6HomeActivity : AppCompatActivity() {
         body.addView(actions, lp(-1, dp(40), 12))
         item.addView(body)
         return item
+    }
+
+    private fun removeHistory(jobId: String) {
+        lifecycleScope.launch(Dispatchers.IO) { JobQueue.removeHistory(jobId) }
     }
 
     private fun sendQueueAction(action: String, jobId: String) {
