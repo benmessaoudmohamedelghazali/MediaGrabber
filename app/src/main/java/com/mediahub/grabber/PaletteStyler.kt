@@ -11,15 +11,20 @@ import com.google.android.material.button.MaterialButton
 
 /** Reapplies the selected palette to XML widgets whose tints use the app accent resources. */
 object PaletteStyler {
+    @Volatile private var lastAccent: Int? = null
+    @Volatile private var lastAccent2: Int? = null
+
     fun apply(root: View, context: Context, accent: Int, accent2: Int) {
         val baseAccent = context.getColor(R.color.accent)
         val baseAccent2 = context.getColor(R.color.accent2)
+        val priorAccent = lastAccent ?: baseAccent
+        val priorAccent2 = lastAccent2 ?: baseAccent2
 
         fun recolor(list: ColorStateList?, onAccent: Int, onAccent2: Int): ColorStateList? {
             val color = list?.defaultColor ?: return list
             return when (color) {
-                baseAccent -> ColorStateList.valueOf(onAccent)
-                baseAccent2 -> ColorStateList.valueOf(onAccent2)
+                baseAccent, priorAccent -> ColorStateList.valueOf(onAccent)
+                baseAccent2, priorAccent2 -> ColorStateList.valueOf(onAccent2)
                 else -> list
             }
         }
@@ -29,8 +34,8 @@ object PaletteStyler {
                 is TextView -> {
                     val current = view.textColors.defaultColor
                     when (current) {
-                        baseAccent -> view.setTextColor(accent)
-                        baseAccent2 -> view.setTextColor(accent2)
+                        baseAccent, priorAccent -> view.setTextColor(accent)
+                        baseAccent2, priorAccent2 -> view.setTextColor(accent2)
                     }
                     view.compoundDrawableTintList = recolor(view.compoundDrawableTintList, accent, accent2)
                     if (view is MaterialButton) {
@@ -46,5 +51,7 @@ object PaletteStyler {
             }
         }
         visit(root)
+        lastAccent = accent
+        lastAccent2 = accent2
     }
 }
