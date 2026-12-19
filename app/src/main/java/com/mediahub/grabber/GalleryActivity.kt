@@ -226,11 +226,11 @@ class GalleryActivity : AppCompatActivity() {
             val active = index == 2
             val tab = TextView(this).apply {
                 text = getString(label)
-                textSize = 10f; maxLines = 1
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.text_caption)); maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER
                 setCompoundDrawablesWithIntrinsicBounds(0, icon, 0, 0)
-                compoundDrawablePadding = dp(3)
+                compoundDrawablePadding = dp(4)
                 isSelected = active
                 if (active) setTypeface(null, 1)
                 setTextColor(getColor(if (active) R.color.text else R.color.muted))
@@ -244,9 +244,10 @@ class GalleryActivity : AppCompatActivity() {
         val navHeight = resources.getDimensionPixelSize(R.dimen.nav_bar_height)
         root.addView(navigation, FrameLayout.LayoutParams(-1, navHeight).apply {
             gravity = Gravity.BOTTOM
-            setMargins(navMargin, 0, navMargin, dp(16))
+            setMargins(navMargin, 0, navMargin, resources.getDimensionPixelSize(R.dimen.s4))
         })
-        accentListener = AppColors.register { accent, _ ->
+        accentListener = AppColors.register { accent, accent2 ->
+            PaletteStyler.apply(root, this@GalleryActivity, accent, accent2)
             val activeBg = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.RECTANGLE
                 setColor(accent)
@@ -264,7 +265,7 @@ class GalleryActivity : AppCompatActivity() {
         // Keep the content clear of the nav even if the bar grows at fontScale 1.3/2.0:
         // bottom-inset = nav height (bottom - top) + s4 gutter, recomputed on every re-layout.
         navigation.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
-            val padBottom = ((bottom - top) + dp(8)).coerceAtLeast(dp(88))
+            val padBottom = ((bottom - top) + resources.getDimensionPixelSize(R.dimen.s2)).coerceAtLeast(resources.getDimensionPixelSize(R.dimen.nav_reserve))
             if (content.paddingBottom != padBottom) {
                 content.setPadding(dp(16), dp(8), dp(16), padBottom)
             }
