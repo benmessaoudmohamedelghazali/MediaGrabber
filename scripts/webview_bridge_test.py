@@ -95,7 +95,7 @@ class WebViewBridgeSecurityTests(unittest.TestCase):
         self.assertIn('applicationIdSuffix = ".debug"', gradle)
         self.assertIn('versionNameSuffix = "-debug"', gradle)
         self.assertRegex(gradle, r"versionCode = 86\b")
-        self.assertIn('versionName = "6.0.0-alpha.1"', gradle)
+        self.assertIn('versionName = "6.0.0-alpha.2"', gradle)
         self.assertIn("BuildConfig.DEBUG.toString()", self.bridge)
         release = RELEASE.read_text(encoding="utf-8")
         self.assertIn("does not match Gradle version", release)
