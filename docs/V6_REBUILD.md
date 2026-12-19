@@ -61,6 +61,25 @@ The exact module boundaries may initially be Kotlin packages in the existing And
 - Design system: semantic colors, spacing/type scales, reusable cards/sheets/buttons, reduced-motion support, and proper touch targets.
 - Locales: preserve English, French, and Arabic including RTL validation.
 
+## Implemented UI consistency pass
+
+The first v6 feedback pass keeps the existing XML activities as the visual baseline and applies shared rules before any larger module migration:
+
+- Main and Gallery use one active bottom-navigation treatment, including the same pill geometry, typography, icon tint and selected state.
+- Preference sections are grouped by purpose. Behavior and media-option switches share one glass surface with dividers instead of appearing as a stack of unrelated cards.
+- Settings row icons use a 40dp rounded tile with a centered 24dp glyph. The glyph set uses rounded 1.8dp outlines; the four primary navigation glyphs use the same 24-unit viewport at a compact 20dp rendered size.
+- Brand artwork, notification glyphs, media placeholders and radio-state indicators remain intentional exceptions because they have different visual roles.
+- Runtime palette changes cover static XML accent surfaces, theme segments, parallel-download chips, navigation and icon tints.
+- Settings category jumps calculate the position of nested controls, so search shortcuts continue to work after preferences are grouped.
+
+## Provider feedback and privacy refinements
+
+- A rejected numeric YouTube itag is classified separately from a network/engine failure. The retry drops the stale itag and uses a semantic quality selector, retaining the chosen maximum height when available.
+- Format sizes use exact byte counts first, provider estimates second, then an explicitly marked bitrate × duration estimate. Missing source data remains “size unknown”.
+- Public Instagram metadata requests do not forward WebView cookies. Public post-page redirects stay HTTPS and within the same supported platform family.
+- Instagram and general inspection diagnostics keep stage/status information but do not store raw post URLs, post paths, shortcode IDs or raw exception messages.
+- The existing report path remains opt-in: the user confirms before a redacted report is sent to the configured HTTPS relay. Relay credentials and Telegram bot secrets stay outside the app source and APK.
+
 ## Download pipeline
 
 1. Normalize and validate the URL on intake.
