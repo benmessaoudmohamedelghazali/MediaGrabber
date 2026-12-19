@@ -71,7 +71,7 @@ object PhotoPosts {
         }
         return NativeHttp.budget(timeoutMs, cancelled) {
             try {
-                val html = NativeHttp.request(url, mapOf("User-Agent" to ua, "Accept" to "text/html,application/json"))
+                val html = NativeHttp.requestPublicPage(url, mapOf("User-Agent" to ua, "Accept" to "text/html,application/json"))
                 if (html == null) {
                     com.mediahub.grabber.Diag.add("photo", "HTTP request failed or returned null")
                     return@budget null
