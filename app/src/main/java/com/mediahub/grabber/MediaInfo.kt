@@ -263,7 +263,7 @@ class MediaInfo private constructor(
                         estimated = estimated,
                         fps = fps,
                         progressive = hasAudio,
-                        score = (if (hasAudio) 1_000_000L else 0L) + tbr
+                        score = (if (hasAudio) 1_000_000L else 0L) + tbr.toLong()
                     )
                     val prev = best[key]
                     if (prev == null || row.score > prev.score) best[key] = row
