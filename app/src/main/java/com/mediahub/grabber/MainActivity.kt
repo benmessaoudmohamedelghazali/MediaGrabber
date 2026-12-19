@@ -46,6 +46,10 @@ import java.io.ByteArrayInputStream
 
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        const val EXTRA_OPEN_DOWNLOADS = "com.mediahub.grabber.extra.OPEN_DOWNLOADS"
+    }
+
     private lateinit var b: ActivityMainBinding
     private lateinit var mediaActions: MediaActions
     private lateinit var activeAdapter: JobAdapter
@@ -248,6 +252,11 @@ class MainActivity : AppCompatActivity() {
             lastClipboardPrompted = savedInstanceState.getString("lastClip", "")
             switchNav(savedInstanceState.getInt("currentNav", 0))
             renderDownloadTabs()
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_DOWNLOADS, false)) {
+            showActive = true
+            switchNav(2)
+            intent.removeExtra(EXTRA_OPEN_DOWNLOADS)
         }
         maybeStartClipWatcher()
         lifecycleScope.launch {
@@ -862,7 +871,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleShareIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_DOWNLOADS, false)) {
+            showActive = true
+            switchNav(2)
+            intent.removeExtra(EXTRA_OPEN_DOWNLOADS)
+        } else {
+            handleShareIntent(intent)
+        }
         maybeStartClipWatcher()
     }
 
