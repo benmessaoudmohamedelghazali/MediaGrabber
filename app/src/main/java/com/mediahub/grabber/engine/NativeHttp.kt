@@ -38,7 +38,7 @@ internal object NativeHttp {
             conn.readTimeout = remaining
             headers.forEach { (key, value) ->
                 require(key.lowercase() in setOf("user-agent", "referer", "origin", "accept"))
-                require(value.length <= 2048 && value.none { it < ' ' || it == '\\u007f' })
+                require(value.length <= 2048 && value.none { it < ' ' || it == '\u007f' })
                 conn.setRequestProperty(key, value)
             }
             if (range) conn.setRequestProperty("Range", "bytes=0-0")
