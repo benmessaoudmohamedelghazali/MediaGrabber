@@ -15,6 +15,8 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import com.mediahub.grabber.engine.coordinator.DownloadCoordinator
+import com.mediahub.grabber.engine.coordinator.ProcessGateway
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,6 +32,11 @@ class DownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val scheduler = DownloadScheduler()
     private val directProcesses = DirectProcesses()
+    
+    // PR 4: Process gateway and coordinator
+    private val processGateway = ProcessGateway()
+    private val coordinator by lazy { DownloadCoordinator(processGateway, this) }
+    
     private val activeProcessIds = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val jobLocks = Array(64) { Any() }
     private fun active(job: Job): Boolean = scope.isActive && !directProcesses.isStopped(job.id) &&
@@ -68,6 +75,8 @@ class DownloadService : Service() {
         createChannel()
         startForegroundCompat("Preparing…")
         JobQueue.load(this)
+        // PR 4: Rehydrate stale jobs on service start
+        coordinator.rehydrate()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -88,11 +97,8 @@ class DownloadService : Service() {
             }
             ACTION_RETRY -> {
                 val ids = intent.getStringArrayListExtra("jobIds") ?: listOfNotNull(intent.getStringExtra("jobId"))
-                JobQueue.jobs.value.filter { it.id in ids && it.status == JobStatus.FAILED }.forEach {
-                    ExtractionSnapshots.store.invalidate(it.url)
-                    com.mediahub.grabber.engine.DirectStreamCache.invalidate(it.url)
-                }
-                JobQueue.retry(ids.toSet())
+                // PR 4: Delegate to coordinator
+                coordinator.retry(ids.toSet())
             }
         }
         scheduler.wake()
@@ -105,38 +111,24 @@ class DownloadService : Service() {
 
     private fun pauseJob(id: String) {
         if (JobQueue.jobs.value.none { it.id == id && QueueActions.eligible(it, QueueAction.PAUSE) }) return
-        JobQueue.update(id) {
-            if (it.status == JobStatus.QUEUED || it.status == JobStatus.RUNNING)
-                it.copy(status = JobStatus.PAUSED, eta = "", speed = "Paused")
-            else it
-        }
+        // PR 4: Delegate to coordinator
+        coordinator.pause(id)
         JobQueue.saveAsync(this)
         directProcesses.stop(id)
-        // Kill process WITHOUT deleting .part / .aria2 files so resume continues from exact byte.
-        val pid = activeProcessIds.remove(id) ?: "job-$id"
-        runCatching { YoutubeDL.getInstance().destroyProcessById(pid) }
     }
 
     private fun resumeJob(id: String) {
-        JobQueue.update(id) {
-            if (it.status == JobStatus.PAUSED)
-                it.copy(status = JobStatus.QUEUED, speed = "", eta = "")
-            else it
-        }
+        // PR 4: Delegate to coordinator
+        coordinator.resume(id)
         JobQueue.saveAsync(this)
     }
 
     private fun cancelJob(id: String) {
         if (JobQueue.jobs.value.none { it.id == id && QueueActions.eligible(it, QueueAction.CANCEL) }) return
-        JobQueue.update(id) {
-            if (it.status == JobStatus.QUEUED || it.status == JobStatus.RUNNING || it.status == JobStatus.PAUSED)
-                it.copy(status = JobStatus.CANCELED, eta = "", speed = "", finishedAt = System.currentTimeMillis())
-            else it
-        }
+        // PR 4: Delegate to coordinator
+        coordinator.cancel(id)
         JobQueue.saveAsync(this)
         directProcesses.stop(id)
-        val pid = activeProcessIds.remove(id) ?: "job-$id"
-        runCatching { YoutubeDL.getInstance().destroyProcessById(pid) }
     }
 
     /**
@@ -154,6 +146,7 @@ class DownloadService : Service() {
 
     private suspend fun drainQueue() {
         try {
+            coordinator.beginDrain()
             val parallel = Prefs.parallelDownloads(this).coerceIn(1, 10)
             Diag.add("queue", "starting $parallel parallel worker(s)")
             while (true) {
@@ -186,10 +179,12 @@ class DownloadService : Service() {
                 }
                 if (done) break
             }
+            coordinator.endDrain()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             Diag.add("queue", "service error: ${Failures.headline(e)}")
+            coordinator.endDrain()
             withContext(Dispatchers.Main) {
                 working = false
                 JobQueue.saveAsync(this@DownloadService)
@@ -848,11 +843,9 @@ class DownloadService : Service() {
     }
 
     override fun onDestroy() {
+        // PR 4: Shut down coordinator and all processes
+        coordinator.shutdown()
         directProcesses.close()
-        JobQueue.running().forEach { job ->
-            val pid = activeProcessIds.remove(job.id) ?: "job-${job.id}"
-            runCatching { YoutubeDL.getInstance().destroyProcessById(pid) }
-        }
         stopForegroundCompat()
         scope.cancel()
         super.onDestroy()
