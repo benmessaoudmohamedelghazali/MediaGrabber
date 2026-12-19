@@ -160,14 +160,7 @@ dependencies {
     val roomVersion = "2.6.1"
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")
-    kapt("androidx.room:room-compiler:$roomVersion") {
-        // Ensure kapt generates correct Kotlin code
-        exclude(group = "com.google.auto.value", module = "auto-value-annotations")
-    }
-    
-    kapt {
-        correctErrorTypes = true
-    }
+    kapt("androidx.room:room-compiler:$roomVersion")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20260719")
@@ -176,6 +169,11 @@ dependencies {
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
     implementation("io.github.junkfood02.youtubedl-android:aria2c:0.18.1")
+}
+
+// kapt configuration (outside dependencies block for Kotlin DSL)
+kapt {
+    correctErrorTypes = true
 }
 
 // Emit the actual resolved component graph for OSV; no plugin/runtime dependency required.
