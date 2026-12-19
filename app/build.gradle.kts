@@ -38,8 +38,8 @@ android {
         applicationId = "com.mediahub.grabber"
         minSdk = 29            // Android 10+ (MediaStore RELATIVE_PATH/IS_PENDING floor)
         targetSdk = 34
-        versionCode = 78
-        versionName = "5.7.0"
+        versionCode = 79
+        versionName = "5.8.0"
         ndk { abiFilters += listOf("arm64-v8a") }
 
         buildConfigField("String", "SUPPORT_URL", "\"${supportProp("SUPPORT_URL")}\"")
@@ -89,8 +89,9 @@ android {
             }
         }
         release {
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // PR 7: Enable R8 minification and resource shrinking
+            isMinifyEnabled = true
+            isShrinkResources = true
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -117,8 +118,11 @@ android {
     }
 
     lint {
-        abortOnError = false
-        checkReleaseBuilds = false
+        // PR 7: Stricter lint for release builds
+        abortOnError = false  // Don't fail build, but report all issues
+        checkReleaseBuilds = true
+        warningsAsErrors = false
+        checkDependencies = true
     }
 }
 
