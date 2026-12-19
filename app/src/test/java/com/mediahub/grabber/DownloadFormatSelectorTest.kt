@@ -51,10 +51,10 @@ class DownloadFormatSelectorTest {
 
     @Test
     fun semanticPresetAndProviderSelectorsAreNotChanged() {
-        val preset = Job("https://example.com/a", "Test", "", null, Kind.VIDEO,
-            "720p", "bv*[height<=720]+ba/b[height<=720]/b")
-        val provider = Job("https://example.com/a", "Test", "", null, Kind.VIDEO,
-            "Best", "tiktok-mp4")
+        val preset = Job(url = "https://example.com/a", title = "Test", uploader = "", thumbnail = null,
+            kind = Kind.VIDEO, qualityLabel = "720p", selector = "bv*[height<=720]+ba/b[height<=720]/b")
+        val provider = Job(url = "https://example.com/a", title = "Test", uploader = "", thumbnail = null,
+            kind = Kind.VIDEO, qualityLabel = "Best", selector = "tiktok-mp4")
         assertEquals(preset.selector, DownloadFormatSelector.forYtDlp(preset))
         assertEquals(provider.selector, DownloadFormatSelector.forYtDlp(provider))
     }
