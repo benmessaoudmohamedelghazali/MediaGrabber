@@ -227,11 +227,18 @@ body{display:flex;flex-direction:column}
 </div>
 </div>
 
+<div class="section-label">Privacy</div>
+<div class="glass-card" style="padding:12px">
+<div class="row"><div class="row-icon amber"><svg viewBox="0 0 24 24"><path d="M19 2h-4.18C14.4.84 13.3 0 12 0c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm7 18H5V4h2v3h10V4h2v16z"/></svg></div><div><div class="row-title">Clipboard suggestions</div><div class="row-sub">Detect links when app opens</div></div><div class="toggle" id="clipToggle" onclick="toggleClipboard(this)"></div></div>
+<div style="height:1px;background:var(--divider);margin:4px 0"></div>
+<div class="row" style="cursor:default"><div class="row-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg></div><div><div class="row-title">No analytics or tracking</div><div class="row-sub">MediaGrabber is ad-free and private</div></div></div>
+</div>
+
 <div class="section-label">Engine</div>
 <div class="glass-card" style="padding:12px">
 <div class="row"><div class="row-icon"><svg viewBox="0 0 24 24"><path d="M15 18.5c-2.51 0-4.68-1.42-5.76-3.5H15v-2H8.58c-.05-.33-.08-.66-.08-1s.03-.67.08-1H15V9H9.24C10.32 6.92 12.5 5.5 15 5.5c1.61 0 3.09.59 4.23 1.57L21 5.3C19.41 3.87 17.31 3 15 3c-3.92 0-7.24 2.51-8.48 6H3v2h3.06c-.04.33-.06.66-.06 1 0 .34.02.67.06 1H3v2h3.52c1.24 3.49 4.56 6 8.48 6 2.31 0 4.41-.87 6-2.3l-1.78-1.77c-1.13.98-2.6 1.57-4.22 1.57z"/></svg></div><div><div class="row-title">Parallel transfer</div><div class="row-sub">Adaptive connections</div></div><div class="toggle on" onclick="this.classList.toggle('on')"></div></div>
 <div style="height:1px;background:var(--divider);margin:4px 0"></div>
-<div class="row"><div class="row-icon"><svg viewBox="0 0 24 24"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg></div><div><div class="row-title">WiFi only</div><div class="row-sub">Pause on mobile data</div></div><div class="toggle" id="wifiToggle" onclick="toggleWifi(this)"></div></div>
+<div class="row"><div class="row-icon"><svg viewBox="0 0 24 24"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg></div><div><div class="row-title">Wi-Fi & Ethernet only</div><div class="row-sub">Pause downloads on mobile data</div></div><div class="toggle" id="wifiToggle" onclick="toggleWifi(this)"></div></div>
 <div style="height:1px;background:var(--divider);margin:4px 0"></div>
 <div class="row" onclick="pickStorage()"><div class="row-icon pink"><svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg></div><div><div class="row-title">Storage location</div><div class="row-sub" id="storageLbl">/MediaGrabber</div></div><svg class="row-arrow" width="18" height="18" viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></div>
 <div style="height:1px;background:var(--divider);margin:4px 0"></div>
@@ -518,6 +525,13 @@ function toggleWifi(el){
   bridge('setWifiOnly',el.classList.contains('on')?'true':'false');
 }
 
+function toggleClipboard(el){
+  el.classList.toggle('on');
+  var on=el.classList.contains('on');
+  bridge('setClipboardConsent',on?'true':'false');
+  toast(on?'Clipboard suggestions enabled':'Clipboard suggestions disabled');
+}
+
 function checkUpdate(){
   toast('Checking for updates…');
   bridge('checkUpdate','');
@@ -577,6 +591,13 @@ var savedAccent=bridge('getSavedAccent','');
 if(savedAccent){
   var dot=document.querySelector('.color-dot[data-a="'+savedAccent+'"]');
   if(dot)pickColor(dot);
+}
+
+// Restore clipboard consent state
+var clipConsent=bridge('getClipboardConsent','');
+if(clipConsent==='true'){
+  var ct=document.getElementById('clipToggle');
+  if(ct)ct.classList.add('on');
 }
 
 // Initial data load

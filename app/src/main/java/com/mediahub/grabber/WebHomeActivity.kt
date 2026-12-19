@@ -81,7 +81,25 @@ class WebHomeActivity : AppCompatActivity() {
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            mediaPlaybackRequiresUserGesture = false
+            // PR 1: Restrictive WebView defaults
+            mediaPlaybackRequiresUserGesture = true
+            allowFileAccess = true  // needed for android_asset
+            @Suppress("DEPRECATION")
+            allowFileAccessFromFileURLs = false
+            @Suppress("DEPRECATION")
+            allowUniversalAccessFromFileURLs = false
+            allowContentAccess = false
+            mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            @Suppress("DEPRECATION")
+            databaseEnabled = false
+            setGeolocationEnabled(false)
+            // Disable built-in zoom to prevent UI distortion
+            builtInZoomControls = false
+            displayZoomControls = false
+        }
+        // Disable third-party cookies
+        android.webkit.CookieManager.getInstance().apply {
+            setAcceptThirdPartyCookies(webView, false)
         }
 
         // URL allowlist — only load local asset files
@@ -132,8 +150,10 @@ class WebHomeActivity : AppCompatActivity() {
             // Re-hide status bar
             val controller = WindowInsetsControllerCompat(window, window.decorView)
             controller.hide(WindowInsetsCompat.Type.statusBars())
-            // Trigger clipboard check (safe now that window has focus)
-            webView.evaluateJavascript("onResumeCheck()", null)
+            // PR 1: Only check clipboard if user has consented
+            if (Prefs.watchClipboard(this)) {
+                webView.evaluateJavascript("onResumeCheck()", null)
+            }
         }
     }
 
@@ -353,6 +373,16 @@ class WebHomeActivity : AppCompatActivity() {
         @JavascriptInterface
         fun setWifiOnly(enabled: String) {
             Prefs.setWifiOnly(this@WebHomeActivity, enabled == "true")
+        }
+
+        @JavascriptInterface
+        fun getClipboardConsent(): String {
+            return if (Prefs.watchClipboard(this@WebHomeActivity)) "true" else "false"
+        }
+
+        @JavascriptInterface
+        fun setClipboardConsent(enabled: String) {
+            Prefs.setWatchClipboard(this@WebHomeActivity, enabled == "true")
         }
 
         @JavascriptInterface

@@ -379,7 +379,24 @@ class MainActivity : AppCompatActivity() {
         wv.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            mediaPlaybackRequiresUserGesture = false
+            // PR 1: Restrictive WebView defaults for the browser
+            mediaPlaybackRequiresUserGesture = true
+            allowFileAccess = false
+            @Suppress("DEPRECATION")
+            allowFileAccessFromFileURLs = false
+            @Suppress("DEPRECATION")
+            allowUniversalAccessFromFileURLs = false
+            allowContentAccess = false
+            mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            @Suppress("DEPRECATION")
+            databaseEnabled = false
+            setGeolocationEnabled(false)
+            builtInZoomControls = true
+            displayZoomControls = false
+        }
+        // Disable third-party cookies for the browser WebView
+        android.webkit.CookieManager.getInstance().apply {
+            setAcceptThirdPartyCookies(wv, false)
         }
         wv.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {

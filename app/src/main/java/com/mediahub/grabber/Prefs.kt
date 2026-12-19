@@ -42,7 +42,8 @@ object Prefs {
         return DocumentFile.fromTreeUri(ctx, android.net.Uri.parse(uri))?.name ?: "Chosen folder"
     }
 
-    fun watchClipboard(ctx: Context): Boolean = sp(ctx).getBoolean(K_WATCH_CLIP, true)
+    // PR 1: Clipboard watching defaults to off — consent-based
+    fun watchClipboard(ctx: Context): Boolean = sp(ctx).getBoolean(K_WATCH_CLIP, false)
     fun setWatchClipboard(ctx: Context, on: Boolean) =
         sp(ctx).edit().putBoolean(K_WATCH_CLIP, on).apply()
 

@@ -139,13 +139,17 @@ class DownloadService : Service() {
         runCatching { YoutubeDL.getInstance().destroyProcessById(pid) }
     }
 
+    /**
+     * PR 1: Strict Wi-Fi/Ethernet check.
+     * "Wi-Fi only" now means Wi-Fi or Ethernet only — not arbitrary unmetered mobile.
+     * If unmetered mobile should be accepted, rename the preference to "Unmetered networks only."
+     */
     private fun isWifiConnected(): Boolean {
         val cm = getSystemService(ConnectivityManager::class.java) ?: return true
         val net = cm.activeNetwork ?: return false
         val caps = cm.getNetworkCapabilities(net) ?: return false
         return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
     }
 
     private suspend fun drainQueue() {
