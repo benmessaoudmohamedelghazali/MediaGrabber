@@ -67,7 +67,7 @@ class V6HomeActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(14), dp(20), dp(22))
         }
-        scroll.addView(pageContent, ScrollView.LayoutParams(-1, -2))
+        scroll.addView(pageContent, android.widget.FrameLayout.LayoutParams(-1, -2))
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         page.addView(buildBottomNavigation(), LinearLayout.LayoutParams(-1, dp(68)))
         setContentView(page)
@@ -196,7 +196,7 @@ class V6HomeActivity : AppCompatActivity() {
             setBoxBackgroundColor(getColor(R.color.surface))
         }
         urlInput = TextInputEditText(this).apply {
-            singleLine = true
+            isSingleLine = true
             textSize = 14f
             setTextColor(getColor(R.color.text))
             setHintTextColor(getColor(R.color.muted))
