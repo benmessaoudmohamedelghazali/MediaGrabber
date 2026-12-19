@@ -193,7 +193,12 @@ object SocialExtractors {
         if (!videoUrl.startsWith("http")) return null
         val title = OG_TITLE_RE.find(html)?.groupValues?.get(1)?.replace("&amp;", "&")?.ifBlank { "Social video" } ?: "Social video"
         val thumb = OG_IMAGE_RE.find(html)?.groupValues?.get(1)?.replace("&amp;", "&")
-        val row = FormatRow(Kind.VIDEO, "og-mp4", "Best", "mp4  ·  video+audio", 0L, 720, 30, true, 1_000_000L)
+        val estimatedBytes = NativeHttp.contentLength(
+            videoUrl,
+            mapOf("User-Agent" to MOBILE_UA, "Referer" to "https://www.instagram.com/")
+        )
+        val sizeText = if (estimatedBytes > 0) "mp4  ·  video+audio  ·  size from server" else "mp4  ·  video+audio  ·  size unavailable"
+        val row = FormatRow(Kind.VIDEO, "og-mp4", "Best", sizeText, estimatedBytes, 720, 30, true, 1_000_000L)
         DirectStreamCache.put(
             url, title,
             listOf(DirectStreamCache.StreamCandidate("og-mp4", Kind.VIDEO, 720, true, videoUrl, null, "mp4", headers))
