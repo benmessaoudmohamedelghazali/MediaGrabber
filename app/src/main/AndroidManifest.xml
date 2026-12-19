@@ -26,31 +26,22 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden" />
 
-        <!-- WebView-based home screen (the approved HTML UI) -->
+        <!-- Native v6 home screen: launcher, share target, and supported media links. -->
         <activity
-            android:name=".WebHomeActivity"
+            android:name=".V6HomeActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
-
-        <activity
-            android:name=".MainActivity"
-            android:exported="true"
-            android:configChanges="orientation|screenSize|keyboardHidden"
-            android:launchMode="singleTask"
-            android:windowSoftInputMode="adjustResize">
-            <!-- Share a link from any app straight into Grabber -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
-            <!-- "Open with Grabber": the fast way from a YouTube share sheet -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -87,6 +78,20 @@
                 <data android:host="twitch.tv" />
             </intent-filter>
         </activity>
+
+        <!-- Retained for migration fallback; no longer the app entry point. -->
+        <activity
+            android:name=".WebHomeActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- One-tap start screen opened from a "link copied" notification -->
         <activity
