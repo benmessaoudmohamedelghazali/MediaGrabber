@@ -101,6 +101,14 @@ fn selector(i: &PlanIn) -> String {
         return format!("{}/best", i.format_id);
     }
 
+    // Apply height constraints for playlists even when format_id is empty
+    let h = if i.height > 0 { i.height } else { 99999 };
+    if i.playlist {
+        return format!(
+            "bestvideo[height<={h}][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<={h}]+bestaudio/best[height<={h}]/best"
+        );
+    }
+
     if i.format_id.is_empty() {
         return "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best".to_string();
     }
@@ -109,14 +117,7 @@ fn selector(i: &PlanIn) -> String {
         return format!("{}/best", i.format_id);
     }
 
-    let h = if i.height > 0 { i.height } else { 99999 };
-    if i.playlist {
-        format!(
-            "bestvideo[height<={h}][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<={h}]+bestaudio/best[height<={h}]/best"
-        )
-    } else {
-        format!("{f}+bestaudio[ext=m4a]/{f}+bestaudio", f = i.format_id)
-    }
+    format!("{f}+bestaudio[ext=m4a]/{f}+bestaudio", f = i.format_id)
 }
 
 /// Argument list for a compact metadata-only extraction.
