@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Media Grabber</title>
+<style>
+:root{--bg:#121D36;--surface:#1A2744;--surface-raised:#1F2F52;--glass-fill:rgba(26,39,68,0.88);--glass-stroke:rgba(106,142,180,0.2);--accent:#B3436B;--accent-light:#D4668A;--accent-glow:rgba(179,67,107,0.18);--accent-shadow-md:rgba(179,67,107,0.25);--blue:#6A8EB4;--blue-light:#8BB0D4;--text:#D7D8E8;--text-bright:#EAEAF4;--muted:#8B93B0;--disabled:#4A5578;--success:#34D399;--divider:rgba(106,142,180,0.12);--nav-bg:rgba(26,39,68,0.94);--card-r:20px;--pill-r:12px;--cta-r:16px;--nav-r:28px}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;font-family:-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text)}
+body{display:flex;flex-direction:column}
+.statusbar{display:flex;justify-content:space-between;padding:env(safe-area-inset-top,8px) 16px 4px;font-size:12px;font-weight:600;color:var(--text);flex-shrink:0}
+.screens{flex:1;position:relative;overflow:hidden}
+.screen{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:0 16px;opacity:0;pointer-events:none;transform:translateY(10px);transition:opacity .3s,transform .3s;scrollbar-width:none}
+.screen::-webkit-scrollbar{display:none}
+.screen.active{opacity:1;pointer-events:auto;transform:translateY(0)}
+.header{display:flex;align-items:center;padding:8px 0 14px}
+.header-icon{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--accent-light));display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.header-icon svg{width:22px;height:22px;fill:white}
+.header-title{flex:1;margin-left:10px;font-size:22px;font-weight:700;color:var(--text-bright)}
+.header-btn{width:44px;height:44px;border-radius:14px;background:var(--glass-fill);border:1px solid var(--glass-stroke);display:flex;align-items:center;justify-content:center}
+.header-btn:active{transform:scale(.92)}
+.header-btn svg{width:20px;height:20px;fill:var(--text)}
+.glass-card{background:var(--glass-fill);border:1px solid var(--glass-stroke);border-radius:var(--card-r);padding:16px;position:relative}
+.url-input{width:100%;height:50px;background:rgba(15,26,48,0.8);border:1px solid rgba(106,142,180,0.2);border-radius:12px;padding:0 14px;display:flex;align-items:center}
+.url-input input{width:100%;height:100%;background:none;border:none;outline:none;color:var(--text);font-size:14px;font-family:inherit}
+.url-input input::placeholder{color:var(--disabled)}
+.cta-btn{width:100%;height:50px;background:linear-gradient(135deg,var(--accent),var(--accent-light));border-radius:var(--cta-r);display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:700;color:white;border:none;font-family:inherit;cursor:pointer;box-shadow:0 4px 16px var(--accent-shadow-md)}
+.cta-btn:active{transform:scale(.97)}
+.cta-btn svg{width:18px;height:18px;fill:white}
+.bottom-nav{flex-shrink:0;background:var(--nav-bg);border-top:1px solid var(--glass-stroke);display:flex;padding:6px 8px;padding-bottom:max(6px,env(safe-area-inset-bottom))}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:16px;font-size:10px;font-weight:600;color:var(--muted);transition:background .3s,color .3s}
+.nav-item svg{width:22px;height:22px;fill:var(--muted);transition:fill .3s}
+.nav-item.active{background:var(--accent);color:white}
+.nav-item.active svg{fill:white}
+.nav-item:active{opacity:.7}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;background:var(--surface);border-radius:var(--pill-r);font-size:11px;color:var(--muted)}
+.pill.accent{background:var(--accent-glow);color:var(--accent-light)}
+.pill.blue{background:rgba(106,142,180,0.15);color:var(--blue-light)}
+.section-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:14px 0 8px}
+.job-card{background:var(--glass-fill);border:1px solid var(--glass-stroke);border-radius:var(--card-r);padding:14px;margin-bottom:10px}
+.job-title{font-size:13px;font-weight:600;color:var(--text)}
+.job-sub{font-size:11px;color:var(--muted);margin-top:3px}
+.progress-bar{width:100%;height:6px;border-radius:3px;background:rgba(255,255,255,0.08);margin-top:8px;overflow:hidden}
+.progress-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--accent-light));transition:width 1s}
+.job-actions{display:flex;gap:8px;margin-top:8px;justify-content:flex-end}
+.job-btn{padding:6px 12px;border-radius:var(--pill-r);font-size:11px;font-weight:600;border:none;font-family:inherit;cursor:pointer}
+.job-btn.ghost{background:var(--surface);color:var(--text)}
+.job-btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-light));color:white}
+.job-btn.outline{background:transparent;border:1px solid var(--accent);color:var(--accent-light)}
+.segment{display:flex;background:rgba(15,26,48,0.8);border:1px solid rgba(106,142,180,0.15);border-radius:var(--pill-r);padding:3px}
+.segment-item{flex:1;height:36px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;transition:background .3s,color .3s}
+.segment-item.active{background:linear-gradient(135deg,var(--accent),var(--accent-light));color:white}
+.gallery-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.gallery-item{aspect-ratio:1;background:var(--surface);border-radius:8px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.gallery-item svg{width:24px;height:24px;fill:var(--disabled)}
+.gallery-item .dur{position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,.7);padding:1px 4px;border-radius:3px;font-size:9px;color:white}
+.gallery-item .badge{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:4px;display:flex;align-items:center;justify-content:center}
+.gallery-item .badge.v{background:var(--accent)}
+.gallery-item .badge.a{background:var(--blue)}
+.gallery-item .badge svg{width:9px;height:9px;fill:white}
+.status-strip{display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--surface);border-radius:var(--pill-r);margin-top:8px}
+.status-strip svg{width:14px;height:14px;fill:var(--success)}
+.status-strip span{font-size:11px;color:var(--muted)}
+.row{display:flex;align-items:center;gap:10px;padding:12px;cursor:pointer;border-radius:12px}
+.row:active{background:var(--surface)}
+.row-icon{width:36px;height:36px;border-radius:10px;background:var(--surface);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.row-icon svg{width:18px;height:18px;fill:var(--blue)}
+.row-icon.pink svg{fill:var(--accent)}
+.row-title{font-size:14px;font-weight:600;color:var(--text)}
+.row-sub{font-size:11px;color:var(--muted);margin-top:1px}
+.toggle{width:44px;height:24px;border-radius:12px;background:var(--disabled);position:relative;flex-shrink:0;margin-left:auto;cursor:pointer;transition:background .3s}
+.toggle.on{background:var(--accent)}
+.toggle::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:white;transition:left .25s}
+.toggle.on::after{left:22px}
+.toast{position:fixed;top:60px;left:50%;transform:translateX(-50%) translateY(-20px);background:var(--surface);border:1px solid var(--glass-stroke);border-radius:var(--pill-r);padding:10px 18px;font-size:12px;font-weight:600;color:var(--text);z-index:200;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;white-space:nowrap}
+.toast.visible{opacity:1;transform:translateX(-50%) translateY(0)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;opacity:0;pointer-events:none;transition:opacity .3s}
+.overlay.visible{opacity:1;pointer-events:auto}
+.sheet{position:fixed;bottom:0;left:0;right:0;background:var(--bg);border-radius:24px 24px 0 0;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom));z-index:110;transform:translateY(100%);transition:transform .4s cubic-bezier(.32,.72,0,1);max-height:85vh;overflow-y:auto}
+.sheet.open{transform:translateY(0)}
+.sheet-handle{width:40px;height:4px;border-radius:2px;background:var(--disabled);margin:0 auto 14px}
+.quality-row{display:flex;align-items:center;gap:12px;padding:12px;background:var(--glass-fill);border:1px solid var(--glass-stroke);border-radius:14px;margin-bottom:8px;cursor:pointer;transition:border-color .2s}
+.quality-row.selected{border-color:var(--accent)}
+.quality-radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--disabled);display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:border-color .2s}
+.quality-row.selected .quality-radio{border-color:var(--accent)}
+.quality-radio::after{content:'';width:10px;height:10px;border-radius:50%;background:var(--accent);transform:scale(0);transition:transform .2s}
+.quality-row.selected .quality-radio::after{transform:scale(1)}
+.color-dot{width:36px;height:36px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:transform .25s,border-color .2s,box-shadow .25s}
+.color-dot:active{transform:scale(.9)}
+.color-dot.active{border-color:white;box-shadow:0 0 0 3px rgba(255,255,255,.15)}
+.color-dot.active::after{content:'✓';display:flex;align-items:center;justify-content:center;width:100%;height:100%;color:white;font-size:16px;font-weight:700}
+.player-overlay{position:fixed;inset:0;background:#000;z-index:150;opacity:0;pointer-events:none;transition:opacity .4s;display:flex;flex-direction:column}
+.player-overlay.visible{opacity:1;pointer-events:auto}
+.player-top{display:flex;align-items:center;gap:8px;padding:max(40px,env(safe-area-inset-top)) 14px 8px;background:rgba(26,39,68,.85);margin:0 12px;border-radius:0 0 14px 14px}
+.player-center{flex:1;display:flex;align-items:center;justify-content:center}
+.player-play{width:72px;height:72px;border-radius:50%;background:rgba(179,67,107,.2);border:2px solid rgba(179,67,107,.4);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.player-ctrls{padding:0 16px max(24px,env(safe-area-inset-bottom))}
+.player-prog{width:100%;height:4px;border-radius:2px;background:rgba(255,255,255,.15);margin-bottom:14px;cursor:pointer}
+.player-prog-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--accent-light));width:0%;transition:width .3s}
+.player-btns{display:flex;justify-content:center;align-items:center;gap:28px}
+.settings-screen{position:fixed;inset:0;background:var(--bg);z-index:90;opacity:0;pointer-events:none;transition:opacity .3s;overflow-y:auto;padding:0 16px}
+.settings-screen.visible{opacity:1;pointer-events:auto}
+.back-btn{width:44px;height:44px;border-radius:14px;background:var(--glass-fill);border:1px solid var(--glass-stroke);display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer}
+.back-btn:active{transform:scale(.9)}
+.back-btn svg{width:20px;height:20px;fill:var(--text)}
+</style>
+</head>
+<body>
+<div class="statusbar"><span id="clock"></span><span>⚡ 📶 🔋</span></div>
+
+<div class="screens">
+<!-- GRAB -->
+<div class="screen active" id="s-grab">
+<div class="header">
+<div class="header-icon"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></div>
+<div class="header-title">Media Grabber</div>
+<div class="header-btn" onclick="openSettings()"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.49.49 0 00.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg></div>
+</div>
+<div class="glass-card">
+<div style="display:flex;align-items:center;justify-content:space-between"><span style="font-size:13px;font-weight:700">New Download</span><span style="font-size:12px;font-weight:700;color:var(--accent-light);cursor:pointer" onclick="doPaste()">PASTE</span></div>
+<div style="display:flex;align-items:center;gap:6px;margin-top:4px;cursor:pointer" onclick="toast('Import playlist')"><svg width="14" height="14" fill="var(--blue)" viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z"/></svg><span style="font-size:12px;font-weight:600;color:var(--blue-light)">Import Playlist</span></div>
+<div class="url-input" style="margin-top:10px"><input type="text" placeholder="Paste a video or music URL…" id="urlIn" oninput="onUrl()"></div>
+<div class="status-strip" id="urlStatus" style="display:none"><svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg><span id="urlDetected">URL detected</span></div>
+<button class="cta-btn" style="margin-top:14px" onclick="onDownload()"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>Paste & Download</button>
+</div>
+<div class="section-label">Recent</div>
+<div class="job-card" onclick="openPlayer('Lo-Fi Hip Hop Radio')">
+<div style="display:flex;justify-content:space-between"><div class="job-title">Lo-Fi Hip Hop Radio 📚</div><div class="pill accent">MP4</div></div>
+<div class="job-sub">youtube.com · 1080p · 2.4 GB</div>
+<div class="progress-bar"><div class="progress-fill" id="prog1" style="width:72%"></div></div>
+<div style="font-size:10px;color:var(--muted);margin-top:4px">72% · 1.7/2.4 GB</div>
+<div class="job-actions"><button class="job-btn ghost" onclick="event.stopPropagation();toast('Paused')">Pause</button><button class="job-btn outline" onclick="event.stopPropagation();toast('Cancelled')">Cancel</button></div>
+</div>
+<div class="job-card" onclick="openPlayer('Chill Vibes 2026')">
+<div style="display:flex;justify-content:space-between"><div class="job-title">Chill Vibes Playlist 2026</div><div class="pill blue">MP3</div></div>
+<div class="job-sub">soundcloud.com · 320kbps · 84 MB</div>
+<div style="display:flex;align-items:center;gap:6px;margin-top:6px"><svg width="14" height="14" fill="var(--success)" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg><span style="font-size:11px;color:var(--success)">Completed</span></div>
+<div class="job-actions"><button class="job-btn ghost" onclick="event.stopPropagation()">Manage</button><button class="job-btn primary" onclick="event.stopPropagation();openPlayer('Chill Vibes 2026')">▶ Play</button></div>
+</div>
+<div style="height:16px"></div>
+</div>
+
+<!-- BROWSE -->
+<div class="screen" id="s-browse">
+<div class="header"><div class="header-icon"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></div><div class="header-title">Browse</div><div class="header-btn" onclick="openSettings()"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg></div></div>
+<div class="glass-card" style="padding:6px 6px 6px 14px;display:flex;align-items:center;gap:8px"><svg width="18" height="18" fill="var(--muted)" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg><input type="text" placeholder="Search YouTube, SoundCloud…" style="flex:1;background:none;border:none;outline:none;color:var(--text);font-size:14px;font-family:inherit"><div style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-light));display:flex;align-items:center;justify-content:center"><svg width="16" height="16" fill="white" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></div></div>
+<div class="section-label">Platforms</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><div class="pill accent">▶ YouTube</div><div class="pill blue">♫ SoundCloud</div><div class="pill">🎵 Spotify</div><div class="pill">📸 Instagram</div><div class="pill">🐦 Twitter/X</div><div class="pill">📱 TikTok</div><div class="pill">🎬 Vimeo</div></div>
+<div class="section-label">Trending</div>
+<div class="job-card" onclick="openSheet('Top Hits 2026')"><div style="display:flex;gap:10px;align-items:center"><div style="width:72px;height:48px;border-radius:10px;background:var(--surface);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="24" height="24" fill="var(--disabled)" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div><div><div class="job-title">Top Hits 2026 — Best Songs</div><div class="job-sub">YouTube · 3.2M views</div></div></div></div>
+<div class="job-card" onclick="openSheet('Relaxing Jazz')"><div style="display:flex;gap:10px;align-items:center"><div style="width:72px;height:48px;border-radius:10px;background:var(--surface);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="24" height="24" fill="var(--disabled)" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg></div><div><div class="job-title">Relaxing Jazz — Coffee Shop</div><div class="job-sub">SoundCloud · 1.8M plays</div></div></div></div>
+<div style="height:16px"></div>
+</div>
+
+<!-- GALLERY -->
+<div class="screen" id="s-gallery">
+<div class="header"><div class="header-icon"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></div><div class="header-title">Gallery</div><div class="header-btn" onclick="openSettings()"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg></div></div>
+<div style="display:flex;gap:6px;margin-bottom:12px"><div class="pill accent">All (24)</div><div class="pill">Video (18)</div><div class="pill">Audio (6)</div></div>
+<div class="gallery-grid" id="galGrid"></div>
+<div style="height:16px"></div>
+</div>
+
+<!-- DOWNLOADS -->
+<div class="screen" id="s-downloads">
+<div class="header"><div class="header-icon"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></div><div class="header-title">Downloads</div><div class="header-btn" onclick="openSettings()"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg></div></div>
+<div class="segment" style="margin-bottom:14px"><div class="segment-item active" onclick="dlTab(0)">Active (3)</div><div class="segment-item" onclick="dlTab(1)">Done (21)</div></div>
+<div id="dlActive">
+<div class="job-card"><div style="display:flex;justify-content:space-between"><div class="job-title">Lo-Fi Hip Hop Radio 📚</div><div class="pill accent">MP4</div></div><div class="job-sub">youtube.com · 1080p</div><div class="progress-bar"><div class="progress-fill" style="width:72%"></div></div><div class="job-actions"><button class="job-btn ghost">Pause</button><button class="job-btn outline">Cancel</button></div></div>
+<div class="job-card"><div style="display:flex;justify-content:space-between"><div class="job-title">Chill Vibes 2026</div><div class="pill blue">MP3</div></div><div class="job-sub">soundcloud.com · 320kbps</div><div class="progress-bar"><div class="progress-fill" style="width:38%"></div></div><div class="job-actions"><button class="job-btn ghost">Pause</button><button class="job-btn outline">Cancel</button></div></div>
+<div class="job-card"><div style="display:flex;justify-content:space-between"><div class="job-title">React Tutorial</div><div class="pill">Queued</div></div><div class="job-sub">youtube.com · Waiting…</div><div class="job-actions"><button class="job-btn outline">Cancel</button></div></div>
+</div>
+<div id="dlDone" style="display:none">
+<div class="job-card" onclick="openPlayer('Lo-Fi Hip Hop')"><div style="display:flex;justify-content:space-between"><div class="job-title">Lo-Fi Hip Hop Radio 📚</div><div class="pill accent">MP4</div></div><div class="job-sub">Completed · 2.4 GB</div><div class="job-actions"><button class="job-btn primary" onclick="event.stopPropagation();openPlayer('Lo-Fi Hip Hop')">▶ Play</button></div></div>
+</div>
+<div style="height:16px"></div>
+</div>
+</div><!-- end screens -->
+
+<!-- BOTTOM NAV -->
+<div class="bottom-nav" id="botNav">
+<div class="nav-item active" data-tab="grab" onclick="go('grab')"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg><span>Grab</span></div>
+<div class="nav-item" data-tab="browse" onclick="go('browse')"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg><span>Browse</span></div>
+<div class="nav-item" data-tab="gallery" onclick="go('gallery')"><svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg><span>Gallery</span></div>
+<div class="nav-item" data-tab="downloads" onclick="go('downloads')"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg><span>Downloads</span></div>
+</div>
+
+<!-- QUALITY SHEET -->
+<div class="overlay" id="sheetOv" onclick="closeSheet()"></div>
+<div class="sheet" id="qSheet">
+<div class="sheet-handle"></div>
+<div style="display:flex;gap:10px;align-items:center"><div style="width:64px;height:48px;border-radius:10px;background:var(--surface);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="24" height="24" fill="var(--disabled)" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div><div><div style="font-size:10px;font-weight:700;color:var(--accent-light)">YouTube</div><div style="font-size:14px;font-weight:700;color:var(--text);margin-top:2px" id="sheetTitle">Title</div></div></div>
+<div class="segment" style="margin-top:14px"><div class="segment-item active" onclick="fmtTab(0)">Video</div><div class="segment-item" onclick="fmtTab(1)">Audio</div><div class="segment-item" onclick="fmtTab(2)">Photo</div></div>
+<div style="margin-top:10px" id="qList">
+<div class="quality-row selected" onclick="selQ(this)"><div class="quality-radio"></div><div><div style="font-size:14px;font-weight:600;color:var(--text)">1080p · MP4</div><div style="font-size:10px;color:var(--muted)">1920×1080 · 30fps</div></div><div style="margin-left:auto;text-align:right"><div style="font-size:12px;color:var(--text)">~2.4 GB</div><div class="pill" style="margin-top:2px;font-size:9px">Best</div></div></div>
+<div class="quality-row" onclick="selQ(this)"><div class="quality-radio"></div><div><div style="font-size:14px;font-weight:600;color:var(--text)">720p · MP4</div><div style="font-size:10px;color:var(--muted)">1280×720 · 30fps</div></div><div style="margin-left:auto;text-align:right"><div style="font-size:12px;color:var(--text)">~1.1 GB</div><div class="pill" style="margin-top:2px;font-size:9px">HD</div></div></div>
+<div class="quality-row" onclick="selQ(this)"><div class="quality-radio"></div><div><div style="font-size:14px;font-weight:600;color:var(--text)">480p · MP4</div><div style="font-size:10px;color:var(--muted)">854×480 · 30fps</div></div><div style="margin-left:auto;text-align:right"><div style="font-size:12px;color:var(--text)">~520 MB</div><div class="pill" style="margin-top:2px;font-size:9px">SD</div></div></div>
+</div>
+<div style="display:flex;gap:10px;margin-top:14px"><div style="flex:1;height:48px;border-radius:var(--pill-r);background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--muted);cursor:pointer" onclick="closeSheet()">Cancel</div><button class="cta-btn" style="flex:2;height:48px;border-radius:var(--pill-r)" onclick="startDl()">↓ Download</button></div>
+</div>
+
+<!-- SETTINGS -->
+<div class="settings-screen" id="settingsScr">
+<div style="display:flex;align-items:center;gap:8px;padding:max(40px,env(safe-area-inset-top)) 0 12px"><div class="back-btn" onclick="closeSettings()"><svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></div><div style="font-size:20px;font-weight:700;color:var(--text-bright);flex:1">Settings</div></div>
+<div class="section-label">Appearance</div>
+<div class="glass-card" style="padding:12px">
+<div class="row"><div class="row-icon pink"><svg viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-1 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8z"/></svg></div><div><div class="row-title">App theme</div></div></div>
+<div class="segment" style="margin:8px 0"><div class="segment-item">System</div><div class="segment-item">Light</div><div class="segment-item active">Dark</div></div>
+<div style="height:1px;background:var(--divider);margin:8px 0"></div>
+<div class="row" style="flex-wrap:wrap"><div class="row-icon pink"><svg viewBox="0 0 24 24"><path d="M12 22C6.49 22 2 17.51 2 12S6.49 2 12 2s10 4.04 10 9c0 3.31-2.69 6-6 6h-1.77c-.28 0-.5.22-.5.5 0 .12.05.23.13.33.41.47.64 1.06.64 1.67A2.5 2.5 0 0112 22z"/></svg></div><div><div class="row-title">Accent color</div><div class="row-sub" id="accentLbl">Rose Pink</div></div></div>
+<div style="display:flex;gap:10px;margin-top:8px;flex-wrap:wrap" id="colorPick">
+<div class="color-dot active" style="background:#B3436B" data-a="#B3436B" data-l="#D4668A" data-n="Rose Pink" onclick="pickColor(this)"></div>
+<div class="color-dot" style="background:#6366F1" data-a="#6366F1" data-l="#818CF8" data-n="Indigo" onclick="pickColor(this)"></div>
+<div class="color-dot" style="background:#0EA5E9" data-a="#0EA5E9" data-l="#38BDF8" data-n="Sky Blue" onclick="pickColor(this)"></div>
+<div class="color-dot" style="background:#10B981" data-a="#10B981" data-l="#34D399" data-n="Emerald" onclick="pickColor(this)"></div>
+<div class="color-dot" style="background:#F59E0B" data-a="#F59E0B" data-l="#FBBF24" data-n="Amber" onclick="pickColor(this)"></div>
+<div class="color-dot" style="background:#EF4444" data-a="#EF4444" data-l="#F87171" data-n="Red" onclick="pickColor(this)"></div>
+<div class="color-dot" style="background:#8B5CF6" data-a="#8B5CF6" data-l="#A78BFA" data-n="Violet" onclick="pickColor(this)"></div>
+<div class="color-dot" style="background:#EC4899" data-a="#EC4899" data-l="#F472B6" data-n="Pink" onclick="pickColor(this)"></div>
+</div>
+</div>
+<div class="section-label">Engine</div>
+<div class="glass-card" style="padding:12px">
+<div class="row"><div class="row-icon"><svg viewBox="0 0 24 24"><path d="M15 18.5c-2.51 0-4.68-1.42-5.76-3.5H15v-2H8.58c-.05-.33-.08-.66-.08-1s.03-.67.08-1H15V9H9.24C10.32 6.92 12.5 5.5 15 5.5c1.61 0 3.09.59 4.23 1.57L21 5.3C19.41 3.87 17.31 3 15 3c-3.92 0-7.24 2.51-8.48 6H3v2h3.06c-.04.33-.06.66-.06 1 0 .34.02.67.06 1H3v2h3.52c1.24 3.49 4.56 6 8.48 6 2.31 0 4.41-.87 6-2.3l-1.78-1.77c-1.13.98-2.6 1.57-4.22 1.57z"/></svg></div><div><div class="row-title">Parallel transfer</div><div class="row-sub">Adaptive connections</div></div><div class="toggle on" onclick="this.classList.toggle('on')"></div></div>
+<div style="height:1px;background:var(--divider);margin:4px 0"></div>
+<div class="row"><div class="row-icon"><svg viewBox="0 0 24 24"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg></div><div><div class="row-title">WiFi only</div><div class="row-sub">Pause on mobile data</div></div><div class="toggle" onclick="this.classList.toggle('on')"></div></div>
+<div style="height:1px;background:var(--divider);margin:4px 0"></div>
+<div class="row"><div class="row-icon pink"><svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg></div><div><div class="row-title">Storage</div><div class="row-sub">/MediaGrabber</div></div></div>
+</div>
+<div style="text-align:center;margin:20px 0;font-size:11px;color:var(--muted)">Media Grabber v4.7.0</div>
+</div>
+
+<!-- PLAYER -->
+<div class="player-overlay" id="playerOv">
+<div class="player-top"><div style="width:32px;height:32px;border-radius:8px;background:var(--surface);display:flex;align-items:center;justify-content:center;cursor:pointer" onclick="closePlayer()"><svg width="16" height="16" fill="white" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></div><span style="flex:1;font-size:13px;font-weight:600;color:white;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="pTitle">Title</span><div style="padding:4px 8px;border-radius:8px;background:var(--surface);font-size:11px;font-weight:700;color:var(--accent-light)">1.0x</div></div>
+<div class="player-center"><div class="player-play" id="pBtn" onclick="togglePlay()"><svg width="32" height="32" fill="white" viewBox="0 0 24 24" id="pIcon"><path d="M8 5v14l11-7z"/></svg></div></div>
+<div class="player-ctrls"><div style="display:flex;justify-content:space-between;font-size:10px;color:rgba(255,255,255,.5);margin-bottom:4px"><span id="pTime">0:00</span><span>12:34</span></div><div class="player-prog" onclick="seek(event)"><div class="player-prog-fill" id="pFill"></div></div><div class="player-btns"><svg width="24" height="24" fill="white" style="opacity:.6" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg><div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent-light));display:flex;align-items:center;justify-content:center;cursor:pointer" onclick="togglePlay()"><svg width="24" height="24" fill="white" viewBox="0 0 24 24" id="pIcon2"><path d="M8 5v14l11-7z"/></svg></div><svg width="24" height="24" fill="white" style="opacity:.6" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></div></div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toastEl"></div>
+
+<script>
+// Bridge to native Android
+var Native=null;
+try{Native=window.Android}catch(e){}
+function nativeCall(method,args){if(Native&&Native[method])Native[method](args||'')}
+
+// Clock
+function clock(){var d=new Date();document.getElementById('clock').textContent=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')}
+clock();setInterval(clock,30000);
+
+// Navigation
+var cur='grab';
+function go(tab){if(tab===cur)return;cur=tab;document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById('s-'+tab).classList.add('active');document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.tab===tab));nativeCall('onTabChanged',tab)}
+
+// URL input
+function onUrl(){var v=document.getElementById('urlIn').value,s=document.getElementById('urlStatus'),d=document.getElementById('urlDetected');if(v.length>8){s.style.display='flex';if(v.includes('youtube'))d.textContent='URL detected · YouTube';else if(v.includes('soundcloud'))d.textContent='URL detected · SoundCloud';else d.textContent='URL detected'}else s.style.display='none'}
+function doPaste(){nativeCall('pasteFromClipboard','');var u='https://www.youtube.com/watch?v=dQw4w9WgXcQ',inp=document.getElementById('urlIn');inp.value='';var i=0,t=setInterval(()=>{if(i<u.length){inp.value+=u[i];i++;onUrl()}else clearInterval(t)},25)}
+
+// Download
+function onDownload(){var v=document.getElementById('urlIn').value;if(v.length>5)openSheet(v);else toast('Paste a URL first')}
+function startDl(){closeSheet();toast('⬇ Download started');nativeCall('startDownload',document.getElementById('urlIn').value);setTimeout(()=>go('downloads'),600)}
+
+// Quality sheet
+function openSheet(t){document.getElementById('sheetTitle').textContent=t;document.getElementById('sheetOv').classList.add('visible');document.getElementById('qSheet').classList.add('open')}
+function closeSheet(){document.getElementById('sheetOv').classList.remove('visible');document.getElementById('qSheet').classList.remove('open')}
+function selQ(el){document.querySelectorAll('.quality-row').forEach(r=>r.classList.remove('selected'));el.classList.add('selected')}
+function fmtTab(i){var items=document.querySelectorAll('#qSheet .segment-item');items.forEach((s,j)=>s.classList.toggle('active',j===i));var list=document.getElementById('qList');if(i===0)list.innerHTML='<div class="quality-row selected" onclick="selQ(this)"><div class="quality-radio"></div><div><div style="font-size:14px;font-weight:600;color:var(--text)">1080p · MP4</div><div style="font-size:10px;color:var(--muted)">1920×1080</div></div><div style="margin-left:auto;font-size:12px;color:var(--text)">~2.4 GB</div></div><div class="quality-row" onclick="selQ(this)"><div class="quality-radio"></div><div><div style="font-size:14px;font-weight:600;color:var(--text)">720p · MP4</div><div style="font-size:10px;color:var(--muted)">1280×720</div></div><div style="margin-left:auto;font-size:12px;color:var(--text)">~1.1 GB</div></div>';else if(i===1)list.innerHTML='<div class="quality-row selected" onclick="selQ(this)"><div class="quality-radio"></div><div><div style="font-size:14px;font-weight:600;color:var(--text)">320kbps · MP3</div><div style="font-size:10px;color:var(--muted)">Best quality</div></div><div style="margin-left:auto;font-size:12px;color:var(--text)">~84 MB</div></div><div class="quality-row" onclick="selQ(this)"><div class="quality-radio"></div><div><div style="font-size:14px;font-weight:600;color:var(--text)">128kbps · MP3</div><div style="font-size:10px;color:var(--muted)">Smaller file</div></div><div style="margin-left:auto;font-size:12px;color:var(--text)">~35 MB</div></div>';else list.innerHTML='<div class="quality-row selected" onclick="selQ(this)"><div class="quality-radio"></div><div><div style="font-size:14px;font-weight:600;color:var(--text)">Original · JPG</div><div style="font-size:10px;color:var(--muted)">Full resolution</div></div><div style="margin-left:auto;font-size:12px;color:var(--text)">~2.1 MB</div></div>'}
+
+// Gallery
+var galData=[{t:'v',d:'12:34'},{t:'a',d:'3:45'},{t:'v',d:'1:02'},{t:'v',d:'8:22'},{t:'a',d:'4:11'},{t:'v',d:'22:07'},{t:'a',d:'5:30'},{t:'v',d:'45:12'},{t:'v',d:'15:44'},{t:'v',d:'3:33'},{t:'a',d:'6:12'},{t:'v',d:'28:50'}];
+function renderGal(){var g=document.getElementById('galGrid');g.innerHTML=galData.map(i=>'<div class="gallery-item" onclick="openPlayer(\'Media\')"><div class="badge '+(i.t==='v'?'v':'a')+'"><svg viewBox="0 0 24 24"><path d="'+(i.t==='v'?'M8 5v14l11-7z':'M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z')+'"/></svg></div><svg viewBox="0 0 24 24"><path d="'+(i.t==='v'?'M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z':'M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z')+'"/></svg><div class="dur">'+i.d+'</div></div>').join('')}
+renderGal();
+
+// Downloads tabs
+function dlTab(i){var items=document.querySelectorAll('#s-downloads .segment-item');items.forEach((s,j)=>s.classList.toggle('active',j===i));document.getElementById('dlActive').style.display=i===0?'block':'none';document.getElementById('dlDone').style.display=i===1?'block':'none'}
+
+// Settings
+function openSettings(){document.getElementById('settingsScr').classList.add('visible');document.getElementById('botNav').style.display='none'}
+function closeSettings(){document.getElementById('settingsScr').classList.remove('visible');document.getElementById('botNav').style.display='flex'}
+
+// Color picker
+function pickColor(el){document.querySelectorAll('.color-dot').forEach(d=>d.classList.remove('active'));el.classList.add('active');var a=el.dataset.a,l=el.dataset.l,n=el.dataset.n,r=document.documentElement;r.style.setProperty('--accent',a);r.style.setProperty('--accent-light',l);r.style.setProperty('--accent-glow',a+'2E');r.style.setProperty('--accent-shadow-md',a+'40');document.getElementById('accentLbl').textContent=n;toast('Accent: '+n);nativeCall('onAccentChanged',a)}
+
+// Player
+var playing=false,playInt=null,playSec=0;
+function openPlayer(t){document.getElementById('pTitle').textContent=t;document.getElementById('playerOv').classList.add('visible');document.getElementById('botNav').style.display='none';playSec=0;playing=false;updPlayIcon()}
+function closePlayer(){document.getElementById('playerOv').classList.remove('visible');document.getElementById('botNav').style.display='flex';playing=false;clearInterval(playInt);updPlayIcon()}
+function togglePlay(){playing=!playing;updPlayIcon();if(playing){playInt=setInterval(()=>{playSec++;document.getElementById('pFill').style.width=Math.min(100,(playSec/754)*100)+'%';document.getElementById('pTime').textContent=Math.floor(playSec/60)+':'+String(playSec%60).padStart(2,'0')},1000)}else clearInterval(playInt)}
+function updPlayIcon(){var play='<path d="M8 5v14l11-7z"/>',pause='<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';document.getElementById('pIcon').innerHTML=playing?pause:play;document.getElementById('pIcon2').innerHTML=playing?pause:play}
+function seek(e){var r=e.target.getBoundingClientRect();var p=((e.clientX-r.left)/r.width)*100;document.getElementById('pFill').style.width=p+'%';playSec=Math.floor((p/100)*754)}
+
+// Toast
+var toastTmr;
+function toast(m){var t=document.getElementById('toastEl');t.textContent=m;t.classList.add('visible');clearTimeout(toastTmr);toastTmr=setTimeout(()=>t.classList.remove('visible'),2200)}
+
+// Live progress
+var pct=72;
+setInterval(()=>{pct=Math.min(99,pct+.3);var el=document.getElementById('prog1');if(el)el.style.width=pct+'%'},2000);
+</script>
+</body>
+</html>
