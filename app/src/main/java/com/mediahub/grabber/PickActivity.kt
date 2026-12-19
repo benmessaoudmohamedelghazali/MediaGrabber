@@ -341,6 +341,7 @@ class PickActivity : AppCompatActivity() {
         startActivity(
             android.content.Intent(this, MainActivity::class.java)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra(MainActivity.EXTRA_OPEN_DOWNLOADS, true)
         )
         finish()
     }
