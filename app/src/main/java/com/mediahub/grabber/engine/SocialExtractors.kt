@@ -28,9 +28,6 @@ object SocialExtractors {
         """<script[^>]*id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>""",
         setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)
     )
-    private val OG_VIDEO_RE = Regex("""<meta[^>]+property=["']og:video(?::secure_url)?["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
-    private val OG_TITLE_RE = Regex("""<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
-    private val OG_IMAGE_RE = Regex("""<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
 
     suspend fun extract(url: String, timeoutMs: Long = 5_000, cancelled: () -> Boolean = { false }): MediaInfo? = NativeHttp.budget(timeoutMs, cancelled) {
         val host = runCatching { URI(url.trim()).host?.lowercase().orEmpty() }.getOrDefault("")
@@ -186,10 +183,11 @@ object SocialExtractors {
         // should not depend on or expose a logged-in browser session.
         val pageHeaders = mapOf("User-Agent" to MOBILE_UA)
         val html = httpGet(url, pageHeaders) ?: return null
-        val videoUrl = OG_VIDEO_RE.find(html)?.groupValues?.get(1)?.replace("&amp;", "&") ?: return null
+        val videoUrl = OpenGraphMetadata.content(html, "og:video:secure_url")
+            ?: OpenGraphMetadata.content(html, "og:video") ?: return null
         if (!videoUrl.startsWith("http")) return null
-        val title = OG_TITLE_RE.find(html)?.groupValues?.get(1)?.replace("&amp;", "&")?.ifBlank { "Social video" } ?: "Social video"
-        val thumb = OG_IMAGE_RE.find(html)?.groupValues?.get(1)?.replace("&amp;", "&")
+        val title = OpenGraphMetadata.content(html, "og:title")?.ifBlank { "Social video" } ?: "Social video"
+        val thumb = OpenGraphMetadata.content(html, "og:image")
         val referer = runCatching {
             URI(url).let { "${it.scheme}://${it.host}/" }
         }.getOrDefault("https://www.instagram.com/")
