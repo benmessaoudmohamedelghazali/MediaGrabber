@@ -30,8 +30,13 @@ object PaletteStyler {
         }
 
         fun visit(view: View) {
-            // Background tint lists are used by XML chips, rows and buttons as well as MaterialButton.
-            view.backgroundTintList = recolor(view.backgroundTintList, accent, accent2)
+            // Explicitly tagged XML surfaces use the active palette even when their source
+            // shape has a static @color/accent and no original backgroundTintList.
+            view.backgroundTintList = if (view.tag == "palette-accent-fill") {
+                ColorStateList.valueOf(accent)
+            } else {
+                recolor(view.backgroundTintList, accent, accent2)
+            }
             when (view) {
                 is TextView -> {
                     val current = view.textColors.defaultColor
