@@ -77,8 +77,11 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".dev"
-            versionNameSuffix = "-dev"
+            // Same package name as release so updates install without uninstalling
+            // Sign with release key when available so Android accepts the update
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
         release {
             isMinifyEnabled = false
