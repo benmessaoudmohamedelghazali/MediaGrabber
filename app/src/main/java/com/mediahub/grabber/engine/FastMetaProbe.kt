@@ -140,12 +140,8 @@ object FastMetaProbe {
         }
     }.getOrNull()
 
-    private fun extractMeta(html: String, prop: String): String? {
-        val r1 = Regex("""<meta[^>]+(?:property|name)=["']$prop["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
-        val r2 = Regex("""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']$prop["']""", RegexOption.IGNORE_CASE)
-        val raw = r1.find(html)?.groupValues?.get(1) ?: r2.find(html)?.groupValues?.get(1) ?: return null
-        return decodeHtml(raw).trim().takeIf { it.isNotEmpty() }
-    }
+    private fun extractMeta(html: String, prop: String): String? =
+        OpenGraphMetadata.content(html, prop)
 
     private fun extractTitle(html: String): String? {
         val m = Regex("""<title[^>]*>(.*?)</title>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).find(html)
