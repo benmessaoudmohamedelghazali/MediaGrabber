@@ -312,7 +312,7 @@ class WebHomeActivity : AppCompatActivity() {
                 val file = managedFile(path) ?: return@runOnUiThread
                 val downloadRoot = runCatching { getDownloadDir().canonicalFile }.getOrNull()
                     ?: return@runOnUiThread
-                if (!isChildOf(downloadRoot, file)) return@runOnUiThread
+                if (!WebBridgeFilePolicy.isChildOf(downloadRoot, file)) return@runOnUiThread
                 val entry = MediaCatalog.items.value.firstOrNull {
                     it.sourcePath.isNotBlank() && canonicalPathEquals(it.sourcePath, file)
                 } ?: return@runOnUiThread
@@ -471,25 +471,15 @@ class WebHomeActivity : AppCompatActivity() {
     // --- Helpers ---
 
     private fun managedFile(path: String): File? {
-        if (path.isBlank()) return null
-        val file = runCatching { File(path).canonicalFile }.getOrNull() ?: return null
-        if (!file.isFile) return null
+        val file = WebBridgeFilePolicy.canonicalFile(path) ?: return null
         val queueOwns = JobQueue.jobs.value.any { job ->
-            job.isFinished && !job.filePath.isNullOrBlank() && canonicalPathEquals(job.filePath!!, file)
+            job.isFinished && !job.filePath.isNullOrBlank() &&
+                WebBridgeFilePolicy.isExactMatch(job.filePath, file)
         }
         val catalogOwns = MediaCatalog.items.value.any { item ->
-            item.sourcePath.isNotBlank() && canonicalPathEquals(item.sourcePath, file)
+            item.sourcePath.isNotBlank() && WebBridgeFilePolicy.isExactMatch(item.sourcePath, file)
         }
         return file.takeIf { queueOwns || catalogOwns }
-    }
-
-    private fun canonicalPathEquals(path: String, file: File): Boolean =
-        runCatching { File(path).canonicalFile == file }.getOrDefault(false)
-
-    private fun isChildOf(root: File, file: File): Boolean {
-        val rootPath = root.canonicalPath
-        val filePath = file.canonicalPath
-        return filePath.startsWith(rootPath + File.separator)
     }
 
     private fun getDownloadDir(): File {
