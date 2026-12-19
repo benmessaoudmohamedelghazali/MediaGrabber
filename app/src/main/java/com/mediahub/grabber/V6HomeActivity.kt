@@ -441,7 +441,7 @@ class V6HomeActivity : AppCompatActivity() {
                     if (playlist) PlaylistActivity::class.java else PickActivity::class.java))
             }.onFailure { error ->
                 val message = DiagnosticRedaction.redact(Failures.headline(error))
-                Toast.makeText(this, "Could not inspect this link: " + message, Toast.LENGTH_LONG).show()
+                Toast.makeText(this@V6HomeActivity, "Could not inspect this link: " + message, Toast.LENGTH_LONG).show()
             }
         }
     }
