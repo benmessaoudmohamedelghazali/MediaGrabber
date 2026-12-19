@@ -1,0 +1,105 @@
+# MediaGrabber v6 rebuild
+
+## Objective
+
+Replace the current mixed WebView/native presentation with a maintainable Android application whose navigation, screens, state, and download workflow are native and feature-oriented. Preserve the proven extraction and transfer capabilities while redesigning the experience and eliminating avoidable latency between link intake and download start.
+
+## Product principles
+
+- Link intake must be immediate: paste, share, open-with, and clipboard flows converge on one intake pipeline.
+- Metadata preview is non-blocking. A fast preview is shown first; format discovery continues asynchronously and never blocks queue operations.
+- Queue state is durable and observable. UI state is derived from one source of truth and survives process death.
+- Errors are actionable and explain the failed stage, retryability, and next step.
+- UI is native, adaptive, accessible, localized, and consistent in light/dark themes.
+- Privacy is explicit: no silent log upload, no credential persistence without user consent, and no analytics by default.
+
+## Target architecture
+
+```text
+app/
+  navigation/                 App shell, destinations, deep links
+  core/
+    model/                    Domain entities and result/error types
+    designsystem/             Tokens, components, typography, icons
+    platform/                 MediaStore, SAF, notifications, clipboard
+    diagnostics/              Redaction, local report bundle, consent
+  data/
+    downloads/                Queue persistence and download repositories
+    media/                    Gallery and MediaStore repository
+    settings/                 Preferences and credential vault
+    support/                   Support configuration
+    telegram/                  Secure backend API client (no bot secret)
+  domain/
+    intake/                   URL normalization and intake use cases
+    metadata/                 Fast preview and format discovery
+    download/                 Scheduling, resume, retry, cancellation
+    reports/                  Bug report preparation/submission
+  feature/
+    home/                     Paste/share/clipboard intake
+    picker/                   Format, quality, audio and trim selection
+    queue/                     Active/completed/failed downloads
+    gallery/                  Saved media and media actions
+    browser/                  In-app browsing
+    settings/                 Engine, storage, privacy, credentials
+    support/                  Support methods
+    community/                Telegram community and report status
+  engine/                     Existing yt-dlp/aria2/FFmpeg/Rust adapters
+native/
+  rust/                       JNI planner and batch parsing
+```
+
+The exact module boundaries may initially be Kotlin packages in the existing Android module; Gradle modules are introduced only where they reduce coupling and build cost. The engine is wrapped behind interfaces before any implementation is replaced.
+
+## UI and interaction
+
+- Native edge-to-edge app shell with a clear primary Grab action and persistent bottom navigation.
+- Home: one prominent URL field, paste action, clipboard affordance, recent links, and fast preview.
+- Preview: title/thumbnail first, source and duration, then a clear format/quality choice; no fabricated formats.
+- Queue: compact list with progress, speed, ETA, state, retry reason, and batch actions.
+- Gallery: filters for video/audio/photos, search, multi-select, and safe share/delete.
+- Settings: grouped searchable preferences, engine health, storage, privacy, support, and diagnostics.
+- Design system: semantic colors, spacing/type scales, reusable cards/sheets/buttons, reduced-motion support, and proper touch targets.
+- Locales: preserve English, French, and Arabic including RTL validation.
+
+## Download pipeline
+
+1. Normalize and validate the URL on intake.
+2. Start fast metadata probing on IO without holding the UI thread.
+3. Display preview as soon as available and launch full format discovery independently.
+4. Allow a fast default action when the user enables it; otherwise require a real format choice.
+5. Submit a typed download request to the scheduler.
+6. Persist state transitions and staging checkpoints; expose progress via Flow.
+7. Resume/retry based on an explicit recovery descriptor, not by restarting blindly.
+8. Publish through MediaStore/SAF and reconcile interrupted publication.
+
+## Credentials, support and Telegram
+
+- Keep payment/support identifiers in ignored local build configuration or CI secrets; public builds show only configured methods.
+- User-specific site credentials/cookies belong in Android Keystore-backed encrypted storage. Never put passwords, cookies, bot tokens, webhook secrets, or private keys in BuildConfig or source control.
+- Telegram group/community links are public configuration and may be opened through Android intents.
+- Bug reports are opt-in. The app creates a redacted report preview and requires confirmation before submission.
+- Telegram bot delivery must go through a small HTTPS backend or serverless function. The bot token is stored only as a backend secret. Backend validates request size, rate limits, rejects arbitrary file/URL forwarding, and logs delivery status without collecting unnecessary personal data.
+- Report payload includes app version, Android/API level, device model (coarsened where possible), failure stage/code, and redacted diagnostic excerpt. Raw URLs, auth headers, cookies, filesystem paths, and account identifiers are excluded.
+- Credentials required for support/payment integrations are supplied by the maintainer through a private secret channel; they are never requested in public issues or committed to Git.
+
+## Migration plan
+
+1. **Foundation:** document architecture, add native app shell/design tokens, define domain interfaces and state models, establish tests.
+2. **Intake and picker:** move all user link intake to native screens and unify fast preview/format discovery.
+3. **Queue and recovery:** connect existing scheduler/persistence through repositories; preserve resume, retries, playlists, batch import, and background service.
+4. **Media and settings:** native gallery, SAF, credential vault, support configuration, localization, accessibility.
+5. **Community and diagnostics:** safe Telegram group entry, consent-first report preview, backend integration contract, retryable submission state.
+6. **Hardening:** unit/instrumentation/UI tests, dependency verification, startup/performance profiling, release signing and migration tests.
+7. **Cutover:** make the new native activity the launcher only after feature parity and device testing. Keep rollback path until stable release.
+
+## Definition of done
+
+- No WebView is required for core navigation, link intake, picker, queue, gallery, or settings.
+- Fast metadata preview is responsive and never blocks queue actions.
+- Existing downloads, playlists, batch imports, retries, resume, MediaStore/SAF, and engine updates have regression coverage.
+- User credentials are encrypted at rest and never included in reports.
+- Bug submission is opt-in, redacted, rate-limited server-side, and has visible success/failure feedback.
+- English/French/Arabic and RTL pass UI checks.
+- Accessibility, dark mode, rotation/process recreation, and Android 10+ are tested.
+- CI builds debug and release variants, runs tests, and verifies dependency checksums.
+- README and release notes match shipped capabilities, not planned features.
