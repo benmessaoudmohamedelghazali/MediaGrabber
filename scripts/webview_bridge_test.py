@@ -13,7 +13,9 @@ GRADLE = ROOT / "app/build.gradle.kts"
 FILE_PROVIDER = ROOT / "app/src/main/res/xml/file_paths.xml"
 RELEASE = ROOT / ".github/workflows/release.yml"
 MANIFEST = ROOT / "app/src/main/AndroidManifest.xml"
-V6_HOME = ROOT / "app/src/main/java/com/mediahub/grabber/V6HomeActivity.kt"
+MAIN_ACTIVITY = ROOT / "app/src/main/java/com/mediahub/grabber/MainActivity.kt"
+GALLERY_ACTIVITY = ROOT / "app/src/main/java/com/mediahub/grabber/GalleryActivity.kt"
+SETTINGS_ACTIVITY = ROOT / "app/src/main/java/com/mediahub/grabber/SettingsActivity.kt"
 
 
 class WebViewBridgeSecurityTests(unittest.TestCase):
@@ -61,7 +63,7 @@ class WebViewBridgeSecurityTests(unittest.TestCase):
         self.assertNotIn("1080p · MP4", self.html)
         self.assertNotIn("~2.4 GB", self.html)
 
-    def test_v6_home_is_the_native_launcher(self):
+    def test_main_xml_shell_is_the_only_launcher(self):
         manifest = ET.parse(MANIFEST).getroot()
         android = "{http://schemas.android.com/apk/res/android}"
         launchers = []
@@ -72,12 +74,21 @@ class WebViewBridgeSecurityTests(unittest.TestCase):
             )
             if is_main:
                 launchers.append(activity.get(android + "name"))
-        self.assertEqual(launchers, [".V6HomeActivity"])
-        home = V6_HOME.read_text(encoding="utf-8")
-        self.assertIn("FastMetaProbe.quickInfoWithPlatform(candidate)", home)
-        self.assertIn("PickActivity::class.java", home)
-        self.assertIn("PlaylistActivity::class.java", home)
-        self.assertIn("JobQueue.jobs.collect", home)
+        self.assertEqual(launchers, [".MainActivity"])
+        self.assertNotIn('android:name=".V6HomeActivity"', ET.tostring(manifest, encoding="unicode"))
+        main = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn("ActivityMainBinding.inflate(layoutInflater)", main)
+        self.assertIn("FastMetaProbe.quickInfoWithPlatform(url)", main)
+        self.assertIn("PickActivity::class.java", main)
+        self.assertIn("PlaylistActivity::class.java", main)
+
+    def test_gallery_and_settings_follow_the_shared_palette_and_nav_tokens(self):
+        gallery = GALLERY_ACTIVITY.read_text(encoding="utf-8")
+        settings = SETTINGS_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn("R.dimen.nav_bar_height", gallery)
+        self.assertIn("R.dimen.s4", gallery)
+        self.assertIn("accentListener = AppColors.register", settings)
+        self.assertIn("applyPaletteColors(accent, accent2)", settings)
 
     def test_debug_build_is_separate_and_version_is_monotonic(self):
         gradle = GRADLE.read_text(encoding="utf-8")
