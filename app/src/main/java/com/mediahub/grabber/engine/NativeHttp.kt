@@ -22,6 +22,49 @@ internal object NativeHttp {
         state.set(State(System.nanoTime() + timeoutMs.coerceAtLeast(1) * 1_000_000, { cancelled() || !ctx.isActive }))
         try { block().also { ctx.ensureActive() } } finally { state.remove() }
     }
+    /** Lightweight public HEAD probe for a real Content-Length (for size labels). */
+    fun contentLength(url: String, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 1_600): Long {
+        val st = state.get() ?: return 0L
+        if (st.cancelled()) return 0L
+        if (!StreamSafety.webUrl(url)) return 0L
+        val remaining = TimeUnit.NANOSECONDS.toMillis(st.deadline - System.nanoTime()).coerceAtMost(timeoutMs.toLong()).toInt()
+        if (remaining <= 0) return 0L
+
+        fun probe(method: String, range: Boolean): Long {
+            val conn = URI(url).toURL().openConnection() as HttpURLConnection
+            conn.instanceFollowRedirects = false
+            conn.requestMethod = method
+            conn.connectTimeout = remaining
+            conn.readTimeout = remaining
+            headers.forEach { (key, value) ->
+                require(key.lowercase() in setOf("user-agent", "referer", "origin", "accept"))
+                require(value.length <= 2048 && value.none { it < ' ' || it == '\\u007f' })
+                conn.setRequestProperty(key, value)
+            }
+            if (range) conn.setRequestProperty("Range", "bytes=0-0")
+            return try {
+                val code = conn.responseCode
+                if (code !in 200..299) return 0L
+                val contentRange = conn.getHeaderField("Content-Range").orEmpty()
+                val total = Regex("/(\\d+)$").find(contentRange)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+                val length = conn.getHeaderFieldLong("Content-Length", -1L)
+                when {
+                    total > 0 -> total
+                    !range && length > 0 -> length
+                    else -> 0L
+                }
+            } catch (_: Exception) {
+                0L
+            } finally {
+                conn.disconnect()
+            }
+        }
+
+        val head = probe("HEAD", range = false)
+        if (head > 0 || st.cancelled() || System.nanoTime() >= st.deadline) return head
+        return probe("GET", range = true)
+    }
+
     fun request(url: String, headers: Map<String, String> = emptyMap(), body: String? = null, bodyType: String = "application/json"): String? {
         val st = state.get() ?: error("Native request requires a budget")
         if (st.cancelled()) throw kotlinx.coroutines.CancellationException("Native lookup cancelled")
