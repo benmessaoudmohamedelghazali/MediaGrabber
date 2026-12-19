@@ -27,7 +27,6 @@ class SettingsActivity : AppCompatActivity() {
     @Volatile private var testingSpeed = false
     private var runningDiagnostics = false
     private var accentListener: ((Int, Int) -> Unit)? = null
-    private var accentListener: ((Int, Int) -> Unit)? = null
 
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -278,19 +277,6 @@ class SettingsActivity : AppCompatActivity() {
             segment.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
             segment.isSelected = active
         }
-    }
-
-    private fun applyPaletteColors(accent: Int, accent2: Int) {
-        if (!::b.isInitialized || isFinishing || isDestroyed) return
-        PaletteStyler.apply(b.root, this, accent, accent2)
-        b.paletteName.setTextColor(accent2)
-        b.themeValue.setTextColor(accent2)
-        b.settingsSearch.setHintTextColor(accent2)
-        b.searchToggle.imageTintList = android.content.res.ColorStateList.valueOf(accent2)
-        for (index in 0 until b.settingsCategories.childCount) {
-            (b.settingsCategories.getChildAt(index) as? TextView)?.setTextColor(accent)
-        }
-        renderThemeSegments()
     }
 
     private fun applyPaletteColors(accent: Int, accent2: Int) {
@@ -635,12 +621,6 @@ class SettingsActivity : AppCompatActivity() {
                 progress.dismiss()
             }
         }
-    }
-
-    override fun onDestroy() {
-        accentListener?.let { AppColors.unregister(it) }
-        accentListener = null
-        super.onDestroy()
     }
 
     override fun onDestroy() {
