@@ -338,6 +338,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Apply the live accent color to nav tabs — active tab gets accent background + white text. */
     private fun applyNavAccent(accent: Int, accent2: Int) {
+        PaletteStyler.apply(b.root, this, accent, accent2)
         val activeTab = navSwap[currentNav]
         val activeBg = android.graphics.drawable.GradientDrawable().apply {
             shape = android.graphics.drawable.GradientDrawable.RECTANGLE
