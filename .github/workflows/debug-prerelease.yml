@@ -57,8 +57,8 @@ jobs:
               raise SystemExit("Debug package must remain isolated as com.mediahub.grabber.debug")
           tag = "debug-v" + version
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"version={version}\\n")
-              output.write(f"release_tag={tag}\\n")
+              output.write(f"version={version}\n")
+              output.write(f"release_tag={tag}\n")
           print(f"Validated {tag} (versionCode {code.group(1)})")
           PY
       - name: Run Rust tests and security scanner tests
