@@ -110,7 +110,7 @@ internal object NativeHttp {
             conn.connectTimeout = remaining
             conn.readTimeout = remaining
             headers.forEach { (key, value) ->
-                require(value.length <= 8192 && value.none { it < ' ' || it == '\\u007f' })
+                require(value.length <= 8192 && value.none { it < ' ' || it.code == 127 })
                 conn.setRequestProperty(key, value)
             }
             val watchdog = timer.scheduleAtFixedRate({
