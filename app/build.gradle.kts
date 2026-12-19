@@ -52,6 +52,15 @@ android {
         buildConfigField("String", "LOG_WEBHOOK_URL", "\"${supportProp("LOG_WEBHOOK_URL")}\"")
     }
 
+    signingConfigs {
+        // Debug: force v1+v2+v3 signing so every phone accepts the APK
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
+    }
+
     if (hasReleaseSigning) {
         signingConfigs {
             create("release") {
