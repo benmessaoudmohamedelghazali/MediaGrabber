@@ -28,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -342,7 +343,11 @@ class WebHomeActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun checkUpdate() {
-            runOnUiThread { AppUpdater.checkForUpdate(this@WebHomeActivity, force = true) }
+            ioScope.launch {
+                withContext(Dispatchers.Main) {
+                    AppUpdater.checkForUpdate(this@WebHomeActivity, force = true)
+                }
+            }
         }
 
         @JavascriptInterface
