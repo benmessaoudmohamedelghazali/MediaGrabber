@@ -3,6 +3,7 @@ package com.mediahub.grabber
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ClipboardManager
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -16,9 +17,12 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import android.widget.ScrollView
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -172,19 +176,36 @@ class WebHomeActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun startDownload(url: String) {
-            if (url.isBlank()) return
-            val ctx = this@WebHomeActivity
-            // Create a best-quality preset job through the real engine
-            val row = FormatRow(
-                kind = Kind.VIDEO, formatId = "b", label = "Best quality",
-                sub = "Auto", size = 0, height = 0, fps = 0,
-                progressive = false, score = 0
-            )
-            Enqueuer.enqueue(
-                ctx = ctx, url = url, title = url.substringAfterLast('/').take(60),
-                uploader = "", kind = Kind.VIDEO, row = row, label = "Best quality"
-            )
-            runOnUiThread { Toast.makeText(ctx, "Download started", Toast.LENGTH_SHORT).show() }
+            val parsed = runCatching { Uri.parse(url.trim()) }.getOrNull() ?: return
+            if (parsed.scheme !in setOf("http", "https") || parsed.host.isNullOrBlank()) {
+                runOnUiThread { Toast.makeText(this@WebHomeActivity, "Enter a valid HTTP or HTTPS media URL", Toast.LENGTH_SHORT).show() }
+                return
+            }
+            val safeUrl = parsed.toString()
+            ioScope.launch {
+                val cached = InfoCache.get(applicationContext, safeUrl)
+                val media = runCatching { cached ?: FastMetaProbe.quickInfoWithPlatform(safeUrl) }
+                withContext(Dispatchers.Main) {
+                    if (isFinishing || isDestroyed) return@withContext
+                    val info = media.getOrElse {
+                        Toast.makeText(this@WebHomeActivity, "Could not inspect this link", Toast.LENGTH_SHORT).show()
+                        return@withContext
+                    }
+                    Selection.url = safeUrl
+                    Selection.media = info
+                    Selection.refined = cached != null
+                    val lower = safeUrl.lowercase()
+                    Selection.collectionMode = info.isCollection || lower.contains("list=") ||
+                        lower.contains("/playlist") || lower.contains("/sets/") ||
+                        lower.contains("/channel/") || lower.contains("/@") ||
+                        lower.contains("/user/") || lower.contains("/c/") ||
+                        Regex("/(videos|shorts|reels)/?$").containsMatchIn(lower)
+                    val playlist = Playlist.looksLikePlaylist(safeUrl) && !safeUrl.contains("watch?v=")
+                    Selection.playlistMode = playlist
+                    startActivity(Intent(this@WebHomeActivity,
+                        if (playlist) PlaylistActivity::class.java else PickActivity::class.java))
+                }
+            }
         }
 
         @JavascriptInterface
@@ -287,38 +308,46 @@ class WebHomeActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun deleteFile(path: String) {
-            // Confine deletion to the MediaGrabber download directory only
-            val downloadDir = getDownloadDir()
-            val file = File(path).canonicalFile
-            if (!file.path.startsWith(downloadDir.canonicalPath)) return
-            try { file.delete() } catch (_: Exception) {}
+            runOnUiThread {
+                val file = managedFile(path) ?: return@runOnUiThread
+                val downloadRoot = runCatching { getDownloadDir().canonicalFile }.getOrNull()
+                    ?: return@runOnUiThread
+                if (!WebBridgeFilePolicy.isChildOf(downloadRoot, file)) return@runOnUiThread
+                val entry = MediaCatalog.items.value.firstOrNull {
+                    it.sourcePath.isNotBlank() && canonicalPathEquals(it.sourcePath, file)
+                } ?: return@runOnUiThread
+                if (JobQueue.jobs.value.any { it.id == entry.jobId && !it.isFinished }) return@runOnUiThread
+                if (runCatching { file.delete() }.getOrDefault(false)) {
+                    MediaCatalog.forgetDeleted(this@WebHomeActivity, entry.id)
+                    val remaining = MediaCatalog.items.value.filter { it.jobId == entry.jobId }
+                    if (remaining.isEmpty()) JobQueue.removeHistory(entry.jobId)
+                    else JobQueue.update(entry.jobId) { it.copy(mediaUri = remaining.last().uri) }
+                    MediaCatalog.load(this@WebHomeActivity)
+                    Toast.makeText(this@WebHomeActivity, "Deleted", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
 
         @JavascriptInterface
         fun openFile(path: String) {
             runOnUiThread {
+                val file = managedFile(path)
+                if (file == null) {
+                    Toast.makeText(this@WebHomeActivity, "This file is not in the MediaGrabber library", Toast.LENGTH_SHORT).show()
+                    return@runOnUiThread
+                }
                 try {
-                    val file = File(path)
-                    if (!file.exists()) {
-                        Toast.makeText(this@WebHomeActivity, "File not found", Toast.LENGTH_SHORT).show()
-                        return@runOnUiThread
-                    }
                     val uri = androidx.core.content.FileProvider.getUriForFile(
                         this@WebHomeActivity, "${packageName}.fileprovider", file
                     )
-                    val mime = when (file.extension.lowercase()) {
-                        "mp4","mkv","webm" -> "video/*"
-                        "mp3","m4a","flac","ogg","wav" -> "audio/*"
-                        "jpg","jpeg","png","gif" -> "image/*"
-                        else -> "*/*"
-                    }
+                    val mime = MediaSaver.guessMime(file) ?: "*/*"
                     val intent = Intent(Intent.ACTION_VIEW).apply {
                         setDataAndType(uri, mime)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                     startActivity(Intent.createChooser(intent, "Open with"))
                 } catch (e: Exception) {
-                    Toast.makeText(this@WebHomeActivity, "Cannot open: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@WebHomeActivity, "Cannot open this media file", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -326,18 +355,18 @@ class WebHomeActivity : AppCompatActivity() {
         @JavascriptInterface
         fun shareFile(path: String) {
             runOnUiThread {
-                try {
-                    val file = File(path)
+                val file = managedFile(path) ?: return@runOnUiThread
+                runCatching {
                     val uri = androidx.core.content.FileProvider.getUriForFile(
                         this@WebHomeActivity, "${packageName}.fileprovider", file
                     )
                     val intent = Intent(Intent.ACTION_SEND).apply {
-                        type = "*/*"
+                        type = MediaSaver.guessMime(file) ?: "*/*"
                         putExtra(Intent.EXTRA_STREAM, uri)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                     startActivity(Intent.createChooser(intent, "Share via"))
-                } catch (_: Exception) {}
+                }
             }
         }
 
@@ -402,9 +431,56 @@ class WebHomeActivity : AppCompatActivity() {
             }
             startService(intent)
         }
+
+        @JavascriptInterface
+        fun getAppVersion(): String = "${BuildConfig.VERSION_NAME} (vc${BuildConfig.VERSION_CODE})"
+    
+        @JavascriptInterface
+        fun isDebugBuild(): String = BuildConfig.DEBUG.toString()
+    
+        @JavascriptInterface
+        fun runDeveloperDiagnostics() {
+            if (!BuildConfig.DEBUG) return
+            ioScope.launch {
+                val report = runCatching { DeveloperDiagnostics.run(applicationContext) }
+                    .getOrElse { "Developer self-check failed: ${DiagnosticRedaction.redact(it.message ?: it.javaClass.simpleName)}" }
+                withContext(Dispatchers.Main) {
+                    if (isFinishing || isDestroyed) return@withContext
+                    val body = TextView(this@WebHomeActivity).apply {
+                        text = report
+                        textSize = 12f
+                        setTextIsSelectable(true)
+                        setPadding(24, 16, 24, 16)
+                    }
+                    val scroll = ScrollView(this@WebHomeActivity).apply { addView(body) }
+                    AlertDialog.Builder(this@WebHomeActivity)
+                        .setTitle("Developer self-checks")
+                        .setView(scroll)
+                        .setNeutralButton("Copy report") { _, _ ->
+                            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("MediaGrabber diagnostics", report))
+                            Toast.makeText(this@WebHomeActivity, "Report copied", Toast.LENGTH_SHORT).show()
+                        }
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
+            }
+        }
     }
 
     // --- Helpers ---
+
+    private fun managedFile(path: String): File? {
+        val file = WebBridgeFilePolicy.canonicalFile(path) ?: return null
+        val queueOwns = JobQueue.jobs.value.any { job ->
+            job.isFinished && !job.filePath.isNullOrBlank() &&
+                WebBridgeFilePolicy.isExactMatch(job.filePath, file)
+        }
+        val catalogOwns = MediaCatalog.items.value.any { item ->
+            item.sourcePath.isNotBlank() && WebBridgeFilePolicy.isExactMatch(item.sourcePath, file)
+        }
+        return file.takeIf { queueOwns || catalogOwns }
+    }
 
     private fun getDownloadDir(): File {
         val uri = Prefs.treeUri(this)

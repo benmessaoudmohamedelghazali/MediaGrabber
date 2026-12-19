@@ -14,7 +14,6 @@ rustlib/.cargo/
 # Private signing & maintainer config (NEVER commit)
 *.jks
 *.keystore
-!app/debug.keystore
 keystore.properties
 support.properties
 

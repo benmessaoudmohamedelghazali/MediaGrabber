@@ -3,7 +3,6 @@ import java.util.Properties
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("kotlin-kapt")
 }
 
 // ---------------------------------------------------------------------------
@@ -38,8 +37,8 @@ android {
         applicationId = "com.mediahub.grabber"
         minSdk = 29            // Android 10+ (MediaStore RELATIVE_PATH/IS_PENDING floor)
         targetSdk = 34
-        versionCode = 81
-        versionName = "5.9.1"
+        versionCode = 85
+        versionName = "5.9.6"
         ndk { abiFilters += listOf("arm64-v8a") }
 
         buildConfigField("String", "SUPPORT_URL", "\"${supportProp("SUPPORT_URL")}\"")
@@ -51,19 +50,6 @@ android {
         val ghRepo = (System.getenv("GITHUB_REPOSITORY") ?: supportProp("GITHUB_REPO")).replace("\"", "\\\"")
         buildConfigField("String", "GITHUB_REPO", "\"$ghRepo\"")
         buildConfigField("String", "LOG_WEBHOOK_URL", "\"${supportProp("LOG_WEBHOOK_URL")}\"")
-    }
-
-    signingConfigs {
-        // Debug: use committed keystore so every CI build has the same signature
-        getByName("debug") {
-            storeFile = rootProject.file("app/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-            enableV1Signing = true
-            enableV2Signing = true
-            enableV3Signing = true
-        }
     }
 
     if (hasReleaseSigning) {
@@ -82,11 +68,9 @@ android {
 
     buildTypes {
         debug {
-            // Same package name as release so updates install without uninstalling
-            // Sign with release key when available so Android accepts the update
-            if (hasReleaseSigning) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            // Keep tester builds isolated from production installs and update flows.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
         }
         release {
             // PR 7: Enable R8 minification and resource shrinking
@@ -155,12 +139,6 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-ui:1.4.1")
     
-    // Room database (PR 3)
-    val roomVersion = "2.6.1"
-    implementation("androidx.room:room-runtime:$roomVersion")
-    implementation("androidx.room:room-ktx:$roomVersion")
-    kapt("androidx.room:room-compiler:$roomVersion")
-
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20260719")
 
@@ -168,11 +146,6 @@ dependencies {
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
     implementation("io.github.junkfood02.youtubedl-android:aria2c:0.18.1")
-}
-
-// kapt configuration (outside dependencies block for Kotlin DSL)
-kapt {
-    correctErrorTypes = true
 }
 
 // Emit the actual resolved component graph for OSV; no plugin/runtime dependency required.

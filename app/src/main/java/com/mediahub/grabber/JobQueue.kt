@@ -2,8 +2,6 @@ package com.mediahub.grabber
 
 import android.content.Context
 import android.util.AtomicFile
-import com.mediahub.grabber.data.MediaGrabberDatabase
-import com.mediahub.grabber.data.repository.JobRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,7 +18,6 @@ object JobQueue {
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private var appContext: Context? = null
-    private var repository: JobRepository? = null
 
     // Structural transitions are atomic and durable before returning. Progress ticks stay memory-only.
     private fun persistTransition() {
@@ -123,15 +120,7 @@ object JobQueue {
                 throw e
             }
         }.onFailure { Diag.add("queue", "Could not save history: ${it.javaClass.simpleName}") }
-        
-        // Also save to Room database
-        repository?.let { repo ->
-            ioScope.launch {
-                runCatching {
-                    repo.upsertAll(_jobs.value)
-                }.onFailure { Diag.add("queue", "Room save failed: ${it.javaClass.simpleName}") }
-            }
-        }
+
     }
 
     private var loaded = false
@@ -139,11 +128,7 @@ object JobQueue {
     @Synchronized fun load(ctx: Context) {
         if (loaded) return
         appContext = ctx.applicationContext
-        
-        // Initialize Room repository
-        val db = MediaGrabberDatabase.getInstance(ctx)
-        repository = JobRepository(db, ctx)
-        
+
         loaded = true
         
         // Load from legacy JSON first (for backward compatibility)
@@ -162,14 +147,6 @@ object JobQueue {
                 if (file.isFile) file.copyTo(File(ctx.filesDir, "history-recovery-${System.currentTimeMillis()}.json"))
             }
         }
-        
-        // Migrate to Room if needed
-        repository?.let { repo ->
-            ioScope.launch {
-                runCatching {
-                    repo.migrateIfNeeded()
-                }.onFailure { Diag.add("queue", "Room migration failed: ${it.javaClass.simpleName}") }
-            }
-        }
+
     }
 }

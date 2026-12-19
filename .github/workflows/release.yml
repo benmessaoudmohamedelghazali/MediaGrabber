@@ -27,6 +27,29 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: aarch64-linux-android
+      - name: Validate release tag and Android version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          gradle = Path("app/build.gradle.kts").read_text(encoding="utf-8")
+          name = re.search(r'versionName = "([^"]+)"', gradle)
+          code = re.search(r'versionCode = ([0-9]+)', gradle)
+          if not name or not code:
+              raise SystemExit("Could not read versionName/versionCode from app/build.gradle.kts")
+          tag = os.environ["RELEASE_TAG"]
+          expected = "v" + name.group(1)
+          if tag != expected:
+              raise SystemExit(f"Release tag {tag!r} does not match Gradle version {expected!r}")
+          version_code = int(code.group(1))
+          if version_code <= 84:
+              raise SystemExit(f"versionCode {version_code} must exceed the previously published test-build code 84")
+          print(f"Validated {tag} with versionCode {version_code}")
+          PY
       - name: Build native Rust core
         run: ./build.sh --rust-only
       # Tests run before secrets are written: DonationTest asserts the
