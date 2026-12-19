@@ -2,6 +2,8 @@ package com.mediahub.grabber
 
 import android.content.Context
 import android.util.AtomicFile
+import com.mediahub.grabber.data.MediaGrabberDatabase
+import com.mediahub.grabber.data.repository.JobRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +20,7 @@ object JobQueue {
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private var appContext: Context? = null
+    private var repository: JobRepository? = null
 
     // Structural transitions are atomic and durable before returning. Progress ticks stay memory-only.
     private fun persistTransition() {
@@ -107,6 +110,7 @@ object JobQueue {
     }
 
     @Synchronized fun save(ctx: Context) {
+        // Save to legacy JSON for backward compatibility during migration
         runCatching {
             val text = JobPersistence.encode(JobPersistence.retained(_jobs.value, Prefs.keepHistory(ctx)))
             val target = AtomicFile(File(ctx.filesDir, "history.json"))
@@ -119,6 +123,15 @@ object JobQueue {
                 throw e
             }
         }.onFailure { Diag.add("queue", "Could not save history: ${it.javaClass.simpleName}") }
+        
+        // Also save to Room database
+        repository?.let { repo ->
+            ioScope.launch {
+                runCatching {
+                    repo.upsertAll(_jobs.value)
+                }.onFailure { Diag.add("queue", "Room save failed: ${it.javaClass.simpleName}") }
+            }
+        }
     }
 
     private var loaded = false
@@ -126,10 +139,17 @@ object JobQueue {
     @Synchronized fun load(ctx: Context) {
         if (loaded) return
         appContext = ctx.applicationContext
+        
+        // Initialize Room repository
+        val db = MediaGrabberDatabase.getInstance(ctx)
+        repository = JobRepository(db, ctx)
+        
         loaded = true
+        
+        // Load from legacy JSON first (for backward compatibility)
         runCatching {
             val f = File(ctx.filesDir, "history.json")
-            if (!f.exists() && !File(f.path + ".bak").exists()) return
+            if (!f.exists() && !File(f.path + ".bak").exists()) return@runCatching
             val restored = JobPersistence.retained(JobPersistence.decode(
                 AtomicFile(f).openRead().bufferedReader(Charsets.UTF_8).use { it.readText() }
             ), Prefs.keepHistory(ctx))
@@ -140,6 +160,15 @@ object JobQueue {
             runCatching {
                 val file = File(ctx.filesDir, "history.json")
                 if (file.isFile) file.copyTo(File(ctx.filesDir, "history-recovery-${System.currentTimeMillis()}.json"))
+            }
+        }
+        
+        // Migrate to Room if needed
+        repository?.let { repo ->
+            ioScope.launch {
+                runCatching {
+                    repo.migrateIfNeeded()
+                }.onFailure { Diag.add("queue", "Room migration failed: ${it.javaClass.simpleName}") }
             }
         }
     }
