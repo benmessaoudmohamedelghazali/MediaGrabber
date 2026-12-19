@@ -30,6 +30,8 @@ object PaletteStyler {
         }
 
         fun visit(view: View) {
+            // Background tint lists are used by XML chips, rows and buttons as well as MaterialButton.
+            view.backgroundTintList = recolor(view.backgroundTintList, accent, accent2)
             when (view) {
                 is TextView -> {
                     val current = view.textColors.defaultColor
