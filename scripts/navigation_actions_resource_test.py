@@ -15,7 +15,7 @@ class NavigationActionsResourcesTest(unittest.TestCase):
             self.assertTrue(keys.issubset(labels));self.assertTrue(all(labels[k] for k in keys))
     def test_retry_is_service_owned_and_checkpointed(self):
         service=(JAVA/'DownloadService.kt').read_text()
-        self.assertIn('ACTION_RETRY ->',service); self.assertIn('JobQueue.retry(',service)
+        self.assertIn('ACTION_RETRY ->',service); self.assertIn('coordinator.retry(',service)
         self.assertLess(service.index('if (job.savePending)'),service.index('Ytdlp.initMedia(this)'))
         self.assertIn('pendingOutputs = produced.map',service)
         self.assertIn('PublicationRecovery.published(previous, path)',service)

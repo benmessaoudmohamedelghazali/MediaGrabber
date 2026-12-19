@@ -42,4 +42,4 @@ class GalleryResourcesTest(unittest.TestCase):
         self.assertIn('minSdk = 29',gradle)
         self.assertIn('"arm64-v8a"',gradle)
         self.assertIn('applicationId = "com.mediahub.grabber"',gradle)
-        self.assertIn('isMinifyEnabled = false',gradle)
+        self.assertIn('isMinifyEnabled = true',gradle)
