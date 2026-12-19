@@ -376,7 +376,9 @@ object Ytdlp {
                 )
             }
         }
-        Diag.add("inspect", "url=$url playlist=$playlist")
+        val sourceHost = runCatching { java.net.URI(url).host?.lowercase(java.util.Locale.ROOT) }.getOrNull()
+            ?.take(120) ?: "unknown"
+        Diag.add("inspect", "source=$sourceHost playlist=$playlist")
 
         pauseWarmUp()      // never let the two fight over the CPU
         // Fast path without QuickJS first; retry with QuickJS only if it returned
