@@ -94,7 +94,7 @@ class WebViewBridgeSecurityTests(unittest.TestCase):
         gradle = GRADLE.read_text(encoding="utf-8")
         self.assertIn('applicationIdSuffix = ".debug"', gradle)
         self.assertIn('versionNameSuffix = "-debug"', gradle)
-        self.assertRegex(gradle, r"versionCode = 86\b")
+        self.assertRegex(gradle, r"versionCode = 87\b")
         self.assertIn('versionName = "6.0.0-alpha.2"', gradle)
         self.assertIn("BuildConfig.DEBUG.toString()", self.bridge)
         release = RELEASE.read_text(encoding="utf-8")
