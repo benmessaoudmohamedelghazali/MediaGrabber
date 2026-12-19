@@ -2,8 +2,8 @@ name: Debug Pre-release APK
 
 on:
   push:
-    tags:
-      - 'debug-v*'
+    branches:
+      - 'debug-pre-release/**'
 
 permissions:
   contents: write
@@ -28,8 +28,9 @@ jobs:
         with:
           targets: aarch64-linux-android
       - name: Validate debug tag and isolated package identity
+        id: validate
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_BRANCH: ${{ github.ref_name }}
         run: |
           python3 - <<'PY'
           import os
@@ -43,14 +44,22 @@ jobs:
           suffix = re.search(r'applicationIdSuffix = "([^"]+)"', gradle)
           if not name or not code or not app_id or not suffix:
               raise SystemExit("Could not read Android version/application ID from Gradle")
-          tag_version = os.environ["RELEASE_TAG"].removeprefix("debug-v")
-          if tag_version != name.group(1):
-              raise SystemExit(f"Debug tag version {tag_version!r} does not match Gradle {name.group(1)!r}")
+          branch = os.environ["RELEASE_BRANCH"]
+          prefix = "debug-pre-release/"
+          if not branch.startswith(prefix):
+              raise SystemExit(f"Expected a {prefix} branch, got {branch!r}")
+          version = branch.removeprefix(prefix)
+          if version != name.group(1):
+              raise SystemExit(f"Debug branch version {version!r} does not match Gradle {name.group(1)!r}")
           if int(code.group(1)) <= 84:
               raise SystemExit(f"versionCode {code.group(1)} must exceed previously published test code 84")
           if app_id.group(1) + suffix.group(1) != "com.mediahub.grabber.debug":
               raise SystemExit("Debug package must remain isolated as com.mediahub.grabber.debug")
-          print(f"Validated {os.environ['RELEASE_TAG']} (versionCode {code.group(1)})")
+          tag = "debug-v" + version
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"version={version}\\n")
+              output.write(f"release_tag={tag}\\n")
+          print(f"Validated {tag} (versionCode {code.group(1)})")
           PY
       - name: Run Rust tests and security scanner tests
         run: |
@@ -76,7 +85,8 @@ jobs:
           "$BT/apksigner" verify --verbose "$APK"
           "$BT/aapt" dump badging "$APK" | grep -F "package: name='com.mediahub.grabber.debug'"
           mkdir -p release-assets
-          cp "$APK" "release-assets/MediaGrabber-${GITHUB_REF_NAME#debug-v}-debug.apk"
+          VERSION="${GITHUB_REF_NAME#debug-pre-release/}"
+          cp "$APK" "release-assets/MediaGrabber-${VERSION}-debug.apk"
       - name: Upload build artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -86,8 +96,9 @@ jobs:
       - name: Publish GitHub pre-release (debug only)
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
-          name: MediaGrabber ${{ github.ref_name }} — Debug Pre-release
-          tag_name: ${{ github.ref_name }}
+          name: MediaGrabber ${{ steps.validate.outputs.version }} — Debug Pre-release
+          tag_name: ${{ steps.validate.outputs.release_tag }}
+          target_commitish: ${{ github.sha }}
           prerelease: true
           make_latest: false
           generate_release_notes: false
