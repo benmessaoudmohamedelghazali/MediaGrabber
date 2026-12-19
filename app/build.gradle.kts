@@ -53,8 +53,12 @@ android {
     }
 
     signingConfigs {
-        // Debug: force v1+v2+v3 signing so every phone accepts the APK
+        // Debug: use committed keystore so every CI build has the same signature
         getByName("debug") {
+            storeFile = rootProject.file("app/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
             enableV1Signing = true
             enableV2Signing = true
             enableV3Signing = true
