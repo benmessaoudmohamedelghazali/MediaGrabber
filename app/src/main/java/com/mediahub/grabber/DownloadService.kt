@@ -409,7 +409,7 @@ class DownloadService : Service() {
                 "$normalized --ca-certificate=${ca.absolutePath}" else normalized
             if (value.isEmpty()) req.addOption(k) else req.addOption(k, value)
         }
-        req.addOption("-f", job.selector)
+        req.addOption("-f", DownloadFormatSelector.forYtDlp(job))
         for ((key, value) in AttemptPolicy.outputArgs(job.kind, job.audioFormat)) {
             if (value.isEmpty()) req.addOption(key) else req.addOption(key, value)
         }
