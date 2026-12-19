@@ -1,6 +1,8 @@
 package com.mediahub.grabber
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DownloadFormatSelectorTest {
@@ -57,5 +59,35 @@ class DownloadFormatSelectorTest {
             kind = Kind.VIDEO, qualityLabel = "Best", selector = "tiktok-mp4")
         assertEquals(preset.selector, DownloadFormatSelector.forYtDlp(preset))
         assertEquals(provider.selector, DownloadFormatSelector.forYtDlp(provider))
+    }
+}
+
+    @Test
+    fun compatibleFallbackKeepsSelectedVideoHeightWithoutReusingItag() {
+        val job = Job(url = "https://www.youtube.com/watch?v=example", title = "Test", uploader = "",
+            thumbnail = null, kind = Kind.VIDEO, qualityLabel = "720p HD",
+            selector = "137+bestaudio[ext=m4a]/137+bestaudio")
+        assertEquals("bv*[height<=720]+ba/b[height<=720]/b", DownloadFormatSelector.compatibleFallback(job))
+    }
+
+    @Test
+    fun compatibleFallbackUsesBestAvailableWhenHeightIsUnknown() {
+        val job = Job(url = "https://www.youtube.com/watch?v=example", title = "Test", uploader = "",
+            thumbnail = null, kind = Kind.VIDEO, qualityLabel = "Best available", selector = "248+bestaudio")
+        assertEquals("bv*+ba/b", DownloadFormatSelector.compatibleFallback(job))
+    }
+
+    @Test
+    fun compatibleAudioFallbackDoesNotReuseStaleAudioItag() {
+        val job = Job(url = "https://www.youtube.com/watch?v=example", title = "Test", uploader = "",
+            thumbnail = null, kind = Kind.AUDIO, qualityLabel = "128k", selector = "140")
+        assertEquals("ba/b", DownloadFormatSelector.compatibleFallback(job))
+    }
+
+    @Test
+    fun requestedFormatErrorIsClassifiedSeparatelyFromTransportFailure() {
+        assertTrue(AttemptPolicy.formatUnavailable("ERROR: Requested format is not available. Use --list-formats"))
+        assertTrue(AttemptPolicy.formatUnavailable("requested format not available"))
+        assertFalse(AttemptPolicy.formatUnavailable("HTTP Error 403: Forbidden"))
     }
 }
