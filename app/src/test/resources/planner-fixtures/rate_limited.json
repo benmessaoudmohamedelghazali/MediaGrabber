@@ -1,0 +1,22 @@
+{
+  "name": "rate_limited",
+  "description": "Download with speed cap",
+  "input": {
+    "kind": "video",
+    "format_id": "",
+    "height": 0,
+    "progressive": false,
+    "playlist": false,
+    "audio_format": "",
+    "ffmpeg": true,
+    "aria2": false,
+    "parallel": 1,
+    "concurrent_fragments": 32,
+    "limit_rate": 5242880,
+    "avoid_throttling": true
+  },
+  "expected": {
+    "merge": true,
+    "has_limit_rate": true
+  }
+}

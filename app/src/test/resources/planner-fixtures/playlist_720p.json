@@ -1,0 +1,22 @@
+{
+  "name": "playlist_720p",
+  "description": "Playlist with 720p height limit and FFmpeg",
+  "input": {
+    "kind": "video",
+    "format_id": "",
+    "height": 720,
+    "progressive": false,
+    "playlist": true,
+    "audio_format": "",
+    "ffmpeg": true,
+    "aria2": false,
+    "parallel": 1,
+    "concurrent_fragments": 32,
+    "avoid_throttling": true
+  },
+  "expected": {
+    "selector_contains": "height<=720",
+    "merge": true,
+    "has_yes_playlist": true
+  }
+}

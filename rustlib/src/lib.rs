@@ -72,6 +72,9 @@ struct PlanIn {
     selector_override: String,
 }
 
+/// Plan schema version — must match Kotlin PLAN_VERSION. Increment on breaking changes.
+const PLAN_VERSION: i32 = 1;
+
 #[derive(Serialize)]
 struct PlanOut {
     selector: String,
@@ -79,6 +82,7 @@ struct PlanOut {
     notes: Vec<String>,
     worker_threads: i32,
     merge: bool,
+    plan_version: i32,
 }
 
 /// Build one `-f` selector.
@@ -150,6 +154,7 @@ fn info_plan(i: &PlanIn) -> PlanOut {
         ],
         worker_threads: 1,
         merge: false,
+        plan_version: PLAN_VERSION,
     }
 }
 
@@ -177,6 +182,7 @@ fn list_plan(i: &PlanIn) -> PlanOut {
         notes: vec!["mode: list".to_string(), "flat playlist".to_string()],
         worker_threads: 1,
         merge: false,
+        plan_version: PLAN_VERSION,
     }
 }
 
@@ -312,6 +318,7 @@ fn plan(i: &PlanIn) -> PlanOut {
         notes,
         worker_threads,
         merge: merge && ffmpeg,
+        plan_version: PLAN_VERSION,
     }
 }
 
@@ -483,4 +490,67 @@ mod performance_regression {
         assert!(serde_json::from_str::<serde_json::Value>(&input).is_err());
     }
 
+    // PR 2: Golden fixture parity tests — same fixtures as Kotlin JVM tests
+    fn load_fixtures() -> Vec<(String, serde_json::Value)> {
+        let dir = std::path::Path::new("../app/src/test/resources/planner-fixtures");
+        if !dir.exists() { return vec![]; }
+        let mut fixtures = Vec::new();
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().map_or(false, |e| e == "json") {
+                let name = path.file_stem().unwrap().to_string_lossy().to_string();
+                let content: serde_json::Value = serde_json::from_str(
+                    &std::fs::read_to_string(&path).unwrap()
+                ).unwrap();
+                fixtures.push((name, content));
+            }
+        }
+        fixtures
+    }
+
+    #[test]
+    fn plan_version_is_consistent() {
+        assert_eq!(PLAN_VERSION, 1, "PLAN_VERSION must match Kotlin PLAN_VERSION");
+    }
+
+    #[test]
+    fn golden_fixtures_selector_parity() {
+        let fixtures = load_fixtures();
+        assert!(!fixtures.is_empty(), "No fixtures found");
+        for (name, fixture) in &fixtures {
+            let input_val = &fixture["input"];
+            let expected = &fixture["expected"];
+            let input: PlanIn = serde_json::from_value(input_val.clone()).unwrap();
+            let result = plan(&input);
+
+            // Verify plan_version
+            assert_eq!(result.plan_version, PLAN_VERSION, "plan_version mismatch in {name}");
+
+            // Verify selector
+            if let Some(sel) = expected.get("selector").and_then(|v| v.as_str()) {
+                assert_eq!(result.selector, sel, "Selector mismatch in {name}");
+            }
+            if let Some(contains) = expected.get("selector_contains").and_then(|v| v.as_str()) {
+                assert!(result.selector.contains(contains),
+                    "Selector should contain '{contains}' in {name}, got: {}", result.selector);
+            }
+
+            // Verify merge
+            if let Some(merge) = expected.get("merge").and_then(|v| v.as_bool()) {
+                assert_eq!(result.merge, merge, "Merge mismatch in {name}");
+            }
+
+            // Verify downloader args
+            if expected.get("has_downloader_args").and_then(|v| v.as_bool()).unwrap_or(false) {
+                let has = result.args.iter().any(|a| a[0] == "--downloader");
+                assert!(has, "Expected --downloader in {name}");
+            }
+
+            // Verify max-downloads
+            if expected.get("has_max_downloads").and_then(|v| v.as_bool()).unwrap_or(false) {
+                let has = result.args.iter().any(|a| a[0] == "--max-downloads");
+                assert!(has, "Expected --max-downloads in {name}");
+            }
+        }
+    }
 }

@@ -19,13 +19,17 @@ object Native {
     external fun coreVersion(): String
     external fun parseBatchFile(content: String, fileName: String): String
 
+    /** Plan schema version — must match Rust PLAN_VERSION. Increment on breaking changes. */
+    const val PLAN_VERSION = 1
+
     data class Plan(
         val selector: String,
         val args: List<Pair<String, String>>,
         val notes: List<String>,
         val merge: Boolean,
         val workerThreads: Int,
-        val native: Boolean
+        val native: Boolean,
+        val planVersion: Int = PLAN_VERSION
     )
 
     fun isNative() = loaded

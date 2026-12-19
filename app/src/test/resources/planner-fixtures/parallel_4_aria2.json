@@ -1,0 +1,25 @@
+{
+  "name": "parallel_4_aria2",
+  "description": "4 parallel downloads with aria2c",
+  "input": {
+    "kind": "video",
+    "format_id": "",
+    "height": 0,
+    "progressive": false,
+    "playlist": false,
+    "audio_format": "",
+    "ffmpeg": true,
+    "aria2": true,
+    "parallel": 4,
+    "concurrent_fragments": 32,
+    "aria2_path": "/data/local/tmp/aria2c",
+    "concurrent_downloads": 4,
+    "avoid_throttling": true
+  },
+  "expected": {
+    "merge": true,
+    "has_downloader_args": true,
+    "has_max_downloads": true,
+    "aria_connections": 10
+  }
+}

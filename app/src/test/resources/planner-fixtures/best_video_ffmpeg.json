@@ -1,0 +1,22 @@
+{
+  "name": "best_video_ffmpeg",
+  "description": "Best video with FFmpeg merge available",
+  "input": {
+    "kind": "video",
+    "format_id": "",
+    "height": 0,
+    "progressive": false,
+    "playlist": false,
+    "audio_format": "",
+    "ffmpeg": true,
+    "aria2": true,
+    "parallel": 1,
+    "concurrent_fragments": 32,
+    "avoid_throttling": true
+  },
+  "expected": {
+    "selector": "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best",
+    "merge": true,
+    "has_downloader_args": true
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "audio_mp3",
+  "description": "Audio extraction to MP3 with FFmpeg",
+  "input": {
+    "kind": "audio",
+    "format_id": "",
+    "height": 0,
+    "progressive": false,
+    "playlist": false,
+    "audio_format": "mp3",
+    "ffmpeg": true,
+    "aria2": false,
+    "parallel": 1,
+    "concurrent_fragments": 32,
+    "avoid_throttling": true
+  },
+  "expected": {
+    "selector": "bestaudio/best",
+    "merge": false,
+    "has_audio_format_mp3": true
+  }
+}

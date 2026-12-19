@@ -1,0 +1,21 @@
+{
+  "name": "progressive_no_ffmpeg",
+  "description": "Progressive video without FFmpeg (single stream)",
+  "input": {
+    "kind": "video",
+    "format_id": "18",
+    "height": 0,
+    "progressive": true,
+    "playlist": false,
+    "audio_format": "",
+    "ffmpeg": false,
+    "aria2": false,
+    "parallel": 1,
+    "concurrent_fragments": 32,
+    "avoid_throttling": true
+  },
+  "expected": {
+    "selector": "18/best",
+    "merge": false
+  }
+}
