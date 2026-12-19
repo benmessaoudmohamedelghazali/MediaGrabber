@@ -276,16 +276,7 @@ class MainActivity : AppCompatActivity() {
         // The glass pill slides to the destination tab on every switch, both directions.
         // Reduced-motion jumps it (state change kept, movement dropped).
         moveNavIndicator(navSwap[index], animate = changed && LiquidGlass.motionAllowed(b.bottomGlassNav))
-        val tabs = listOf(b.navGrab, b.navBrowse, b.navGallery, b.navDownloads)
-        val activeVisual = navSwap[index]
-        tabs.forEachIndexed { i, tv ->
-            val on = i == activeVisual
-            tv.isSelected = on
-            tv.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(getColor(if (on) R.color.accent else R.color.muted))
-            // All tab backgrounds are transparent: the sliding indicator (navIndicator) carries the
-            // single active pill, so it stays visible over the glass bar while it slides.
-            tv.setTextColor(getColor(if (on) R.color.text else R.color.muted))
-        }
+        applyNavAccent(AppColors.currentAccent(), AppColors.currentAccent2())
         b.brand.text = getString(
             when (index) {
                 1 -> R.string.nav_browse
