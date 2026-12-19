@@ -27,7 +27,7 @@ class WebViewBridgeSecurityTests(unittest.TestCase):
         renderer = self.html[start:end]
         for field in ("title", "format", "source", "quality", "id", "path", "size"):
             self.assertIn(f"escapeHtml(j.{field})", renderer)
-        self.assertNotRegex(renderer, r"onclick\\s*=")
+        self.assertNotRegex(renderer, r"onclick\s*=")
         self.assertIn("data-job-action=", renderer)
         self.assertIn("addEventListener('click'", self.html)
 
@@ -62,7 +62,7 @@ class WebViewBridgeSecurityTests(unittest.TestCase):
         gradle = GRADLE.read_text(encoding="utf-8")
         self.assertIn('applicationIdSuffix = ".debug"', gradle)
         self.assertIn('versionNameSuffix = "-debug"', gradle)
-        self.assertRegex(gradle, r"versionCode = 85\\b")
+        self.assertRegex(gradle, r"versionCode = 85\b")
         self.assertIn('versionName = "5.9.6"', gradle)
         self.assertIn("BuildConfig.DEBUG.toString()", self.bridge)
         release = RELEASE.read_text(encoding="utf-8")
