@@ -167,7 +167,7 @@ object PhotoPosts {
             com.mediahub.grabber.Diag.add("photo", "guest form: LSD token not found in HTML (${html.length} bytes)")
             return null
         }
-        com.mediahub.grabber.Diag.add("photo", "guest form: code=$code mediaId=$mediaId lsd=$token")
+        com.mediahub.grabber.Diag.add("photo", "guest form: public guest token acquired; request prepared")
         val params = linkedMapOf(
             "lsd" to token, "fb_api_caller_class" to "RelayModern",
             "fb_api_req_friendly_name" to "PolarisLoggedOutDesktopWWWPostRootContentQuery",
