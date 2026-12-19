@@ -287,7 +287,6 @@ class SettingsActivity : AppCompatActivity() {
         b.themeValue.setTextColor(accent2)
         b.settingsSearch.setHintTextColor(accent2)
         b.searchToggle.imageTintList = android.content.res.ColorStateList.valueOf(accent2)
-        b.searchGradientRing.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         for (index in 0 until b.settingsCategories.childCount) {
             (b.settingsCategories.getChildAt(index) as? TextView)?.setTextColor(accent)
         }
