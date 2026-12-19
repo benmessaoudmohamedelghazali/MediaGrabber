@@ -431,39 +431,39 @@ class WebHomeActivity : AppCompatActivity() {
             }
             startService(intent)
         }
-    }
 
-    @JavascriptInterface
-    fun getAppVersion(): String = "${BuildConfig.VERSION_NAME} (vc${BuildConfig.VERSION_CODE})"
-
-    @JavascriptInterface
-    fun isDebugBuild(): String = BuildConfig.DEBUG.toString()
-
-    @JavascriptInterface
-    fun runDeveloperDiagnostics() {
-        if (!BuildConfig.DEBUG) return
-        ioScope.launch {
-            val report = runCatching { DeveloperDiagnostics.run(applicationContext) }
-                .getOrElse { "Developer self-check failed: ${DiagnosticRedaction.redact(it.message ?: it.javaClass.simpleName)}" }
-            withContext(Dispatchers.Main) {
-                if (isFinishing || isDestroyed) return@withContext
-                val body = TextView(this@WebHomeActivity).apply {
-                    text = report
-                    textSize = 12f
-                    setTextIsSelectable(true)
-                    setPadding(24, 16, 24, 16)
-                }
-                val scroll = ScrollView(this@WebHomeActivity).apply { addView(body) }
-                AlertDialog.Builder(this@WebHomeActivity)
-                    .setTitle("Developer self-checks")
-                    .setView(scroll)
-                    .setNeutralButton("Copy report") { _, _ ->
-                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("MediaGrabber diagnostics", report))
-                        Toast.makeText(this@WebHomeActivity, "Report copied", Toast.LENGTH_SHORT).show()
+        @JavascriptInterface
+        fun getAppVersion(): String = "${BuildConfig.VERSION_NAME} (vc${BuildConfig.VERSION_CODE})"
+    
+        @JavascriptInterface
+        fun isDebugBuild(): String = BuildConfig.DEBUG.toString()
+    
+        @JavascriptInterface
+        fun runDeveloperDiagnostics() {
+            if (!BuildConfig.DEBUG) return
+            ioScope.launch {
+                val report = runCatching { DeveloperDiagnostics.run(applicationContext) }
+                    .getOrElse { "Developer self-check failed: ${DiagnosticRedaction.redact(it.message ?: it.javaClass.simpleName)}" }
+                withContext(Dispatchers.Main) {
+                    if (isFinishing || isDestroyed) return@withContext
+                    val body = TextView(this@WebHomeActivity).apply {
+                        text = report
+                        textSize = 12f
+                        setTextIsSelectable(true)
+                        setPadding(24, 16, 24, 16)
                     }
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show()
+                    val scroll = ScrollView(this@WebHomeActivity).apply { addView(body) }
+                    AlertDialog.Builder(this@WebHomeActivity)
+                        .setTitle("Developer self-checks")
+                        .setView(scroll)
+                        .setNeutralButton("Copy report") { _, _ ->
+                            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("MediaGrabber diagnostics", report))
+                            Toast.makeText(this@WebHomeActivity, "Report copied", Toast.LENGTH_SHORT).show()
+                        }
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
             }
         }
     }
