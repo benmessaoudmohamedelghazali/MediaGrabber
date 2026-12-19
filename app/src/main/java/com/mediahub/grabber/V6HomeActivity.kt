@@ -256,6 +256,7 @@ class V6HomeActivity : AppCompatActivity() {
         communityBody.addView(communityButtons, lp(-1, dp(44), 12))
         communityCard.addView(communityBody)
         pageContent.addView(communityCard, lp(-1, -2, 24))
+        renderQueueSummary(JobQueue.jobs.value)
     }
 
     private fun featureCard(symbol: String, label: String): MaterialCardView = card(R.color.surface).apply {
