@@ -84,13 +84,12 @@ class AccentApplication(unittest.TestCase):
         src = SETTINGS.read_text()
         click = src[src.index("PalettePrefs.setSelected"):][:600]
         self.assertIn(
-            "recreate()", click,
-            "selecting an accent must rebuild the screen, or nothing visibly changes",
-        )
-        self.assertIn(
             "AppColors.init", click,
-            "selecting an accent must apply the palette to the process, not just persist it",
+            "the selected palette must be applied immediately, not just persisted",
         )
+        self.assertIn("buildPaletteSwatches()", click)
+        self.assertIn("applyPaletteColors(AppColors.currentAccent(), AppColors.currentAccent2())", click,
+            "the settings screen must update its visible accents without an activity restart")
 
 
 if __name__ == "__main__":
