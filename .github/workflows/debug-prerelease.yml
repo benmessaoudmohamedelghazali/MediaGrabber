@@ -81,7 +81,7 @@ jobs:
         run: |
           if [ -n "$SUPPORT_PROPERTIES" ]; then
             umask 077
-            printf '%s\\n' "$SUPPORT_PROPERTIES" > support.properties
+            printf '%s\n' "$SUPPORT_PROPERTIES" > support.properties
           else
             echo "::notice::SUPPORT_PROPERTIES is not configured; optional support and report integrations will be disabled."
           fi
