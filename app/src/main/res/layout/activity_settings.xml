@@ -73,17 +73,17 @@
             android:layout_height="wrap_content"
             android:text="@string/settings_intro"
             android:textColor="@color/text"
-            android:textSize="25sp"
+            android:textSize="23sp"
             android:textStyle="bold"
-            android:visibility="gone" />
+            android:layout_marginBottom="3dp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/settings_subtitle"
             android:textColor="@color/muted"
-            android:textSize="13sp"
-            android:visibility="gone" />
+            android:textSize="12sp"
+            android:layout_marginBottom="4dp" />
 
         <!-- Glassmorphism search bar with an animated gradient ring on the icon -->
         <LinearLayout
@@ -161,7 +161,7 @@
         android:id="@+id/settingsScroll"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -182,7 +182,7 @@
                 android:layout_marginBottom="10dp"
                 android:text="@string/appearance_heading"
                 android:textColor="@color/text"
-                android:textSize="20sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <LinearLayout
@@ -213,10 +213,13 @@
                     android:orientation="horizontal">
 
                     <ImageView
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
-                        android:layout_marginEnd="@dimen/s2"
-                        android:contentDescription="@string/theme_title"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_icon_tile"
+        android:padding="9dp"
+                        android:scaleType="centerInside"
+        android:contentDescription="@string/theme_title"
                         android:src="@drawable/ic_theme"
                         app:tint="@color/accent2" />
 
@@ -296,11 +299,14 @@
                     android:orientation="horizontal">
 
                     <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:layout_marginEnd="14dp"
-                        android:contentDescription="@string/palette_title"
-                        android:src="@drawable/ic_spark" />
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_icon_tile"
+        android:padding="9dp"
+                        android:scaleType="centerInside"
+        android:contentDescription="@string/palette_title"
+                        android:src="@drawable/ic_spark" app:tint="@color/accent2" />
 
                     <TextView
                         android:layout_width="0dp"
@@ -348,11 +354,14 @@
                 android:padding="@dimen/s2">
 
                 <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginEnd="14dp"
-                    android:contentDescription="@string/motion_title"
-                    android:src="@drawable/ic_motion" />
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_icon_tile"
+        android:padding="9dp"
+                    android:scaleType="centerInside"
+        android:contentDescription="@string/motion_title"
+                    android:src="@drawable/ic_motion" app:tint="@color/accent2" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -402,11 +411,14 @@
                 android:padding="@dimen/s2">
 
                 <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginEnd="14dp"
-                    android:contentDescription="@string/settings_language"
-                    android:src="@drawable/ic_language" />
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_icon_tile"
+        android:padding="9dp"
+                    android:scaleType="centerInside"
+        android:contentDescription="@string/settings_language"
+                    android:src="@drawable/ic_language" app:tint="@color/accent2" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -454,11 +466,14 @@
                     android:orientation="horizontal">
 
                     <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:layout_marginEnd="14dp"
-                        android:contentDescription="@string/transfer_title"
-                        android:src="@drawable/ic_engine" />
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_icon_tile"
+        android:padding="9dp"
+                        android:scaleType="centerInside"
+        android:contentDescription="@string/transfer_title"
+                        android:src="@drawable/ic_engine" app:tint="@color/accent2" />
 
                     <TextView
                         android:layout_width="0dp"
@@ -483,10 +498,10 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="10dp"
                 android:text="@string/settings_downloads"
                 android:textColor="@color/text"
-                android:textSize="18sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <!-- Download folder -->
@@ -505,11 +520,14 @@
                     android:orientation="horizontal">
 
                     <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:layout_marginEnd="14dp"
-                        android:contentDescription="@string/settings_downloads"
-                        android:src="@drawable/ic_folder" />
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_icon_tile"
+        android:padding="9dp"
+                        android:scaleType="centerInside"
+        android:contentDescription="@string/settings_downloads"
+                        android:src="@drawable/ic_folder" app:tint="@color/accent2" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -555,23 +573,48 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
-                android:layout_marginTop="24dp"
-                android:layout_marginBottom="8dp"
+                android:layout_marginTop="22dp"
+                android:layout_marginBottom="10dp"
                 android:text="@string/settings_download_behavior"
                 android:textColor="@color/text"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
-            <!-- Toggle rows use an animated SwitchMaterial with color-state switching -->
-            <include
-                android:id="@+id/rowAsk"
-                layout="@layout/item_toggle" />
-            <include
-                android:id="@+id/rowClip"
-                layout="@layout/item_toggle" />
-            <include
-                android:id="@+id/rowHistory"
-                layout="@layout/item_toggle" />
+            <!-- One grouped surface keeps related download-behavior controls visually together. -->
+            <LinearLayout
+                android:id="@+id/behaviorGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_glass_card"
+                android:orientation="vertical"
+                android:padding="6dp">
+
+                <include
+                    android:id="@+id/rowAsk"
+                    layout="@layout/item_toggle" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="14dp"
+                    android:background="@color/divider" />
+
+                <include
+                    android:id="@+id/rowClip"
+                    layout="@layout/item_toggle" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="14dp"
+                    android:background="@color/divider" />
+
+                <include
+                    android:id="@+id/rowHistory"
+                    layout="@layout/item_toggle" />
+            </LinearLayout>
 
             <!-- Parallel downloads -->
             <LinearLayout
@@ -590,11 +633,14 @@
                     android:orientation="horizontal">
 
                     <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:layout_marginEnd="14dp"
-                        android:contentDescription="Downloads"
-                        android:src="@drawable/ic_downloads" />
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_icon_tile"
+        android:padding="9dp"
+                        android:scaleType="centerInside"
+        android:contentDescription="Downloads"
+                        android:src="@drawable/ic_downloads" app:tint="@color/accent2" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -626,38 +672,79 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
-                android:layout_marginTop="20dp"
-                android:layout_marginBottom="8dp"
+                android:layout_marginTop="22dp"
+                android:layout_marginBottom="10dp"
                 android:text="@string/settings_media_options"
                 android:textColor="@color/text"
-                android:textSize="18sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
-            <include
-                android:id="@+id/rowMp3"
-                layout="@layout/item_toggle" />
-            <include
-                android:id="@+id/rowWifiOnly"
-                layout="@layout/item_toggle" />
-            <include
-                android:id="@+id/rowEmbedSubs"
-                layout="@layout/item_toggle" />
-            <include
-                android:id="@+id/rowEmbedThumb"
-                layout="@layout/item_toggle" />
-            <include
-                android:id="@+id/rowSponsorBlock"
-                layout="@layout/item_toggle" />
+            <LinearLayout
+                android:id="@+id/mediaOptionsGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_glass_card"
+                android:orientation="vertical"
+                android:padding="6dp">
+
+                <include
+                    android:id="@+id/rowMp3"
+                    layout="@layout/item_toggle" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="14dp"
+                    android:background="@color/divider" />
+
+                <include
+                    android:id="@+id/rowWifiOnly"
+                    layout="@layout/item_toggle" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="14dp"
+                    android:background="@color/divider" />
+
+                <include
+                    android:id="@+id/rowEmbedSubs"
+                    layout="@layout/item_toggle" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="14dp"
+                    android:background="@color/divider" />
+
+                <include
+                    android:id="@+id/rowEmbedThumb"
+                    layout="@layout/item_toggle" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="14dp"
+                    android:background="@color/divider" />
+
+                <include
+                    android:id="@+id/rowSponsorBlock"
+                    layout="@layout/item_toggle" />
+            </LinearLayout>
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
-                android:layout_marginTop="24dp"
-                android:layout_marginBottom="8dp"
+                android:layout_marginTop="22dp"
+                android:layout_marginBottom="10dp"
                 android:text="@string/settings_support"
                 android:textColor="@color/text"
-                android:textSize="18sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <!-- Donation card -->
@@ -676,11 +763,14 @@
                     android:orientation="horizontal">
 
                     <ImageView
-                        android:layout_width="26dp"
-                        android:layout_height="26dp"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
                         android:layout_marginEnd="12dp"
-                        android:contentDescription="@string/donate_title"
-                        android:src="@drawable/ic_heart" />
+        android:background="@drawable/bg_icon_tile"
+        android:padding="9dp"
+                        android:scaleType="centerInside"
+        android:contentDescription="@string/donate_title"
+                        android:src="@drawable/ic_heart" app:tint="@color/accent2" />
 
                     <TextView
                         android:id="@+id/donateTitle"
@@ -968,11 +1058,14 @@
                 android:padding="16dp">
 
                 <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginEnd="14dp"
-                    android:contentDescription="@string/pref_engine_mode"
-                    android:src="@drawable/ic_engine" />
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_icon_tile"
+        android:padding="9dp"
+                    android:scaleType="centerInside"
+        android:contentDescription="@string/pref_engine_mode"
+                    android:src="@drawable/ic_engine" app:tint="@color/accent2" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -1021,11 +1114,14 @@
                     android:orientation="horizontal">
 
                     <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:layout_marginEnd="14dp"
-                        android:contentDescription="Speed test"
-                        android:src="@drawable/ic_gauge" />
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_icon_tile"
+        android:padding="9dp"
+                        android:scaleType="centerInside"
+        android:contentDescription="Speed test"
+                        android:src="@drawable/ic_gauge" app:tint="@color/accent2" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -1062,11 +1158,14 @@
                     android:orientation="horizontal">
 
                     <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:layout_marginEnd="14dp"
-                        android:contentDescription="Cache"
-                        android:src="@drawable/ic_cache" />
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_icon_tile"
+        android:padding="9dp"
+                        android:scaleType="centerInside"
+        android:contentDescription="Cache"
+                        android:src="@drawable/ic_cache" app:tint="@color/accent2" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -1102,11 +1201,14 @@
                     android:orientation="horizontal">
 
                     <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:layout_marginEnd="14dp"
-                        android:contentDescription="Engine"
-                        android:src="@drawable/ic_engine" />
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_icon_tile"
+        android:padding="9dp"
+                        android:scaleType="centerInside"
+        android:contentDescription="Engine"
+                        android:src="@drawable/ic_engine" app:tint="@color/accent2" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -1137,11 +1239,14 @@
                 android:padding="16dp">
 
                 <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginEnd="14dp"
-                    android:contentDescription="@string/pref_push_logs"
-                    android:src="@drawable/ic_log" />
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_icon_tile"
+        android:padding="9dp"
+                    android:scaleType="centerInside"
+        android:contentDescription="@string/pref_push_logs"
+                    android:src="@drawable/ic_log" app:tint="@color/accent2" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -1186,11 +1291,14 @@
                 android:padding="16dp">
 
                 <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginEnd="14dp"
-                    android:contentDescription="@string/pref_check_updates"
-                    android:src="@drawable/ic_update" />
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_icon_tile"
+        android:padding="9dp"
+                    android:scaleType="centerInside"
+        android:contentDescription="@string/pref_check_updates"
+                    android:src="@drawable/ic_update" app:tint="@color/accent2" />
 
                 <LinearLayout
                     android:layout_width="0dp"
