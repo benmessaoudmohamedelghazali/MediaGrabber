@@ -26,12 +26,12 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden" />
 
-        <!-- Native v6 home screen: launcher, share target, and supported media links. -->
+        <!-- Main XML shell remains the single entry point for every primary destination. -->
         <activity
-            android:name=".V6HomeActivity"
+            android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|keyboardHidden"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -79,18 +79,10 @@
             </intent-filter>
         </activity>
 
-        <!-- Retained for migration fallback; no longer the app entry point. -->
         <activity
             android:name=".WebHomeActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".MainActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden"
-            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize" />
 
         <!-- One-tap start screen opened from a "link copied" notification -->
