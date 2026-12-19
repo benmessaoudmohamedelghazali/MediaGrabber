@@ -108,7 +108,6 @@ android {
     buildFeatures {
         viewBinding = true
         buildConfig = true
-        dataBinding = true  // Required for Room kapt
     }
 
     packaging {
