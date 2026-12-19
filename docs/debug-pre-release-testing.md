@@ -1,46 +1,68 @@
-# MediaGrabber 5.9.6 debug pre-release — tester guide
+# MediaGrabber 6.0.0-alpha.1 — preview tester guide
 
-This branch prepares version **5.9.6 (versionCode 85)**. Debug builds are isolated as **`com.mediahub.grabber.debug`** and show the **MediaGrabber Dev** label. They are not production upgrades and use the machine/CI-local Android debug signing identity.
+This is an early v6 preview build (**versionCode 86**). It introduces the new native home and download-queue experience while reusing the existing extraction engine and established media screens.
 
-## Obtain the build
+The preview package is **`com.mediahub.grabber.debug`**. It is separate from the production package and is intended for side-by-side testing, not as a production update.
 
-The audit is delivered as a draft pull request. Download the CI artifact named **`MediaGrabber-debug-pre-release-apk`** from the PR's successful **Android & Rust CI** run. Do not install an old APK from a prior stable/test release and assume it contains these changes.
+## Get the APK
+
+Download **`MediaGrabber-6.0.0-alpha.1-debug.apk`** from the GitHub pre-release named **MediaGrabber 6.0.0-alpha.1 — Debug Pre-release**, or download the `MediaGrabber-debug-pre-release-apk` artifact from its successful Actions run.
 
 ## Install safely
 
-1. Download and extract the workflow artifact ZIP.
-2. Install the APK on an ARM64 Android 10+ device.
-3. Keep the production MediaGrabber app installed. The `.debug` application ID permits side-by-side installation.
-4. Open **Settings → About → Developer self-checks** and run the checks.
-5. Use **Copy report** to copy the diagnostic output when reporting a failure.
+1. Download the APK to your Android device.
+2. Allow installation from your browser or file manager when Android asks.
+3. Install without uninstalling the production MediaGrabber app. The preview uses the separate `.debug` application ID.
+4. Launch **Media Grabber** and verify that the Home and Queue tabs open.
 
-The debug build has a different application ID and is not intended to update or replace `com.mediahub.grabber`.
+Removing the preview app later will not remove the production app. Do not use this alpha for your only copy of important media or download history.
 
-## Focused test checklist
+## What to test
 
-- Paste a supported HTTP(S) link and verify the actual native quality picker opens.
-- Select video qualities and verify the selected format is used.
-- Select original audio and MP3 conversion; verify the resulting output type.
-- Test a public photo post and a playlist/collection.
-- Start a download, pause it, resume it, cancel it, and inspect the queue after app/process restart.
-- Open, share and delete a completed item from Gallery/Downloads; verify other device files cannot be selected through the WebView bridge.
-- Use a metadata title containing characters such as `< > " ' &` and verify it appears as plain text.
-- Change the destination folder with the Storage Access Framework and verify saved media remains visible/openable.
-- Confirm Settings/About shows the version from the built APK and the diagnostics action is present only in debug builds.
+### Native home and link intake
+- Paste a valid HTTP(S) media link and tap **Find media**.
+- Share a supported link from another app into Media Grabber.
+- Use Android **Open with** for a supported media link.
+- Check that the metadata preview leads into the existing format picker, rather than immediately queuing a made-up format.
+- Try a normal single video, an audio source, a public photo post, and a playlist/collection where available.
 
-## Report failures
+### Download queue
+- Queue a download and confirm that it appears in Queue.
+- Check progress, status and speed while it is running.
+- Pause and resume a running download.
+- Cancel a queued or active download.
+- Retry a failed job and remove finished history.
+- Navigate Home → Queue → Home and confirm the summary stays current.
 
-Include:
-- exact Android version/API level and device ABI;
-- app version shown in Settings;
-- the copied self-check report;
-- exact steps to reproduce and expected/actual result;
-- whether the test used a standard MediaStore destination or a custom SAF folder.
+### Existing media screens
+- Open Library and verify that saved media is visible.
+- Open Settings and confirm theme, destination and existing preferences still work.
+- Verify a completed download can be opened or shared from the existing media screens.
+- Test a custom Storage Access Framework destination only with files you can safely replace or delete.
 
-Remove private URLs, account credentials, tokens and personal media links before sharing logs. The self-check report identifies checks that it does not run; a green self-check is not equivalent to a full device acceptance test.
+### Community and bug reports
+- Open the Telegram community link.
+- Use **Report a bug** and read the consent text carefully.
+- A diagnostic report is sent only after you explicitly confirm. The report path uses the current redaction routine; do not attach private URLs, cookies, account credentials or personal media links in a public issue.
 
-## Known limitations of this pre-release
+The preview workflow reads optional support/report configuration from the repository's `SUPPORT_PROPERTIES` Actions secret. If that secret is not configured for the workflow, optional integrations will remain disabled in the build.
 
-- The diagnostics do not perform real internet extraction or downloads, codec conversions, MediaStore/SAF publishing, installer upgrades, notification delivery, or process-death UI testing.
-- Provider availability and site extraction behaviour can change independently of the app.
-- The pre-release is for testing only and must not be treated as a stable signed production update.
+## How to report a problem
+
+Please include:
+- preview version shown in Settings;
+- Android version/API level and device model;
+- exact steps to reproduce;
+- expected result and what happened instead;
+- whether the issue happened on Home, Queue, format selection, download, Library or Settings.
+
+Never include passwords, cookies, Telegram bot tokens, payment secrets, signing keys, or private media URLs in a report.
+
+## Current alpha limitations
+
+- This milestone replaces the launcher/home and adds the first native queue surface; the format picker, playlist screen, gallery, settings and browser still reuse existing implementations.
+- The full v6 package/module migration and encrypted credential vault are not complete.
+- Telegram community access and the existing consent-based report relay are present; a dedicated Telegram bot/backend workflow is still being completed.
+- This is an early preview. Site availability and extraction behaviour depend on the source platforms, and real-device testing is still required before a stable release.
+
+Please report regressions rather than assuming that a feature is ready for production use.
