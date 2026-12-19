@@ -328,15 +328,26 @@ object Ytdlp {
                 return@withContext fastYt
             }
         } else if (!playlist) {
-            val photos = com.mediahub.grabber.engine.PhotoPosts.extract(url, minOf(5_000L, request.remainingMs()), cancelled = { request.cancelled })
+            val isInstagram = com.mediahub.grabber.engine.FastMetaProbe.detectPlatform(url) ==
+                com.mediahub.grabber.engine.FastMetaProbe.Platform.INSTAGRAM
+            // Instagram video pages often return the page shell quickly but make a full format
+            // listing very slow. Keep initial link intake bounded; resolve the chosen preset when
+            // the user starts the download rather than blocking the quality picker for 20+ seconds.
+            val photoBudget = if (isInstagram) 2_800L else 5_000L
+            val photos = com.mediahub.grabber.engine.PhotoPosts.extract(
+                url, minOf(photoBudget, request.remainingMs()), cancelled = { request.cancelled }
+            )
             if (photos != null && !photos.hasVideo) {
                 val photoInfo = MediaInfo.quick(photos.title, "Web", photos.photos.firstOrNull()?.url,
                     emptyList(), emptyList(), photos.rows())
                 InfoCache.putNative(url, photoInfo)
                 return@withContext photoInfo
             }
+            val socialBudget = if (isInstagram) 3_500L else 5_000L
             val fastSocial = Diag.timed("native-social") {
-                com.mediahub.grabber.engine.SocialExtractors.extract(url, minOf(5_000L, request.remainingMs())) { request.cancelled }
+                com.mediahub.grabber.engine.SocialExtractors.extract(
+                    url, minOf(socialBudget, request.remainingMs())
+                ) { request.cancelled }
             }
             if (fastSocial != null && fastSocial.hasFormats) {
                 Diag.add("inspect", "native-social ok: ${fastSocial.videos.size}v/${fastSocial.audios.size}a")
@@ -351,6 +362,18 @@ object Ytdlp {
                     GENERIC_VIDEO_PRESETS, emptyList(), photos.rows())
                 InfoCache.putNative(url, combined)
                 return@withContext combined
+            }
+            if (isInstagram) {
+                val presets = quickInfo(url)
+                Diag.add("inspect", "instagram native miss; returning fast presets instead of waiting for a full format crawl")
+                return@withContext MediaInfo.quick(
+                    title = fastSocial?.title ?: presets.title,
+                    uploader = fastSocial?.uploader ?: presets.uploader,
+                    thumbnail = fastSocial?.thumbnail ?: presets.thumbnail,
+                    videos = fastSocial?.videos?.takeIf { it.isNotEmpty() } ?: presets.videos,
+                    audios = fastSocial?.audios?.takeIf { it.isNotEmpty() } ?: presets.audios,
+                    images = photos?.rows().orEmpty()
+                )
             }
         }
         Diag.add("inspect", "url=$url playlist=$playlist")
