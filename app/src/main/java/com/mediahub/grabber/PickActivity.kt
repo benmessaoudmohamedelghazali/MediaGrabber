@@ -32,6 +32,9 @@ class PickActivity : AppCompatActivity() {
     private var probeJob: Job? = null
     private var toMp3 = false
     private var metadataRequest = MetadataRequest()
+    private var photoJob: Job? = null
+    private var photoFetchStarted = false
+    private var accentListener: ((Int, Int) -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +42,10 @@ class PickActivity : AppCompatActivity() {
         setContentView(b.root)
 
         LiquidGlass.enableEdgeToEdge(this, b.rootContainer)
+        accentListener = AppColors.register { accent, accent2 ->
+            PaletteStyler.apply(b.root, this@PickActivity, accent, accent2)
+            applyTabPalette()
+        }
         LiquidGlass.attachPressSpring(b.back, b.tabVideo, b.tabAudio, b.tabPhoto, b.mp3Row, b.btnDownload, b.refineCancel)
         // No RenderEffect here: `thumbBox` holds the poster preview and `tabs` holds
         // the Video/Audio/Photos labels, so blurring either would smear content the
@@ -205,10 +212,7 @@ class PickActivity : AppCompatActivity() {
     private fun switchTab(kind: Kind) {
         val preserve = tab == kind
         tab = kind
-        listOf(b.tabVideo to Kind.VIDEO, b.tabAudio to Kind.AUDIO, b.tabPhoto to Kind.IMAGE).forEach { (view, value) ->
-            view.setTextColor(getColor(if (kind == value) R.color.text else R.color.muted))
-            view.setBackgroundResource(if (kind == value) R.drawable.bg_pill_active else R.drawable.bg_pill)
-        }
+        applyTabPalette()
         b.mp3Row.visibility = if (kind == Kind.AUDIO) View.VISIBLE else View.GONE
         b.clipToggle.visibility = if (kind == Kind.IMAGE) View.GONE else View.VISIBLE
         if (kind == Kind.IMAGE) b.clipInputs.visibility = View.GONE
@@ -218,10 +222,76 @@ class PickActivity : AppCompatActivity() {
             Kind.IMAGE -> info.images
         }
         adapter.submit(rows, preserveSelection = preserve)
-        b.empty.text = if (kind == Kind.IMAGE) getString(R.string.photos_unavailable) else "This link returned no format list. Download will use best quality automatically."
+        b.empty.setOnClickListener(null)
+        b.empty.text = if (kind == Kind.IMAGE) "Checking for public photos…" else "This link returned no format list. Download will use best quality automatically."
         b.empty.visibility = if (adapter.itemCount == 0) View.VISIBLE else View.GONE
         b.recycler.visibility = if (adapter.itemCount == 0) View.GONE else View.VISIBLE
         updateDownloadLabel()
+        if (kind == Kind.IMAGE && info.images.isEmpty()) fetchPhotoRows()
+    }
+
+    private fun applyTabPalette() {
+        if (!::b.isInitialized) return
+        val selectedBackground = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            setColor(AppColors.currentAccent())
+            cornerRadius = resources.getDimension(R.dimen.r_pill)
+        }
+        listOf(b.tabVideo to Kind.VIDEO, b.tabAudio to Kind.AUDIO, b.tabPhoto to Kind.IMAGE).forEach { (view, value) ->
+            val selected = tab == value
+            view.background = if (selected) selectedBackground else getDrawable(R.drawable.bg_pill)
+            view.setTextColor(getColor(if (selected) R.color.cta_text else R.color.muted))
+            view.isSelected = selected
+        }
+    }
+
+    /**
+     * Photo discovery is independent from video/audio format refinement. It runs when
+     * Photos is opened, so an Instagram video quality request cannot block image posts.
+     */
+    private fun fetchPhotoRows() {
+        if (photoFetchStarted || Selection.url.isBlank()) return
+        photoFetchStarted = true
+        b.empty.text = "Finding public photos in this post…"
+        b.empty.visibility = View.VISIBLE
+        b.recycler.visibility = View.GONE
+        photoJob = lifecycleScope.launch {
+            val post = withContext(Dispatchers.IO) {
+                com.mediahub.grabber.engine.PhotoPosts.extract(
+                    Selection.url,
+                    timeoutMs = 8_000,
+                    cancelled = { photoJob?.isActive != true }
+                )
+            }
+            if (post?.photos?.isNotEmpty() == true) {
+                val current = info
+                val thumbnail = current.thumbnail ?: post.photos.first().url
+                info = MediaInfo.quick(
+                    title = current.title.ifBlank { post.title },
+                    uploader = current.uploader,
+                    thumbnail = thumbnail,
+                    videos = current.videos,
+                    audios = current.audios,
+                    images = post.rows()
+                )
+                Selection.media = info
+                adapter.submit(info.images, preserveSelection = false)
+                b.empty.visibility = if (adapter.itemCount == 0) View.VISIBLE else View.GONE
+                b.recycler.visibility = if (adapter.itemCount == 0) View.GONE else View.VISIBLE
+                if (current.thumbnail.isNullOrBlank()) loadThumb(thumbnail)
+                updateDownloadLabel()
+            } else {
+                b.empty.text = "No public photos were found. This post may require login or use an unsupported layout. Tap to try again."
+                b.empty.visibility = View.VISIBLE
+                b.recycler.visibility = View.GONE
+                b.empty.isClickable = true
+                b.empty.setOnClickListener {
+                    photoFetchStarted = false
+                    fetchPhotoRows()
+                }
+                updateDownloadLabel()
+            }
+        }
     }
 
     private fun toggleMp3() {
@@ -297,6 +367,9 @@ class PickActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         metadataRequest.cancel()
+        photoJob?.cancel()
+        accentListener?.let { AppColors.unregister(it) }
+        accentListener = null
         super.onDestroy()
     }
 
