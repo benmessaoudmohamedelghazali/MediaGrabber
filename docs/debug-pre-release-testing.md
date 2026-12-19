@@ -1,46 +1,73 @@
-# MediaGrabber 5.9.6 debug pre-release — tester guide
+# MediaGrabber 6.0.0-alpha.2 — preview tester guide
 
-This branch prepares version **5.9.6 (versionCode 85)**. Debug builds are isolated as **`com.mediahub.grabber.debug`** and show the **MediaGrabber Dev** label. They are not production upgrades and use the machine/CI-local Android debug signing identity.
+This preview is **6.0.0-alpha.2 (versionCode 87)**. It restores the established XML-based Main screen as the only launcher and updates the UI and download paths based on the first tester feedback.
 
-## Obtain the build
+The preview package is **`com.mediahub.grabber.debug`**. It is separate from the production package and can be installed alongside the stable app. Depending on the signing identity used by the previous debug build, Android may require you to uninstall alpha 1 before installing alpha 2. Do not uninstall the production MediaGrabber app.
 
-The audit is delivered as a draft pull request. Download the CI artifact named **`MediaGrabber-debug-pre-release-apk`** from the PR's successful **Android & Rust CI** run. Do not install an old APK from a prior stable/test release and assume it contains these changes.
+## Get the APK
 
-## Install safely
+Download **`MediaGrabber-6.0.0-alpha.2-debug.apk`** from the GitHub pre-release named **MediaGrabber 6.0.0-alpha.2 — Debug Pre-release**.
 
-1. Download and extract the workflow artifact ZIP.
-2. Install the APK on an ARM64 Android 10+ device.
-3. Keep the production MediaGrabber app installed. The `.debug` application ID permits side-by-side installation.
-4. Open **Settings → About → Developer self-checks** and run the checks.
-5. Use **Copy report** to copy the diagnostic output when reporting a failure.
+## What changed in alpha 2
 
-The debug build has a different application ID and is not intended to update or replace `com.mediahub.grabber`.
+- The separate handcrafted V6 home screen has been removed. MainActivity and its existing XML layout are the only launcher and share/Open With entry point.
+- Gallery navigation now uses the same background, height, margins, typography, and icon drawables as Main.
+- Accent palette changes are applied live through Main, Gallery, Picker, and Settings rather than leaving old static tints behind.
+- Numeric YouTube format IDs keep the exact selected itag first, then fall back to a height-aware yt-dlp selector when that itag is not available to yt-dlp's download extractor.
+- Instagram link inspection now uses bounded native probes and returns usable presets rather than waiting indefinitely for a full format crawl.
+- The Photos tab can independently fetch public post images when the first metadata response did not include image rows.
+- Instagram video rows display server-reported byte size when the CDN exposes a reliable Content-Length or Content-Range. If the server does not expose one, the UI correctly reports size as unknown.
 
 ## Focused test checklist
 
-- Paste a supported HTTP(S) link and verify the actual native quality picker opens.
-- Select video qualities and verify the selected format is used.
-- Select original audio and MP3 conversion; verify the resulting output type.
-- Test a public photo post and a playlist/collection.
-- Start a download, pause it, resume it, cancel it, and inspect the queue after app/process restart.
-- Open, share and delete a completed item from Gallery/Downloads; verify other device files cannot be selected through the WebView bridge.
-- Use a metadata title containing characters such as `< > " ' &` and verify it appears as plain text.
-- Change the destination folder with the Storage Access Framework and verify saved media remains visible/openable.
-- Confirm Settings/About shows the version from the built APK and the diagnostics action is present only in debug builds.
+### UI consistency
+- Launch the app and confirm the Main screen matches the current XML layout.
+- Navigate between Main, Browse, Gallery, and Downloads. Check that the bottom navigation keeps the same floating shape, size, spacing, and icon style.
+- Open Settings, change accent palettes several times, and verify the selected colors update without closing/reopening the app.
+- Open Picker after pasting a link. Confirm the title, preview, quality rows, icons, and controls stay legible and use the same accent palette.
+- Verify dark/light theme switching still works.
 
-## Report failures
+### YouTube downloads
+- Inspect a public YouTube video; confirm metadata and thumbnail load.
+- Try one video quality and one audio format.
+- Confirm a failed exact native itag does not immediately fail the whole job; the downloader should try the corresponding yt-dlp fallback.
+- Check the queue error message if all available fallback formats fail.
+- Pause and resume a download and verify the partial data is preserved.
 
-Include:
-- exact Android version/API level and device ABI;
-- app version shown in Settings;
-- the copied self-check report;
-- exact steps to reproduce and expected/actual result;
-- whether the test used a standard MediaStore destination or a custom SAF folder.
+### Instagram video
+- Inspect a public Instagram video/reel and confirm link intake returns quickly.
+- Confirm a usable preset is available even when exact format refinement is slow.
+- Check the thumbnail and quality list.
+- Check the size label. It should display a real server-reported size when available, otherwise show that size is unknown rather than inventing an estimate.
+- Download, pause, and resume a video.
 
-Remove private URLs, account credentials, tokens and personal media links before sharing logs. The self-check report identifies checks that it does not run; a green self-check is not equivalent to a full device acceptance test.
+### Instagram photos
+- Open a public single-photo post and a carousel post.
+- Select Photos in the picker. If no image rows were returned during the initial probe, the picker should perform an independent photo lookup and populate them.
+- Download one image and, for a carousel, try one individual image and the all-photos row.
+- Login-gated or private posts may return no photos; report the exact public post type and visible error.
 
-## Known limitations of this pre-release
+### Existing screens and support
+- Check that Gallery filters, selection, sharing and deletion still work.
+- Check Settings destination-folder and download preferences.
+- Open the Telegram community link and the bug-report consent dialog.
+- Diagnostic reports remain opt-in. Never include private URLs, cookies, account credentials, payment secrets, or tokens in public reports.
 
-- The diagnostics do not perform real internet extraction or downloads, codec conversions, MediaStore/SAF publishing, installer upgrades, notification delivery, or process-death UI testing.
-- Provider availability and site extraction behaviour can change independently of the app.
-- The pre-release is for testing only and must not be treated as a stable signed production update.
+## What to include in a bug report
+
+- Alpha version shown in Settings.
+- Android version/API level and device model.
+- Provider and post type (public video, reel, single photo, carousel, playlist).
+- Exact steps, expected behaviour, actual result.
+- If a download fails, include the redacted diagnostic excerpt around metadata, selected format, engine selection, and final error.
+
+## Known limitations
+
+- This is an early debug prerelease, not a stable signed production update.
+- The XML picker and some existing screens are intentionally retained while the design and flow are made consistent.
+- YouTube may reject formats or require provider-side authentication/availability changes. The new fallback improves resilience but cannot guarantee every video can be downloaded.
+- Instagram's public page/CDN metadata may omit video size or thumbnails and may block unauthenticated photo extraction.
+- The dedicated Telegram bot/backend and encrypted credential vault are still follow-up work. The current public group link and consent-based diagnostic report flow remain in place.
+- CI verification is not a substitute for testing on real devices and real public media links.
+
+Please report regressions rather than assuming that every provider or private post is supported.
