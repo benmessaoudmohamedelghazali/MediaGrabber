@@ -60,7 +60,6 @@ class DownloadFormatSelectorTest {
         assertEquals(preset.selector, DownloadFormatSelector.forYtDlp(preset))
         assertEquals(provider.selector, DownloadFormatSelector.forYtDlp(provider))
     }
-}
 
     @Test
     fun compatibleFallbackKeepsSelectedVideoHeightWithoutReusingItag() {
