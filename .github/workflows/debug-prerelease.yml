@@ -75,6 +75,16 @@ jobs:
         run: |
           ./gradlew :app:securityDependencyInventory --no-daemon
           python3 scripts/security_scan.py --maven-inventory app/build/reports/security/maven-coordinates.txt --output "$RUNNER_TEMP/osv-debug.json"
+      - name: Write optional maintainer support configuration
+        env:
+          SUPPORT_PROPERTIES: ${{ secrets.SUPPORT_PROPERTIES }}
+        run: |
+          if [ -n "$SUPPORT_PROPERTIES" ]; then
+            umask 077
+            printf '%s\\n' "$SUPPORT_PROPERTIES" > support.properties
+          else
+            echo "::notice::SUPPORT_PROPERTIES is not configured; optional support and report integrations will be disabled."
+          fi
       - name: Build isolated debug APK
         run: ./gradlew :app:assembleDebug --no-daemon
       - name: Verify debug APK signature and package
@@ -104,3 +114,6 @@ jobs:
           generate_release_notes: false
           body_path: docs/debug-pre-release-testing.md
           files: release-assets/*.apk
+      - name: Remove temporary maintainer configuration
+        if: always()
+        run: rm -f support.properties
