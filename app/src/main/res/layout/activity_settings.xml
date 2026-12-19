@@ -708,6 +708,7 @@
                     android:layout_height="48dp"
                     android:layout_marginTop="14dp"
                     android:background="@drawable/bg_pill_active"
+                    android:tag="palette-accent-fill"
                     android:gravity="center"
                     android:text="Open Ko-fi"
                     android:textColor="@color/accent"
@@ -1179,6 +1180,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:background="@drawable/bg_pill_active"
+                    android:tag="palette-accent-fill"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="16dp">
