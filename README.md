@@ -3,9 +3,10 @@
 A privacy-focused Android media downloader with fast link intake, format selection, resumable downloads, playlists, batch import, and local media management.
 
 **Current stable baseline:** 5.9.6  
+**Latest v6 preview:** 6.0.0-alpha.1 (debug build; not a stable release).  
 **Rebuild track:** v6 — native-first UI and modular architecture (in progress).
 
-[Download the latest release](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/latest) · [Debug pre-release](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/tag/debug-v5.9.6) · [Telegram community](https://t.me/MediaGrabberN1) · [Report a bug](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/issues)
+[Download latest stable](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/latest) · [Download v6 alpha APK](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/download/debug-v6.0.0-alpha.1/MediaGrabber-6.0.0-alpha.1-debug.apk) · [v6 tester guide](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/tag/debug-v6.0.0-alpha.1) · [Telegram community](https://t.me/MediaGrabberN1) · [Report a bug](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/issues)
 
 ## Current capabilities
 
@@ -21,9 +22,17 @@ A privacy-focused Android media downloader with fast link intake, format selecti
 
 ## v6 rebuild
 
-The v6 work is being developed on the `rebuild/v6-modern-foundation` branch. Its goals are:
+The first preview, **6.0.0-alpha.1**, is now available for testing. It adds a native Home screen and a native Queue screen, with paste/share/Open With link intake routed into the existing metadata and format picker. The existing download engine is retained.
 
-- Replace the WebView-led launcher and mixed navigation with a native, accessible UI.
+- [Download the v6 alpha APK](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/download/debug-v6.0.0-alpha.1/MediaGrabber-6.0.0-alpha.1-debug.apk)
+- [Read the alpha tester guide](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/tag/debug-v6.0.0-alpha.1)
+
+The alpha uses **`com.mediahub.grabber.debug`**, so it can be installed alongside the stable app. It is an early test build and does not replace the production release. The format picker, playlist screen, gallery, settings and browser still reuse existing implementations.
+
+The v6 work continues on the `rebuild/v6-modern-foundation` branch. Remaining goals include:
+
+- Complete the native migration of remaining screens and navigation with accessible UI and localization.
+
 - Organize the code around core platform services, data repositories, domain use cases, and focused feature packages.
 - Make fast metadata preview and full format discovery independent so slow extraction does not freeze the user flow.
 - Improve queue observability, failure explanations, retry/recovery, and process-death handling.
