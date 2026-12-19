@@ -32,13 +32,12 @@ The alpha uses **`com.mediahub.grabber.debug`**, so it can be installed alongsid
 The v6 work continues on the `rebuild/v6-modern-foundation` branch. Remaining goals include:
 
 - Complete the native migration of remaining screens and navigation with accessible UI and localization.
-
 - Organize the code around core platform services, data repositories, domain use cases, and focused feature packages.
 - Make fast metadata preview and full format discovery independent so slow extraction does not freeze the user flow.
 - Improve queue observability, failure explanations, retry/recovery, and process-death handling.
 - Add a secure credential vault for user-provided site credentials.
 - Improve Telegram community integration and consent-first bug reporting through a backend that keeps bot secrets off-device.
-- Preserve existing engine functionality and validate feature parity before switching the launcher.
+- Preserve existing engine functionality and validate feature parity before promoting v6 to the stable track.
 
 See [the v6 architecture and migration plan](docs/V6_REBUILD.md). Features listed there are planned until implemented and tested.
 
