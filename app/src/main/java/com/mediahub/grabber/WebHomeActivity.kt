@@ -28,6 +28,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.mediahub.grabber.engine.AppUpdater
 import com.mediahub.grabber.engine.LogReporter
+import com.mediahub.grabber.engine.FastMetaProbe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -314,7 +315,7 @@ class WebHomeActivity : AppCompatActivity() {
                     ?: return@runOnUiThread
                 if (!WebBridgeFilePolicy.isChildOf(downloadRoot, file)) return@runOnUiThread
                 val entry = MediaCatalog.items.value.firstOrNull {
-                    it.sourcePath.isNotBlank() && canonicalPathEquals(it.sourcePath, file)
+                    it.sourcePath.isNotBlank() && WebBridgeFilePolicy.isExactMatch(it.sourcePath, file)
                 } ?: return@runOnUiThread
                 if (JobQueue.jobs.value.any { it.id == entry.jobId && !it.isFinished }) return@runOnUiThread
                 if (runCatching { file.delete() }.getOrDefault(false)) {
