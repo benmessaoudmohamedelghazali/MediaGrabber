@@ -68,6 +68,28 @@ class MediaInfoTest {
     }
 
     @Test
+    fun `format size is estimated from bitrate and duration when byte counts are absent`() {
+        val json = """{"title":"Instagram clip","duration":60,"formats":[
+            {"format_id":"ig-720","url":"https://cdn.example/video.mp4","height":720,
+             "vcodec":"h264","acodec":"aac","ext":"mp4","tbr":1000}
+        ]}"""
+        val row = MediaInfo.parse(json).videos.single()
+        assertEquals(7_500_000L, row.size)
+        assertTrue(row.estimated)
+    }
+
+    @Test
+    fun `reported exact file size takes precedence over bitrate estimate`() {
+        val json = """{"title":"Clip","duration":60,"formats":[
+            {"format_id":"exact","url":"https://cdn.example/video.mp4","height":720,
+             "vcodec":"h264","acodec":"aac","ext":"mp4","tbr":1000,"filesize":1234567}
+        ]}"""
+        val row = MediaInfo.parse(json).videos.single()
+        assertEquals(1_234_567L, row.size)
+        assertFalse(row.estimated)
+    }
+
+    @Test
     fun `res labels are human friendly`() {
         assertEquals("1080p  HD", Ytdlp.resLabel(1080))
         assertEquals("2160p  4K", Ytdlp.resLabel(2160))
