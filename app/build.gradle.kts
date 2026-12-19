@@ -38,8 +38,8 @@ android {
         applicationId = "com.mediahub.grabber"
         minSdk = 29            // Android 10+ (MediaStore RELATIVE_PATH/IS_PENDING floor)
         targetSdk = 34
-        versionCode = 80
-        versionName = "5.9.0"
+        versionCode = 81
+        versionName = "5.9.1"
         ndk { abiFilters += listOf("arm64-v8a") }
 
         buildConfigField("String", "SUPPORT_URL", "\"${supportProp("SUPPORT_URL")}\"")
@@ -108,6 +108,7 @@ android {
     buildFeatures {
         viewBinding = true
         buildConfig = true
+        dataBinding = true  // Required for Room kapt
     }
 
     packaging {
@@ -159,7 +160,14 @@ dependencies {
     val roomVersion = "2.6.1"
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")
-    kapt("androidx.room:room-compiler:$roomVersion")
+    kapt("androidx.room:room-compiler:$roomVersion") {
+        // Ensure kapt generates correct Kotlin code
+        exclude(group = "com.google.auto.value", module = "auto-value-annotations")
+    }
+    
+    kapt {
+        correctErrorTypes = true
+    }
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20260719")
