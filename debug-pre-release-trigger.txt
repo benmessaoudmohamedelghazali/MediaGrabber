@@ -1,0 +1,1 @@
+Trigger commit for the isolated MediaGrabber 5.9.6 debug pre-release workflow. This branch is not intended for merging into main.
