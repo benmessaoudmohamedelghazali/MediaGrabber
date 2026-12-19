@@ -181,27 +181,25 @@ object SocialExtractors {
     }
 
     private fun extractOpenGraph(url: String): MediaInfo? {
-        val cookie = runCatching {
-            android.webkit.CookieManager.getInstance()?.getCookie(url)
-        }.getOrNull().orEmpty()
-        val headers = HashMap<String, String>().apply {
-            put("User-Agent", MOBILE_UA)
-            if (cookie.isNotBlank()) put("Cookie", cookie)
-        }
-        val html = httpGet(url, headers) ?: return null
+        // This public-page probe deliberately does not forward WebView session cookies.
+        // NativeHttp rejects account cookies for third-party hosts, and public metadata
+        // should not depend on or expose a logged-in browser session.
+        val pageHeaders = mapOf("User-Agent" to MOBILE_UA)
+        val html = httpGet(url, pageHeaders) ?: return null
         val videoUrl = OG_VIDEO_RE.find(html)?.groupValues?.get(1)?.replace("&amp;", "&") ?: return null
         if (!videoUrl.startsWith("http")) return null
         val title = OG_TITLE_RE.find(html)?.groupValues?.get(1)?.replace("&amp;", "&")?.ifBlank { "Social video" } ?: "Social video"
         val thumb = OG_IMAGE_RE.find(html)?.groupValues?.get(1)?.replace("&amp;", "&")
-        val estimatedBytes = NativeHttp.contentLength(
-            videoUrl,
-            mapOf("User-Agent" to MOBILE_UA, "Referer" to "https://www.instagram.com/")
-        )
+        val referer = runCatching {
+            URI(url).let { "${it.scheme}://${it.host}/" }
+        }.getOrDefault("https://www.instagram.com/")
+        val streamHeaders = mapOf("User-Agent" to MOBILE_UA, "Referer" to referer)
+        val estimatedBytes = NativeHttp.contentLength(videoUrl, streamHeaders)
         val sizeText = if (estimatedBytes > 0) "mp4  ·  video+audio  ·  size from server" else "mp4  ·  video+audio  ·  size unavailable"
         val row = FormatRow(Kind.VIDEO, "og-mp4", "Best", sizeText, estimatedBytes, 720, 30, true, 1_000_000L)
         DirectStreamCache.put(
             url, title,
-            listOf(DirectStreamCache.StreamCandidate("og-mp4", Kind.VIDEO, 720, true, videoUrl, null, "mp4", headers))
+            listOf(DirectStreamCache.StreamCandidate("og-mp4", Kind.VIDEO, 720, true, videoUrl, null, "mp4", streamHeaders))
         )
         return MediaInfo.quick(title, "Web", thumb, listOf(row), emptyList())
     }
