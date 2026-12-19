@@ -188,7 +188,13 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun scrollTo(view: View) {
-        b.settingsScroll.post { b.settingsScroll.smoothScrollTo(0, view.top); view.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED) }
+        b.settingsScroll.post {
+            val bounds = android.graphics.Rect(0, 0, view.width, view.height)
+            b.settingsScroll.offsetDescendantRectToMyCoords(view, bounds)
+            val topInset = (12 * resources.displayMetrics.density).toInt()
+            b.settingsScroll.smoothScrollTo(0, (bounds.top - topInset).coerceAtLeast(0))
+            view.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED)
+        }
     }
 
     private fun setupDiscovery() {
