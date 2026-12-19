@@ -208,18 +208,12 @@ class GalleryActivity : AppCompatActivity() {
         frame.addView(empty, FrameLayout.LayoutParams(-1, -1))
         content.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        // ---- Floating Liquid Glass bottom navigation capsule (matches MainActivity) ----
-        val navigation = FrameLayout(this).apply {
-            setBackgroundResource(R.drawable.bg_glass_nav)
-            minimumHeight = resources.getDimensionPixelSize(R.dimen.nav_bar_height)
-            elevation = resources.getDimension(R.dimen.elev_nav)
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-        }
-        val navIndicator = View(this).apply { setBackgroundResource(R.drawable.bg_nav_tab_active) }
-        navigation.addView(navIndicator, FrameLayout.LayoutParams(0, -1).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL })
-        val navRow = LinearLayout(this).apply {
+        // ---- Bottom navigation bar — fixed 68dp height, simple LinearLayout ----
+        val navigation = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            minimumHeight = resources.getDimensionPixelSize(R.dimen.nav_bar_height)
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.bg_glass_nav)
+            elevation = resources.getDimension(R.dimen.elev_nav)
         }
         val navSpec = listOf(
             R.string.nav_grab to R.drawable.ic_nav_grab,
@@ -229,45 +223,42 @@ class GalleryActivity : AppCompatActivity() {
         )
         navTabs.clear()
         navSpec.forEachIndexed { index, (label, icon) ->
+            val active = index == 2
             val tab = TextView(this).apply {
                 text = getString(label)
-                textSize = 10f; maxLines = 1; minHeight = resources.getDimensionPixelSize(R.dimen.nav_bar_height)
+                textSize = 10f; maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER
-                setPadding(0, dp(6), 0, dp(6))
                 setCompoundDrawablesWithIntrinsicBounds(0, icon, 0, 0)
                 compoundDrawablePadding = dp(3)
-                background = null
-                isSelected = index == 2
-                if (index == 2) setTypeface(null, 1)
-                setTextColor(getColor(if (index == 2) R.color.text else R.color.muted))
+                isSelected = active
+                if (active) setTypeface(null, 1)
+                setTextColor(getColor(if (active) R.color.text else R.color.muted))
                 isFocusable = true; isClickable = true
                 setOnClickListener { navigate(TabNavigation.order[index]) }
-                LiquidGlass.attachPressSpring(this)
             }
             navTabs += tab
-            navRow.addView(tab, LinearLayout.LayoutParams(0, -2, 1f).apply { if (index > 0) marginStart = dp(4) })
+            navigation.addView(tab, LinearLayout.LayoutParams(0, -1, 1f))
         }
-        navigation.addView(navRow, FrameLayout.LayoutParams(-1, -2))
         val navMargin = resources.getDimensionPixelSize(R.dimen.page_margin)
-        root.addView(navigation, FrameLayout.LayoutParams(-1, -2).apply {
+        val navHeight = resources.getDimensionPixelSize(R.dimen.nav_bar_height)
+        root.addView(navigation, FrameLayout.LayoutParams(-1, navHeight).apply {
             gravity = Gravity.BOTTOM
             setMargins(navMargin, 0, navMargin, dp(16))
         })
-        navigation.post {
-            val tab = navTabs.getOrNull(2) ?: return@post
-            navIndicator.layoutParams = (navIndicator.layoutParams as FrameLayout.LayoutParams).apply { width = tab.width }
-            navIndicator.translationX = tab.left.toFloat()
-        }
-        accentListener = AppColors.register { _, _ ->
-            val (gStart, gEnd) = AppColors.currentGradient()
-            navIndicator.background = LiquidGlass.gradientPill(this, gStart, gEnd, 26f, 0x4DFFFFFF)
+        accentListener = AppColors.register { accent, _ ->
+            val activeBg = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                setColor(accent)
+                cornerRadius = 22f * resources.displayMetrics.density
+            }
             navTabs.forEachIndexed { i, tv ->
                 val active = i == 2
                 val col = if (active) android.graphics.Color.WHITE else getColor(R.color.muted)
                 tv.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(col)
                 tv.setTextColor(col)
                 tv.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                tv.background = if (active) activeBg else null
             }
         }
         // Keep the content clear of the nav even if the bar grows at fontScale 1.3/2.0:

@@ -331,50 +331,27 @@ class MainActivity : AppCompatActivity() {
      * it slides to the destination every time, in both directions. [animate] false (or reduced
      * motion) jumps it to the destination — the indicator still arrives, just without movement.
      */
+    /** No-op: the sliding indicator was removed. Active tab is highlighted by applyNavAccent(). */
     private fun moveNavIndicator(visualIndex: Int, animate: Boolean) {
-        val nav = b.bottomGlassNav
-        val indicator = b.navIndicator
-        val tabs = listOf(b.navGrab, b.navBrowse, b.navGallery, b.navDownloads)
-        if (visualIndex !in tabs.indices) return
-        runCatching {
-            val tab = tabs[visualIndex]
-            // Guard: if the tab hasn't been laid out yet, skip (width == 0 would make
-            // the indicator invisible; a stale width could make it oversized).
-            val tabWidth = tab.width
-            if (tabWidth <= 0 || tabWidth > nav.width) return
-            if (indicator.layoutParams.width != tabWidth) {
-                indicator.layoutParams = android.widget.FrameLayout.LayoutParams(
-                    tabWidth, android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                ).apply { gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL }
-            }
-            val targetX = tab.left.toFloat()
-            indicator.animate().cancel()
-            if (animate && LiquidGlass.motionAllowed(nav)) {
-                indicator.animate()
-                    .translationX(targetX)
-                    .setDuration(200L)
-                    .setInterpolator(DecelerateInterpolator(1.5f))
-                    .start()
-            } else {
-                indicator.translationX = targetX
-            }
-        }
+        // Intentionally empty — nav highlight is now a per-tab background in applyNavAccent()
     }
 
-    /** Apply the live interpolated accent color to the nav icons + destination label. */
+    /** Apply the live accent color to nav tabs — active tab gets accent background + white text. */
     private fun applyNavAccent(accent: Int, accent2: Int) {
         val activeTab = navSwap[currentNav]
+        val activeBg = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            setColor(accent)
+            cornerRadius = 22f * resources.displayMetrics.density
+        }
         listOf(b.navGrab, b.navBrowse, b.navGallery, b.navDownloads).forEachIndexed { i, tv ->
             val active = i == activeTab
             val col = if (active) android.graphics.Color.WHITE else getColor(R.color.muted)
             tv.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(col)
             tv.setTextColor(col)
             tv.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            tv.background = if (active) activeBg else null
         }
-        val (gStart, gEnd) = AppColors.currentGradient()
-        // nav indicator uses XML drawable
-        // CTA uses XML drawable
-        // uses XML drawable
         b.destLabel.setTextColor(accent2)
     }
 
