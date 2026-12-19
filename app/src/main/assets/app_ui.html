@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Media Grabber</title>
 <style>
-:root{--bg:#121D36;--surface:#1A2744;--surface-raised:#1F2F52;--glass-fill:rgba(26,39,68,0.88);--glass-stroke:rgba(106,142,180,0.2);--accent:#B3436B;--accent-light:#D4668A;--accent-glow:rgba(179,67,107,0.18);--accent-shadow-md:rgba(179,67,107,0.25);--blue:#6A8EB4;--blue-light:#8BB0D4;--text:#D7D8E8;--text-bright:#EAEAF4;--muted:#8B93B0;--disabled:#4A5578;--success:#34D399;--divider:rgba(106,142,180,0.12);--nav-bg:rgba(26,39,68,0.94);--card-r:20px;--pill-r:12px;--cta-r:16px;--nav-r:28px}
-*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#121D36;--surface:#1A2744;--surface-raised:#1F2F52;--glass-fill:rgba(26,39,68,0.88);--glass-stroke:rgba(106,142,180,0.2);--accent:#B3436B;--accent-light:#D4668A;--accent-glow:rgba(179,67,107,0.18);--accent-shadow-md:rgba(179,67,107,0.25);--blue:#6A8EB4;--blue-light:#8BB0D4;--text:#D7D8E8;--text-bright:#EAEAF4;--muted:#8B93B0;--disabled:#4A5578;--success:#34D399;--danger:#EF4444;--divider:rgba(106,142,180,0.12);--nav-bg:rgba(26,39,68,0.94);--card-r:20px;--pill-r:12px;--cta-r:16px;--nav-r:28px}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+input,textarea{-webkit-user-select:text;user-select:text}
 html,body{height:100%;overflow:hidden;font-family:-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text)}
 body{display:flex;flex-direction:column}
-.statusbar{display:flex;justify-content:space-between;padding:env(safe-area-inset-top,8px) 16px 4px;font-size:12px;font-weight:600;color:var(--text);flex-shrink:0}
 .screens{flex:1;position:relative;overflow:hidden}
-.screen{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:0 16px;opacity:0;pointer-events:none;transform:translateY(10px);transition:opacity .3s,transform .3s;scrollbar-width:none}
+.screen{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:0 16px;padding-top:max(8px,env(safe-area-inset-top));opacity:0;pointer-events:none;transform:translateY(10px);transition:opacity .3s,transform .3s;scrollbar-width:none}
 .screen::-webkit-scrollbar{display:none}
 .screen.active{opacity:1;pointer-events:auto;transform:translateY(0)}
 .header{display:flex;align-items:center;padding:8px 0 14px}
@@ -38,7 +38,11 @@ body{display:flex;flex-direction:column}
 .pill.accent{background:var(--accent-glow);color:var(--accent-light)}
 .pill.blue{background:rgba(106,142,180,0.15);color:var(--blue-light)}
 .section-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:14px 0 8px}
-.job-card{background:var(--glass-fill);border:1px solid var(--glass-stroke);border-radius:var(--card-r);padding:14px;margin-bottom:10px}
+.job-card{background:var(--glass-fill);border:1px solid var(--glass-stroke);border-radius:var(--card-r);padding:14px;margin-bottom:10px;position:relative;transition:border-color .2s}
+.job-card.selected{border-color:var(--accent)}
+.job-card .sel-check{position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;border:2px solid var(--disabled);display:none;align-items:center;justify-content:center;background:var(--surface)}
+.job-card.selected .sel-check{display:flex;border-color:var(--accent);background:var(--accent)}
+.job-card.selected .sel-check svg{fill:white}
 .job-title{font-size:13px;font-weight:600;color:var(--text)}
 .job-sub{font-size:11px;color:var(--muted);margin-top:3px}
 .progress-bar{width:100%;height:6px;border-radius:3px;background:rgba(255,255,255,0.08);margin-top:8px;overflow:hidden}
@@ -48,17 +52,25 @@ body{display:flex;flex-direction:column}
 .job-btn.ghost{background:var(--surface);color:var(--text)}
 .job-btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-light));color:white}
 .job-btn.outline{background:transparent;border:1px solid var(--accent);color:var(--accent-light)}
+.job-btn.danger{background:transparent;border:1px solid var(--danger);color:var(--danger)}
 .segment{display:flex;background:rgba(15,26,48,0.8);border:1px solid rgba(106,142,180,0.15);border-radius:var(--pill-r);padding:3px}
 .segment-item{flex:1;height:36px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;transition:background .3s,color .3s}
 .segment-item.active{background:linear-gradient(135deg,var(--accent),var(--accent-light));color:white}
 .gallery-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
-.gallery-item{aspect-ratio:1;background:var(--surface);border-radius:8px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.gallery-item{aspect-ratio:1;background:var(--surface);border-radius:8px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;border:2px solid transparent;transition:border-color .2s}
+.gallery-item.selected{border-color:var(--accent)}
+.gallery-item .sel-dot{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;z-index:2}
+.gallery-item.selected .sel-dot{display:flex;border-color:var(--accent);background:var(--accent)}
+.gallery-item.selected .sel-dot svg{fill:white}
 .gallery-item svg{width:24px;height:24px;fill:var(--disabled)}
 .gallery-item .dur{position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,.7);padding:1px 4px;border-radius:3px;font-size:9px;color:white}
 .gallery-item .badge{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:4px;display:flex;align-items:center;justify-content:center}
 .gallery-item .badge.v{background:var(--accent)}
 .gallery-item .badge.a{background:var(--blue)}
 .gallery-item .badge svg{width:9px;height:9px;fill:white}
+.gallery-toolbar{display:none;align-items:center;gap:8px;padding:8px 12px;background:var(--surface);border-radius:var(--pill-r);margin-bottom:10px}
+.gallery-toolbar.visible{display:flex}
+.gallery-toolbar span{font-size:12px;font-weight:600;color:var(--text);flex:1}
 .status-strip{display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--surface);border-radius:var(--pill-r);margin-top:8px}
 .status-strip svg{width:14px;height:14px;fill:var(--success)}
 .status-strip span{font-size:11px;color:var(--muted)}
@@ -67,8 +79,11 @@ body{display:flex;flex-direction:column}
 .row-icon{width:36px;height:36px;border-radius:10px;background:var(--surface);display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .row-icon svg{width:18px;height:18px;fill:var(--blue)}
 .row-icon.pink svg{fill:var(--accent)}
+.row-icon.green svg{fill:var(--success)}
+.row-icon.amber svg{fill:#F59E0B}
 .row-title{font-size:14px;font-weight:600;color:var(--text)}
 .row-sub{font-size:11px;color:var(--muted);margin-top:1px}
+.row-arrow{margin-left:auto;fill:var(--disabled)}
 .toggle{width:44px;height:24px;border-radius:12px;background:var(--disabled);position:relative;flex-shrink:0;margin-left:auto;cursor:pointer;transition:background .3s}
 .toggle.on{background:var(--accent)}
 .toggle::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:white;transition:left .25s}
@@ -104,10 +119,15 @@ body{display:flex;flex-direction:column}
 .back-btn{width:44px;height:44px;border-radius:14px;background:var(--glass-fill);border:1px solid var(--glass-stroke);display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer}
 .back-btn:active{transform:scale(.9)}
 .back-btn svg{width:20px;height:20px;fill:var(--text)}
+.telegram-btn{display:flex;align-items:center;gap:10px;padding:14px;background:linear-gradient(135deg,#2AABEE,#229ED9);border-radius:var(--card-r);color:white;font-weight:700;font-size:14px;margin-top:8px;cursor:pointer}
+.telegram-btn:active{opacity:.85}
+.telegram-btn svg{width:24px;height:24px;fill:white}
+.empty-state{text-align:center;padding:40px 20px;color:var(--muted)}
+.empty-state svg{width:48px;height:48px;fill:var(--disabled);margin-bottom:12px}
+.empty-state p{font-size:13px;margin-top:4px}
 </style>
 </head>
 <body>
-<div class="statusbar"><span id="clock"></span><span>⚡ 📶 🔋</span></div>
 
 <div class="screens">
 <!-- GRAB -->
@@ -125,26 +145,16 @@ body{display:flex;flex-direction:column}
 <button class="cta-btn" style="margin-top:14px" onclick="onDownload()"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>Paste & Download</button>
 </div>
 <div class="section-label">Recent</div>
-<div class="job-card" onclick="openPlayer('Lo-Fi Hip Hop Radio')">
-<div style="display:flex;justify-content:space-between"><div class="job-title">Lo-Fi Hip Hop Radio 📚</div><div class="pill accent">MP4</div></div>
-<div class="job-sub">youtube.com · 1080p · 2.4 GB</div>
-<div class="progress-bar"><div class="progress-fill" id="prog1" style="width:72%"></div></div>
-<div style="font-size:10px;color:var(--muted);margin-top:4px">72% · 1.7/2.4 GB</div>
-<div class="job-actions"><button class="job-btn ghost" onclick="event.stopPropagation();toast('Paused')">Pause</button><button class="job-btn outline" onclick="event.stopPropagation();toast('Cancelled')">Cancel</button></div>
-</div>
-<div class="job-card" onclick="openPlayer('Chill Vibes 2026')">
-<div style="display:flex;justify-content:space-between"><div class="job-title">Chill Vibes Playlist 2026</div><div class="pill blue">MP3</div></div>
-<div class="job-sub">soundcloud.com · 320kbps · 84 MB</div>
-<div style="display:flex;align-items:center;gap:6px;margin-top:6px"><svg width="14" height="14" fill="var(--success)" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg><span style="font-size:11px;color:var(--success)">Completed</span></div>
-<div class="job-actions"><button class="job-btn ghost" onclick="event.stopPropagation()">Manage</button><button class="job-btn primary" onclick="event.stopPropagation();openPlayer('Chill Vibes 2026')">▶ Play</button></div>
+<div id="recentJobs">
+<div class="empty-state" id="recentEmpty"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg><div style="font-size:14px;font-weight:600">No recent downloads</div><p>Paste a URL above to start</p></div>
 </div>
 <div style="height:16px"></div>
 </div>
 
 <!-- BROWSE -->
 <div class="screen" id="s-browse">
-<div class="header"><div class="header-icon"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></div><div class="header-title">Browse</div><div class="header-btn" onclick="openSettings()"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg></div></div>
-<div class="glass-card" style="padding:6px 6px 6px 14px;display:flex;align-items:center;gap:8px"><svg width="18" height="18" fill="var(--muted)" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg><input type="text" placeholder="Search YouTube, SoundCloud…" style="flex:1;background:none;border:none;outline:none;color:var(--text);font-size:14px;font-family:inherit"><div style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-light));display:flex;align-items:center;justify-content:center"><svg width="16" height="16" fill="white" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></div></div>
+<div class="header"><div class="header-icon"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></div><div class="header-title">Browse</div><div class="header-btn" onclick="openSettings()"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg></div></div>
+<div class="glass-card" style="padding:6px 6px 6px 14px;display:flex;align-items:center;gap:8px"><svg width="18" height="18" fill="var(--muted)" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg><input type="text" placeholder="Search YouTube, SoundCloud…"" style="flex:1;background:none;border:none;outline:none;color:var(--text);font-size:14px;font-family:inherit"><div style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-light));display:flex;align-items:center;justify-content:center"><svg width="16" height="16" fill="white" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></div></div>
 <div class="section-label">Platforms</div>
 <div style="display:flex;gap:6px;flex-wrap:wrap"><div class="pill accent">▶ YouTube</div><div class="pill blue">♫ SoundCloud</div><div class="pill">🎵 Spotify</div><div class="pill">📸 Instagram</div><div class="pill">🐦 Twitter/X</div><div class="pill">📱 TikTok</div><div class="pill">🎬 Vimeo</div></div>
 <div class="section-label">Trending</div>
@@ -155,24 +165,20 @@ body{display:flex;flex-direction:column}
 
 <!-- GALLERY -->
 <div class="screen" id="s-gallery">
-<div class="header"><div class="header-icon"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></div><div class="header-title">Gallery</div><div class="header-btn" onclick="openSettings()"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg></div></div>
-<div style="display:flex;gap:6px;margin-bottom:12px"><div class="pill accent">All (24)</div><div class="pill">Video (18)</div><div class="pill">Audio (6)</div></div>
+<div class="header"><div class="header-icon"><svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg></div><div class="header-title">Gallery</div><div class="header-btn" onclick="openSettings()"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg></div></div>
+<div style="display:flex;gap:6px;margin-bottom:12px" id="galFilters"><div class="pill accent" onclick="galFilter('all')">All (<span id="galAllN">0</span>)</div><div class="pill" onclick="galFilter('video')">Video (<span id="galVidN">0</span>)</div><div class="pill" onclick="galFilter('audio')">Audio (<span id="galAudN">0</span>)</div></div>
+<div class="gallery-toolbar" id="galToolbar"><span id="galSelCount">0 selected</span><button class="job-btn danger" onclick="deleteSelected()">Delete</button><button class="job-btn ghost" onclick="clearSelection()">Cancel</button></div>
 <div class="gallery-grid" id="galGrid"></div>
+<div class="empty-state" id="galEmpty" style="display:none"><svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg><div style="font-size:14px;font-weight:600">Gallery is empty</div><p>Downloaded media will appear here</p></div>
 <div style="height:16px"></div>
 </div>
 
 <!-- DOWNLOADS -->
 <div class="screen" id="s-downloads">
 <div class="header"><div class="header-icon"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></div><div class="header-title">Downloads</div><div class="header-btn" onclick="openSettings()"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg></div></div>
-<div class="segment" style="margin-bottom:14px"><div class="segment-item active" onclick="dlTab(0)">Active (3)</div><div class="segment-item" onclick="dlTab(1)">Done (21)</div></div>
-<div id="dlActive">
-<div class="job-card"><div style="display:flex;justify-content:space-between"><div class="job-title">Lo-Fi Hip Hop Radio 📚</div><div class="pill accent">MP4</div></div><div class="job-sub">youtube.com · 1080p</div><div class="progress-bar"><div class="progress-fill" style="width:72%"></div></div><div class="job-actions"><button class="job-btn ghost">Pause</button><button class="job-btn outline">Cancel</button></div></div>
-<div class="job-card"><div style="display:flex;justify-content:space-between"><div class="job-title">Chill Vibes 2026</div><div class="pill blue">MP3</div></div><div class="job-sub">soundcloud.com · 320kbps</div><div class="progress-bar"><div class="progress-fill" style="width:38%"></div></div><div class="job-actions"><button class="job-btn ghost">Pause</button><button class="job-btn outline">Cancel</button></div></div>
-<div class="job-card"><div style="display:flex;justify-content:space-between"><div class="job-title">React Tutorial</div><div class="pill">Queued</div></div><div class="job-sub">youtube.com · Waiting…</div><div class="job-actions"><button class="job-btn outline">Cancel</button></div></div>
-</div>
-<div id="dlDone" style="display:none">
-<div class="job-card" onclick="openPlayer('Lo-Fi Hip Hop')"><div style="display:flex;justify-content:space-between"><div class="job-title">Lo-Fi Hip Hop Radio 📚</div><div class="pill accent">MP4</div></div><div class="job-sub">Completed · 2.4 GB</div><div class="job-actions"><button class="job-btn primary" onclick="event.stopPropagation();openPlayer('Lo-Fi Hip Hop')">▶ Play</button></div></div>
-</div>
+<div class="segment" style="margin-bottom:14px"><div class="segment-item active" onclick="dlTab(0)">Active (<span id="dlActiveN">0</span>)</div><div class="segment-item" onclick="dlTab(1)">Done (<span id="dlDoneN">0</span>)</div></div>
+<div id="dlActive"><div class="empty-state" id="dlActiveEmpty"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg><div style="font-size:14px;font-weight:600">No active downloads</div></div></div>
+<div id="dlDone" style="display:none"><div class="empty-state" id="dlDoneEmpty"><svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg><div style="font-size:14px;font-weight:600">No completed downloads</div></div></div>
 <div style="height:16px"></div>
 </div>
 </div><!-- end screens -->
@@ -202,6 +208,7 @@ body{display:flex;flex-direction:column}
 <!-- SETTINGS -->
 <div class="settings-screen" id="settingsScr">
 <div style="display:flex;align-items:center;gap:8px;padding:max(40px,env(safe-area-inset-top)) 0 12px"><div class="back-btn" onclick="closeSettings()"><svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></div><div style="font-size:20px;font-weight:700;color:var(--text-bright);flex:1">Settings</div></div>
+
 <div class="section-label">Appearance</div>
 <div class="glass-card" style="padding:12px">
 <div class="row"><div class="row-icon pink"><svg viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-1 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8z"/></svg></div><div><div class="row-title">App theme</div></div></div>
@@ -219,15 +226,37 @@ body{display:flex;flex-direction:column}
 <div class="color-dot" style="background:#EC4899" data-a="#EC4899" data-l="#F472B6" data-n="Pink" onclick="pickColor(this)"></div>
 </div>
 </div>
+
 <div class="section-label">Engine</div>
 <div class="glass-card" style="padding:12px">
 <div class="row"><div class="row-icon"><svg viewBox="0 0 24 24"><path d="M15 18.5c-2.51 0-4.68-1.42-5.76-3.5H15v-2H8.58c-.05-.33-.08-.66-.08-1s.03-.67.08-1H15V9H9.24C10.32 6.92 12.5 5.5 15 5.5c1.61 0 3.09.59 4.23 1.57L21 5.3C19.41 3.87 17.31 3 15 3c-3.92 0-7.24 2.51-8.48 6H3v2h3.06c-.04.33-.06.66-.06 1 0 .34.02.67.06 1H3v2h3.52c1.24 3.49 4.56 6 8.48 6 2.31 0 4.41-.87 6-2.3l-1.78-1.77c-1.13.98-2.6 1.57-4.22 1.57z"/></svg></div><div><div class="row-title">Parallel transfer</div><div class="row-sub">Adaptive connections</div></div><div class="toggle on" onclick="this.classList.toggle('on')"></div></div>
 <div style="height:1px;background:var(--divider);margin:4px 0"></div>
-<div class="row"><div class="row-icon"><svg viewBox="0 0 24 24"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg></div><div><div class="row-title">WiFi only</div><div class="row-sub">Pause on mobile data</div></div><div class="toggle" onclick="this.classList.toggle('on')"></div></div>
+<div class="row"><div class="row-icon"><svg viewBox="0 0 24 24"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg></div><div><div class="row-title">WiFi only</div><div class="row-sub">Pause on mobile data</div></div><div class="toggle" id="wifiToggle" onclick="toggleWifi(this)"></div></div>
 <div style="height:1px;background:var(--divider);margin:4px 0"></div>
-<div class="row"><div class="row-icon pink"><svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg></div><div><div class="row-title">Storage</div><div class="row-sub">/MediaGrabber</div></div></div>
+<div class="row" onclick="pickStorage()"><div class="row-icon pink"><svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg></div><div><div class="row-title">Storage location</div><div class="row-sub" id="storageLbl">/MediaGrabber</div></div><svg class="row-arrow" width="18" height="18" viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></div>
+<div style="height:1px;background:var(--divider);margin:4px 0"></div>
+<div class="row" onclick="checkUpdate()"><div class="row-icon green"><svg viewBox="0 0 24 24"><path d="M21 10.12h-6.78l2.74-2.82c-2.73-2.7-7.15-2.8-9.88-.1-2.73 2.71-2.73 7.08 0 9.79s7.15 2.71 9.88 0C18.32 15.65 19 14.08 19 12.1h2c0 1.98-.88 4.55-2.64 6.29-3.51 3.48-9.21 3.48-12.72 0-3.5-3.47-3.5-9.11 0-12.58 3.51-3.47 9.14-3.49 12.65-.06L21 3v7.12z"/></svg></div><div><div class="row-title">Check for updates</div><div class="row-sub">Current: v5.0.0</div></div><svg class="row-arrow" width="18" height="18" viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></div>
 </div>
-<div style="text-align:center;margin:20px 0;font-size:11px;color:var(--muted)">Media Grabber v4.7.0</div>
+
+<div class="section-label">Support & Community</div>
+<div class="glass-card" style="padding:12px">
+<div class="telegram-btn" onclick="openTelegram()"><svg viewBox="0 0 24 24"><path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/></svg>Join Telegram Group</div>
+<div style="height:1px;background:var(--divider);margin:12px 0"></div>
+<div class="row" onclick="reportBug()"><div class="row-icon amber"><svg viewBox="0 0 24 24"><path d="M20 8h-2.81c-.45-.78-1.07-1.45-1.82-1.96L17 4.41 15.59 3l-2.17 2.17C12.96 5.06 12.49 5 12 5s-.96.06-1.41.17L8.41 3 7 4.41l1.62 1.63C7.88 6.55 7.26 7.22 6.81 8H4v2h2.09c-.05.33-.09.66-.09 1v1H4v2h2v1c0 .34.04.67.09 1H4v2h2.81c1.04 1.79 2.97 3 5.19 3s4.15-1.21 5.19-3H20v-2h-2.09c.05-.33.09-.66.09-1v-1h2v-2h-2v-1c0-.34-.04-.67-.09-1H20V8zm-6 8h-4v-2h4v2zm0-4h-4v-2h4v2z"/></svg></div><div><div class="row-title">Report a bug</div><div class="row-sub">Send feedback to the developer</div></div><svg class="row-arrow" width="18" height="18" viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></div>
+<div style="height:1px;background:var(--divider);margin:4px 0"></div>
+<div class="row" onclick="openGithub()"><div class="row-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.166 6.839 9.489.5.092.682-.217.682-.482 0-.237-.009-.866-.013-1.7-2.782.603-3.369-1.342-3.369-1.342-.454-1.155-1.11-1.462-1.11-1.462-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.831.092-.646.35-1.086.636-1.336-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.268 2.75 1.026A9.578 9.578 0 0112 6.836c.85.004 1.705.114 2.504.336 1.909-1.294 2.747-1.026 2.747-1.026.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.743 0 .267.18.578.688.48C19.138 20.161 22 16.416 22 12c0-5.523-4.477-10-10-10z"/></svg></div><div><div class="row-title">GitHub Repository</div><div class="row-sub">Star the project · View source</div></div><svg class="row-arrow" width="18" height="18" viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></div>
+<div style="height:1px;background:var(--divider);margin:4px 0"></div>
+<div class="row" onclick="donate()"><div class="row-icon pink"><svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></div><div><div class="row-title">Donate</div><div class="row-sub">Support development</div></div><svg class="row-arrow" width="18" height="18" viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></div>
+</div>
+
+<div class="section-label">About</div>
+<div class="glass-card" style="padding:12px">
+<div class="row" style="cursor:default"><div class="row-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg></div><div><div class="row-title">Media Grabber</div><div class="row-sub">Version 5.0.0 · WebView UI</div></div></div>
+<div style="height:1px;background:var(--divider);margin:4px 0"></div>
+<div class="row" style="cursor:default"><div class="row-icon pink"><svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></div><div><div class="row-title">Developer</div><div class="row-sub">Ben Messaoud Mohamed El Ghazali</div></div></div>
+</div>
+
+<div style="text-align:center;margin:20px 0 32px;font-size:11px;color:var(--muted)">Media Grabber v5.0.0 · Made with ♥</div>
 </div>
 
 <!-- PLAYER -->
@@ -241,63 +270,318 @@ body{display:flex;flex-direction:column}
 <div class="toast" id="toastEl"></div>
 
 <script>
-// Bridge to native Android
+// --- Bridge to native Android ---
 var Native=null;
 try{Native=window.Android}catch(e){}
-function nativeCall(method,args){if(Native&&Native[method])Native[method](args||'')}
+function bridge(method,arg){try{if(Native&&Native[method])return Native[method](arg||'')}catch(e){}return null}
 
-// Clock
-function clock(){var d=new Date();document.getElementById('clock').textContent=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')}
-clock();setInterval(clock,30000);
-
-// Navigation
+// --- Navigation state ---
 var cur='grab';
-function go(tab){if(tab===cur)return;cur=tab;document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById('s-'+tab).classList.add('active');document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.tab===tab));nativeCall('onTabChanged',tab)}
+var navHistory=[];
+var settingsOpen=false,sheetOpen=false,playerOpen=false;
+var selectMode=false,selectedItems={};
 
-// URL input
-function onUrl(){var v=document.getElementById('urlIn').value,s=document.getElementById('urlStatus'),d=document.getElementById('urlDetected');if(v.length>8){s.style.display='flex';if(v.includes('youtube'))d.textContent='URL detected · YouTube';else if(v.includes('soundcloud'))d.textContent='URL detected · SoundCloud';else d.textContent='URL detected'}else s.style.display='none'}
-function doPaste(){nativeCall('pasteFromClipboard','');var u='https://www.youtube.com/watch?v=dQw4w9WgXcQ',inp=document.getElementById('urlIn');inp.value='';var i=0,t=setInterval(()=>{if(i<u.length){inp.value+=u[i];i++;onUrl()}else clearInterval(t)},25)}
+// --- Navigation ---
+function go(tab,skipHistory){
+  if(tab===cur&&!skipHistory)return;
+  if(!skipHistory)navHistory.push(cur);
+  cur=tab;
+  document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active')});
+  document.getElementById('s-'+tab).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(function(n){n.classList.toggle('active',n.dataset.tab===tab)});
+  bridge('onTabChanged',tab);
+  if(tab==='gallery')refreshGallery();
+  if(tab==='downloads')refreshDownloads();
+}
 
-// Download
-function onDownload(){var v=document.getElementById('urlIn').value;if(v.length>5)openSheet(v);else toast('Paste a URL first')}
-function startDl(){closeSheet();toast('⬇ Download started');nativeCall('startDownload',document.getElementById('urlIn').value);setTimeout(()=>go('downloads'),600)}
+// --- Back handling (called from Kotlin) ---
+function handleBack(){
+  if(playerOpen){closePlayer();return true}
+  if(sheetOpen){closeSheet();return true}
+  if(settingsOpen){closeSettings();return true}
+  if(selectMode){clearSelection();return true}
+  if(navHistory.length>0){var prev=navHistory.pop();go(prev,true);return true}
+  return false;
+}
 
-// Quality sheet
-function openSheet(t){document.getElementById('sheetTitle').textContent=t;document.getElementById('sheetOv').classList.add('visible');document.getElementById('qSheet').classList.add('open')}
-function closeSheet(){document.getElementById('sheetOv').classList.remove('visible');document.getElementById('qSheet').classList.remove('open')}
-function selQ(el){document.querySelectorAll('.quality-row').forEach(r=>r.classList.remove('selected'));el.classList.add('selected')}
-function fmtTab(i){var items=document.querySelectorAll('#qSheet .segment-item');items.forEach((s,j)=>s.classList.toggle('active',j===i));var list=document.getElementById('qList');if(i===0)list.innerHTML='<div class="quality-row selected" onclick="selQ(this)"><div class="quality-radio"></div><div><div style="font-size:14px;font-weight:600;color:var(--text)">1080p · MP4</div><div style="font-size:10px;color:var(--muted)">1920×1080</div></div><div style="margin-left:auto;font-size:12px;color:var(--text)">~2.4 GB</div></div><div class="quality-row" onclick="selQ(this)"><div class="quality-radio"></div><div><div style="font-size:14px;font-weight:600;color:var(--text)">720p · MP4</div><div style="font-size:10px;color:var(--muted)">1280×720</div></div><div style="margin-left:auto;font-size:12px;color:var(--text)">~1.1 GB</div></div>';else if(i===1)list.innerHTML='<div class="quality-row selected" onclick="selQ(this)"><div class="quality-radio"></div><div><div style="font-size:14px;font-weight:600;color:var(--text)">320kbps · MP3</div><div style="font-size:10px;color:var(--muted)">Best quality</div></div><div style="margin-left:auto;font-size:12px;color:var(--text)">~84 MB</div></div><div class="quality-row" onclick="selQ(this)"><div class="quality-radio"></div><div><div style="font-size:14px;font-weight:600;color:var(--text)">128kbps · MP3</div><div style="font-size:10px;color:var(--muted)">Smaller file</div></div><div style="margin-left:auto;font-size:12px;color:var(--text)">~35 MB</div></div>';else list.innerHTML='<div class="quality-row selected" onclick="selQ(this)"><div class="quality-radio"></div><div><div style="font-size:14px;font-weight:600;color:var(--text)">Original · JPG</div><div style="font-size:10px;color:var(--muted)">Full resolution</div></div><div style="margin-left:auto;font-size:12px;color:var(--text)">~2.1 MB</div></div>'}
+// --- URL input & detection ---
+function onUrl(){
+  var v=document.getElementById('urlIn').value,s=document.getElementById('urlStatus'),d=document.getElementById('urlDetected');
+  if(v.length>8){
+    s.style.display='flex';
+    if(v.includes('youtube')||v.includes('youtu.be'))d.textContent='URL detected · YouTube';
+    else if(v.includes('soundcloud'))d.textContent='URL detected · SoundCloud';
+    else if(v.includes('spotify'))d.textContent='URL detected · Spotify';
+    else if(v.includes('instagram'))d.textContent='URL detected · Instagram';
+    else if(v.includes('twitter')||v.includes('x.com'))d.textContent='URL detected · Twitter/X';
+    else if(v.includes('tiktok'))d.textContent='URL detected · TikTok';
+    else if(v.includes('vimeo'))d.textContent='URL detected · Vimeo';
+    else if(v.match(/^https?:\/\//))d.textContent='URL detected';
+    else s.style.display='none';
+  }else s.style.display='none';
+}
 
-// Gallery
-var galData=[{t:'v',d:'12:34'},{t:'a',d:'3:45'},{t:'v',d:'1:02'},{t:'v',d:'8:22'},{t:'a',d:'4:11'},{t:'v',d:'22:07'},{t:'a',d:'5:30'},{t:'v',d:'45:12'},{t:'v',d:'15:44'},{t:'v',d:'3:33'},{t:'a',d:'6:12'},{t:'v',d:'28:50'}];
-function renderGal(){var g=document.getElementById('galGrid');g.innerHTML=galData.map(i=>'<div class="gallery-item" onclick="openPlayer(\'Media\')"><div class="badge '+(i.t==='v'?'v':'a')+'"><svg viewBox="0 0 24 24"><path d="'+(i.t==='v'?'M8 5v14l11-7z':'M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z')+'"/></svg></div><svg viewBox="0 0 24 24"><path d="'+(i.t==='v'?'M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z':'M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z')+'"/></svg><div class="dur">'+i.d+'</div></div>').join('')}
-renderGal();
+// --- Paste from clipboard ---
+function doPaste(){
+  var clip=bridge('pasteFromClipboard','');
+  if(clip&&clip.length>0){
+    document.getElementById('urlIn').value=clip;
+    onUrl();
+    toast('Pasted from clipboard');
+  }else{
+    toast('Clipboard is empty');
+  }
+}
 
-// Downloads tabs
-function dlTab(i){var items=document.querySelectorAll('#s-downloads .segment-item');items.forEach((s,j)=>s.classList.toggle('active',j===i));document.getElementById('dlActive').style.display=i===0?'block':'none';document.getElementById('dlDone').style.display=i===1?'block':'none'}
+// Auto-detect clipboard on app resume (called from Kotlin)
+function onResumeCheck(){
+  var clip=bridge('pasteFromClipboard','');
+  if(clip&&(clip.includes('http://')||clip.includes('https://'))){
+    var inp=document.getElementById('urlIn');
+    if(inp.value===''){
+      inp.value=clip;
+      onUrl();
+      toast('Link detected from clipboard');
+    }
+  }
+}
 
-// Settings
-function openSettings(){document.getElementById('settingsScr').classList.add('visible');document.getElementById('botNav').style.display='none'}
-function closeSettings(){document.getElementById('settingsScr').classList.remove('visible');document.getElementById('botNav').style.display='flex'}
+// --- Download ---
+function onDownload(){
+  var inp=document.getElementById('urlIn');
+  var v=inp.value;
+  if(!v||v.length<5){
+    // Try paste first
+    var clip=bridge('pasteFromClipboard','');
+    if(clip&&(clip.includes('http://')||clip.includes('https://'))){
+      inp.value=clip;
+      onUrl();
+      v=clip;
+    }
+  }
+  if(v&&v.length>5)openSheet(v);
+  else toast('Paste a URL first');
+}
+function startDl(){
+  closeSheet();
+  var url=document.getElementById('urlIn').value;
+  toast('⬇ Download started');
+  bridge('startDownload',url);
+  setTimeout(function(){go('downloads')},600);
+}
 
-// Color picker
-function pickColor(el){document.querySelectorAll('.color-dot').forEach(d=>d.classList.remove('active'));el.classList.add('active');var a=el.dataset.a,l=el.dataset.l,n=el.dataset.n,r=document.documentElement;r.style.setProperty('--accent',a);r.style.setProperty('--accent-light',l);r.style.setProperty('--accent-glow',a+'2E');r.style.setProperty('--accent-shadow-md',a+'40');document.getElementById('accentLbl').textContent=n;toast('Accent: '+n);nativeCall('onAccentChanged',a)}
+// --- Quality sheet ---
+function openSheet(t){
+  document.getElementById('sheetTitle').textContent=t;
+  document.getElementById('sheetOv').classList.add('visible');
+  document.getElementById('qSheet').classList.add('open');
+  sheetOpen=true;
+}
+function closeSheet(){
+  document.getElementById('sheetOv').classList.remove('visible');
+  document.getElementById('qSheet').classList.remove('open');
+  sheetOpen=false;
+}
+function selQ(el){document.querySelectorAll('.quality-row').forEach(function(r){r.classList.remove('selected')});el.classList.add('selected')}
+function fmtTab(i){
+  var items=document.querySelectorAll('#qSheet .segment-item');
+  items.forEach(function(s,j){s.classList.toggle('active',j===i)});
+  var list=document.getElementById('qList');
+  if(i===0)list.innerHTML='<div class="quality-row selected" onclick="selQ(this)"><div class="quality-radio"></div><div><div style="font-size:14px;font-weight:600;color:var(--text)">1080p · MP4</div><div style="font-size:10px;color:var(--muted)">1920×1080</div></div><div style="margin-left:auto;font-size:12px;color:var(--text)">~2.4 GB</div></div><div class="quality-row" onclick="selQ(this)"><div class="quality-radio"></div><div><div style="font-size:14px;font-weight:600;color:var(--text)">720p · MP4</div><div style="font-size:10px;color:var(--muted)">1280×720</div></div><div style="margin-left:auto;font-size:12px;color:var(--text)">~1.1 GB</div></div>';
+  else if(i===1)list.innerHTML='<div class="quality-row selected" onclick="selQ(this)"><div class="quality-radio"></div><div><div style="font-size:14px;font-weight:600;color:var(--text)">320kbps · MP3</div><div style="font-size:10px;color:var(--muted)">Best quality</div></div><div style="margin-left:auto;font-size:12px;color:var(--text)">~84 MB</div></div><div class="quality-row" onclick="selQ(this)"><div class="quality-radio"></div><div><div style="font-size:14px;font-weight:600;color:var(--text)">128kbps · MP3</div><div style="font-size:10px;color:var(--muted)">Smaller file</div></div><div style="margin-left:auto;font-size:12px;color:var(--text)">~35 MB</div></div>';
+  else list.innerHTML='<div class="quality-row selected" onclick="selQ(this)"><div class="quality-radio"></div><div><div style="font-size:14px;font-weight:600;color:var(--text)">Original · JPG</div><div style="font-size:10px;color:var(--muted)">Full resolution</div></div><div style="margin-left:auto;font-size:12px;color:var(--text)">~2.1 MB</div></div>';
+}
 
-// Player
+// --- Gallery ---
+var galItems=[];
+var galCurFilter='all';
+
+function refreshGallery(){
+  var raw=bridge('getGalleryFiles','');
+  try{galItems=raw?JSON.parse(raw):[];}catch(e){galItems=[];}
+  renderGallery();
+}
+
+function renderGallery(){
+  var items=galItems;
+  if(galCurFilter==='video')items=items.filter(function(i){return i.type==='video'});
+  else if(galCurFilter==='audio')items=items.filter(function(i){return i.type==='audio'});
+  var allN=galItems.length,vidN=galItems.filter(function(i){return i.type==='video'}).length,audN=galItems.filter(function(i){return i.type==='audio'}).length;
+  document.getElementById('galAllN').textContent=allN;
+  document.getElementById('galVidN').textContent=vidN;
+  document.getElementById('galAudN').textContent=audN;
+  var g=document.getElementById('galGrid'),empty=document.getElementById('galEmpty');
+  if(items.length===0){g.innerHTML='';empty.style.display='block';return}
+  empty.style.display='none';
+  g.innerHTML=items.map(function(it,idx){
+    var sel=selectedItems['g_'+idx]?' selected':'';
+    return '<div class="gallery-item'+sel+'" data-idx="'+idx+'" onclick="galClick('+idx+')" oncontextmenu="galLongPress('+idx+');return false"><div class="sel-dot"><svg width="12" height="12" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg></div><div class="badge '+(it.type==='video'?'v':'a')+'"><svg viewBox="0 0 24 24"><path d="'+(it.type==='video'?'M8 5v14l11-7z':'M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z')+'"/></svg></div><svg viewBox="0 0 24 24"><path d="'+(it.type==='video'?'M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z':'M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z')+'"/></svg><div class="dur">'+(it.duration||'')+'</div></div>';
+  }).join('');
+}
+
+function galFilter(f){
+  galCurFilter=f;
+  var pills=document.querySelectorAll('#galFilters .pill');
+  pills.forEach(function(p,i){p.classList.toggle('accent',i===(f==='all'?0:f==='video'?1:2));if(i!==(f==='all'?0:f==='video'?1:2))p.classList.remove('accent')});
+  renderGallery();
+}
+
+var longPressTimer=null;
+function galLongPress(idx){
+  selectMode=true;
+  selectedItems['g_'+idx]=true;
+  updateSelectionUI();
+}
+function galClick(idx){
+  if(selectMode){
+    if(selectedItems['g_'+idx])delete selectedItems['g_'+idx];
+    else selectedItems['g_'+idx]=true;
+    var count=Object.keys(selectedItems).filter(function(k){return k.startsWith('g_')}).length;
+    if(count===0){selectMode=false;selectedItems={}}
+    updateSelectionUI();
+  }else{
+    var it=galItems[idx];
+    if(it)bridge('openFile',it.path||'');
+  }
+}
+function updateSelectionUI(){
+  renderGallery();
+  var tb=document.getElementById('galToolbar');
+  var count=Object.keys(selectedItems).filter(function(k){return k.startsWith('g_')}).length;
+  if(selectMode&&count>0){tb.classList.add('visible');document.getElementById('galSelCount').textContent=count+' selected'}
+  else{tb.classList.remove('visible');selectMode=false;selectedItems={}}
+}
+function deleteSelected(){
+  var keys=Object.keys(selectedItems).filter(function(k){return k.startsWith('g_')});
+  keys.forEach(function(k){
+    var idx=parseInt(k.split('_')[1]);
+    if(galItems[idx])bridge('deleteFile',galItems[idx].path||'');
+  });
+  selectedItems={};selectMode=false;
+  toast('Deleted '+keys.length+' item(s)');
+  refreshGallery();
+  updateSelectionUI();
+}
+function clearSelection(){selectedItems={};selectMode=false;updateSelectionUI()}
+
+// --- Downloads ---
+var dlItems={active:[],done:[]};
+
+function refreshDownloads(){
+  var raw=bridge('getDownloadHistory','');
+  try{var d=raw?JSON.parse(raw):{active:[],done:[]};dlItems=d;}catch(e){dlItems={active:[],done:[]};}
+  renderDownloads();
+}
+
+function renderDownloads(){
+  document.getElementById('dlActiveN').textContent=dlItems.active.length;
+  document.getElementById('dlDoneN').textContent=dlItems.done.length;
+  var ac=document.getElementById('dlActive'),dn=document.getElementById('dlDone');
+  if(dlItems.active.length===0){ac.innerHTML='<div class="empty-state"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg><div style="font-size:14px;font-weight:600">No active downloads</div></div>'}
+  else{ac.innerHTML=dlItems.active.map(function(j){return '<div class="job-card"><div style="display:flex;justify-content:space-between"><div class="job-title">'+j.title+'</div><div class="pill '+(j.format==='MP3'?'blue':'accent')+'">'+j.format+'</div></div><div class="job-sub">'+j.source+' · '+j.quality+'</div><div class="progress-bar"><div class="progress-fill" style="width:'+j.progress+'%"></div></div><div class="job-actions"><button class="job-btn ghost" onclick="bridge(\'pauseDownload\',\''+j.id+'\')">Pause</button><button class="job-btn outline" onclick="bridge(\'cancelDownload\',\''+j.id+'\')">Cancel</button></div></div>'}).join('')}
+  if(dlItems.done.length===0){dn.innerHTML='<div class="empty-state"><svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg><div style="font-size:14px;font-weight:600">No completed downloads</div></div>'}
+  else{dn.innerHTML=dlItems.done.map(function(j){return '<div class="job-card" onclick="bridge(\'openFile\',\''+j.path+'\')"><div style="display:flex;justify-content:space-between"><div class="job-title">'+j.title+'</div><div class="pill '+(j.format==='MP3'?'blue':'accent')+'">'+j.format+'</div></div><div class="job-sub">Completed · '+j.size+'</div><div class="job-actions"><button class="job-btn primary" onclick="event.stopPropagation();bridge(\'openFile\',\''+j.path+'\')">▶ Open</button><button class="job-btn ghost" onclick="event.stopPropagation();bridge(\'shareFile\',\''+j.path+'\')">Share</button></div></div>'}).join('')}
+}
+
+function dlTab(i){
+  var items=document.querySelectorAll('#s-downloads .segment-item');
+  items.forEach(function(s,j){s.classList.toggle('active',j===i)});
+  document.getElementById('dlActive').style.display=i===0?'block':'none';
+  document.getElementById('dlDone').style.display=i===1?'block':'none';
+}
+
+// Called from Kotlin when download state changes
+function onDownloadUpdate(json){
+  try{dlItems=JSON.parse(json);renderDownloads()}catch(e){}
+}
+
+// --- Settings ---
+function openSettings(){
+  document.getElementById('settingsScr').classList.add('visible');
+  document.getElementById('botNav').style.display='none';
+  settingsOpen=true;
+}
+function closeSettings(){
+  document.getElementById('settingsScr').classList.remove('visible');
+  document.getElementById('botNav').style.display='flex';
+  settingsOpen=false;
+}
+
+function pickStorage(){bridge('pickStorage','')}
+function onStoragePicked(uri,lbl){
+  document.getElementById('storageLbl').textContent=lbl||uri;
+  toast('Storage updated');
+}
+
+function toggleWifi(el){
+  el.classList.toggle('on');
+  bridge('setWifiOnly',el.classList.contains('on')?'true':'false');
+}
+
+function checkUpdate(){
+  toast('Checking for updates…');
+  bridge('checkUpdate','');
+}
+
+function openTelegram(){bridge('openUrl','https://t.me/media_grabber')}
+function reportBug(){bridge('reportBug','')}
+function openGithub(){bridge('openUrl','https://github.com/benmessaoudmohamedelghazali/MediaGrabber')}
+function donate(){bridge('openUrl','https://github.com/sponsors/benmessaoudmohamedelghazali')}
+
+// --- Color picker ---
+function pickColor(el){
+  document.querySelectorAll('.color-dot').forEach(function(d){d.classList.remove('active')});
+  el.classList.add('active');
+  var a=el.dataset.a,l=el.dataset.l,n=el.dataset.n,r=document.documentElement;
+  r.style.setProperty('--accent',a);
+  r.style.setProperty('--accent-light',l);
+  r.style.setProperty('--accent-glow',a+'2E');
+  r.style.setProperty('--accent-shadow-md',a+'40');
+  document.getElementById('accentLbl').textContent=n;
+  toast('Accent: '+n);
+  bridge('onAccentChanged',a);
+}
+
+// --- Player ---
 var playing=false,playInt=null,playSec=0;
-function openPlayer(t){document.getElementById('pTitle').textContent=t;document.getElementById('playerOv').classList.add('visible');document.getElementById('botNav').style.display='none';playSec=0;playing=false;updPlayIcon()}
-function closePlayer(){document.getElementById('playerOv').classList.remove('visible');document.getElementById('botNav').style.display='flex';playing=false;clearInterval(playInt);updPlayIcon()}
-function togglePlay(){playing=!playing;updPlayIcon();if(playing){playInt=setInterval(()=>{playSec++;document.getElementById('pFill').style.width=Math.min(100,(playSec/754)*100)+'%';document.getElementById('pTime').textContent=Math.floor(playSec/60)+':'+String(playSec%60).padStart(2,'0')},1000)}else clearInterval(playInt)}
-function updPlayIcon(){var play='<path d="M8 5v14l11-7z"/>',pause='<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';document.getElementById('pIcon').innerHTML=playing?pause:play;document.getElementById('pIcon2').innerHTML=playing?pause:play}
+function openPlayer(t){
+  document.getElementById('pTitle').textContent=t;
+  document.getElementById('playerOv').classList.add('visible');
+  document.getElementById('botNav').style.display='none';
+  playSec=0;playing=false;updPlayIcon();playerOpen=true;
+}
+function closePlayer(){
+  document.getElementById('playerOv').classList.remove('visible');
+  document.getElementById('botNav').style.display='flex';
+  playing=false;clearInterval(playInt);updPlayIcon();playerOpen=false;
+}
+function togglePlay(){
+  playing=!playing;updPlayIcon();
+  if(playing){playInt=setInterval(function(){playSec++;document.getElementById('pFill').style.width=Math.min(100,(playSec/754)*100)+'%';document.getElementById('pTime').textContent=Math.floor(playSec/60)+':'+String(playSec%60).padStart(2,'0')},1000)}
+  else clearInterval(playInt);
+}
+function updPlayIcon(){
+  var play='<path d="M8 5v14l11-7z"/>',pause='<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+  document.getElementById('pIcon').innerHTML=playing?pause:play;
+  document.getElementById('pIcon2').innerHTML=playing?pause:play;
+}
 function seek(e){var r=e.target.getBoundingClientRect();var p=((e.clientX-r.left)/r.width)*100;document.getElementById('pFill').style.width=p+'%';playSec=Math.floor((p/100)*754)}
 
-// Toast
+// --- Toast ---
 var toastTmr;
-function toast(m){var t=document.getElementById('toastEl');t.textContent=m;t.classList.add('visible');clearTimeout(toastTmr);toastTmr=setTimeout(()=>t.classList.remove('visible'),2200)}
+function toast(m){var t=document.getElementById('toastEl');t.textContent=m;t.classList.add('visible');clearTimeout(toastTmr);toastTmr=setTimeout(function(){t.classList.remove('visible')},2200)}
 
-// Live progress
-var pct=72;
-setInterval(()=>{pct=Math.min(99,pct+.3);var el=document.getElementById('prog1');if(el)el.style.width=pct+'%'},2000);
+// --- Init ---
+// Restore saved accent
+var savedAccent=bridge('getSavedAccent','');
+if(savedAccent){
+  var dot=document.querySelector('.color-dot[data-a="'+savedAccent+'"]');
+  if(dot)pickColor(dot);
+}
+
+// Initial data load
+refreshGallery();
+refreshDownloads();
 </script>
 </body>
 </html>
