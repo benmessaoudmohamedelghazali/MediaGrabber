@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 import unittest
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 HTML = ROOT / "app/src/main/assets/app_ui.html"
@@ -11,6 +12,8 @@ POLICY = ROOT / "app/src/main/java/com/mediahub/grabber/WebBridgeFilePolicy.kt"
 GRADLE = ROOT / "app/build.gradle.kts"
 FILE_PROVIDER = ROOT / "app/src/main/res/xml/file_paths.xml"
 RELEASE = ROOT / ".github/workflows/release.yml"
+MANIFEST = ROOT / "app/src/main/AndroidManifest.xml"
+V6_HOME = ROOT / "app/src/main/java/com/mediahub/grabber/V6HomeActivity.kt"
 
 
 class WebViewBridgeSecurityTests(unittest.TestCase):
@@ -57,6 +60,24 @@ class WebViewBridgeSecurityTests(unittest.TestCase):
         self.assertNotIn("formatId = \"b\"", handler)
         self.assertNotIn("1080p · MP4", self.html)
         self.assertNotIn("~2.4 GB", self.html)
+
+    def test_v6_home_is_the_native_launcher(self):
+        manifest = ET.parse(MANIFEST).getroot()
+        android = "{http://schemas.android.com/apk/res/android}"
+        launchers = []
+        for activity in manifest.findall("./application/activity"):
+            is_main = any(
+                action.get(android + "name") == "android.intent.action.MAIN"
+                for action in activity.findall("./intent-filter/action")
+            )
+            if is_main:
+                launchers.append(activity.get(android + "name"))
+        self.assertEqual(launchers, [".V6HomeActivity"])
+        home = V6_HOME.read_text(encoding="utf-8")
+        self.assertIn("FastMetaProbe.quickInfoWithPlatform(candidate)", home)
+        self.assertIn("PickActivity::class.java", home)
+        self.assertIn("PlaylistActivity::class.java", home)
+        self.assertIn("JobQueue.jobs.collect", home)
 
     def test_debug_build_is_separate_and_version_is_monotonic(self):
         gradle = GRADLE.read_text(encoding="utf-8")
