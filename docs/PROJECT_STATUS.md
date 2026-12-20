@@ -8,11 +8,11 @@ MediaGrabber is an Android 10+ (API 29+) ARM64 media downloader. The current app
 
 The README identifies **5.9.6** as the stable baseline and **6.0.0-alpha.4** (version code **89**) as the latest v6 debug preview. Alpha 3 / code 88 was already released; alpha 4 advances the tester build so it is not mistaken for that existing release. The debug variant installs as `com.mediahub.grabber.debug`; it is not a production update. Keep `MainActivity` as launcher until feature parity, the definition of done in [V6_REBUILD.md](V6_REBUILD.md), and device acceptance have all been met.
 
-**Alpha 3 / code 88 is superseded for this tester build.** The new target is **6.0.0-alpha.4 / code 89**, published as the debug-only pre-release [`debug-v6.0.0-alpha.4`](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/tag/debug-v6.0.0-alpha.4). It is not a stable update. The local Gradle attempt remains blocked by missing Java/JDK, Android SDK/NDK and Rust tools. See [Verification and build status](#verification-and-build-status).
+**Alpha 3 / code 88 is superseded for this tester build.** The new target is **6.0.0-alpha.4 / code 89**; GitHub Actions builds its fresh Debug artifact on the latest successful run attached to [PR #48](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/pull/48). This is not a GitHub Release or stable update. The local Gradle attempt remains blocked by missing Java/JDK, Android SDK/NDK and Rust tools. See [Verification and build status](#verification-and-build-status).
 
 ### Repository/PR status note
 
-At the start of the review, Arena metadata described PR #47 as `pr_open`, while a live `gh pr view 47` query returned `MERGED`. Cleanup, the alpha 4 version bump and tester documentation were carried on the same branch in follow-up PR #48. Alpha 4 is a debug-only pre-release; this does not mark the v6 migration complete or change the production launcher.
+At the start of the review, Arena metadata described PR #47 as `pr_open`, while a live `gh pr view 47` query returned `MERGED`. This cleanup/status update was pushed on the same branch and opened as follow-up PR #48, which is currently open. No branch switch or merge of PR #48 was performed; the checked-out branch and source snapshot above are the basis of this report.
 
 ## Current app and architecture
 
@@ -55,9 +55,9 @@ At the start of the review, Arena metadata described PR #47 as `pr_open`, while 
 - **Python source/resource/security suite:** 68 tests passed after the cleanup with `python3 -m unittest discover -s scripts -p '*_test.py' -v`.
 - **Gradle Debug build attempt:** `./gradlew :app:assembleDebug --no-daemon` exited before Gradle started with `JAVA_HOME is not set and no 'java' command could be found in your PATH`.
 - **Environment check:** `java`, `javac`, `adb`, `sdkmanager`, `cargo` and `rustc` were not found; `JAVA_HOME`, `ANDROID_HOME` and `ANDROID_SDK_ROOT` were unset. No local Android SDK/NDK was found.
-- **Not run locally:** Kotlin/JVM tests, Rust tests, Android resource compilation and device tests. This sandbox has no JDK/Android SDK/NDK or Rust toolchain.
-- **Fresh alpha 4 build:** PR #48's Android & Rust CI passed and produced the Debug APK artifact. The debug-only release workflow separately rebuilds the APK, runs Rust/JVM/Python and dependency checks, verifies package/version/signature with `aapt`/`apksigner`, and publishes `debug-v6.0.0-alpha.4` as a GitHub pre-release.
-- **Release download:** the APK is attached to the [alpha 4 pre-release page](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/tag/debug-v6.0.0-alpha.4). The release is not stable and does not replace device acceptance.
+- **Not run locally:** Kotlin/JVM tests, Rust tests, Android resource compilation, APK signing/package verification, and device tests. The APK artifact was not downloaded into this workspace.
+- **Fresh alpha 4 CI APK:** the Android CI job on PR #48 builds and uploads the `MediaGrabber-debug-pre-release-apk` artifact for version code 89. Download the artifact from the latest successful Android CI run linked on [PR #48](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/pull/48). This job does not run the separate pre-release `aapt`/`apksigner` verification step.
+- **Artifact retrieval:** Actions artifact downloads redirect to a storage host outside this sandbox's network allowlist, so the APK cannot be copied into this workspace. Download it through the [PR #48 Actions page](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/pull/48). Remote build success is not device acceptance.
 - **Device gate:** [device-validation-matrix.md](device-validation-matrix.md) explicitly marks device checks pending. It calls for API 29 and API 34 ARM64 coverage and, where available, a 16 KB-page device/emulator. No physical-device results are claimed here.
 
 To reproduce the CI build locally on a provisioned machine, follow the repository sequence: run Rust tests (`cd rustlib && cargo test --locked`), build/copy the native core (`./build.sh --rust-only`), run `./gradlew :app:testDebugUnitTest --no-daemon`, then `./gradlew :app:assembleDebug --no-daemon`. Verify the resulting `app/build/outputs/apk/debug/app-debug.apk` signature, package `com.mediahub.grabber.debug`, version code `89`, and version name `6.0.0-alpha.4-debug` as in [debug-prerelease.yml](../.github/workflows/debug-prerelease.yml). The current host cannot reproduce these steps until JDK 17, SDK 34, NDK 27 and Rust tooling are available.
@@ -79,8 +79,8 @@ No Android/Kotlin behavior was intentionally changed during the cleanup. The And
 
 ### P0 — Retrieve the alpha 4 Debug APK and execute device acceptance
 
-1. Download `MediaGrabber-6.0.0-alpha.4-debug.apk` from the [alpha 4 GitHub pre-release](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/tag/debug-v6.0.0-alpha.4).
-2. Confirm Android reports package `com.mediahub.grabber.debug`, version code `89`, and version name `6.0.0-alpha.4-debug`. The release workflow verifies the APK signature and badging before publishing. If Android reports a debug signing mismatch, uninstall only the older debug app—never the production app.
+1. Download the fresh `MediaGrabber-debug-pre-release-apk` artifact from the latest successful Android CI run on [PR #48](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/pull/48). The sandbox cannot download the artifact archive directly.
+2. Before installation, verify the APK signature, package `com.mediahub.grabber.debug`, version code `89`, and version name `6.0.0-alpha.4-debug` with Android build tools. The Android CI job builds and uploads the APK but does not run the separate pre-release badging/signature-verification step. If Android reports a debug signing mismatch, uninstall only the older debug app—never the production app.
 3. Refresh the heading/setup details in `device-validation-matrix.md` for the actual v6 candidate, then record device model/API, date, exact steps and outcome for each completed row. Prioritize MP3 codec correctness, format-selection stability, queue recovery/process death, notification/storage permissions, SAF/MediaStore publication, cancellation and updater signature checks.
 4. Keep the release gate **HOLD** until the required API 29/API 34 ARM64 checks are evidenced. CI, compilation and JVM tests are not device acceptance.
 

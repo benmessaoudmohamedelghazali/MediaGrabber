@@ -6,9 +6,9 @@ The package is **`com.mediahub.grabber.debug`**, separate from the production ap
 
 ## Get the APK
 
-Download **`MediaGrabber-6.0.0-alpha.4-debug.apk`** from the GitHub pre-release named **MediaGrabber 6.0.0-alpha.4 — Debug Pre-release**. Open the [alpha 4 release page](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/tag/debug-v6.0.0-alpha.4) and choose the APK asset.
+Open [PR #48](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/pull/48), follow the latest successful Android CI run, and download the **`MediaGrabber-debug-pre-release-apk`** artifact. Extract `app-debug.apk` from the downloaded artifact archive. This is an Actions artifact, not a published GitHub Release.
 
-The debug pre-release workflow verifies the package `com.mediahub.grabber.debug`, version code `89`, version name `6.0.0-alpha.4-debug`, and APK signature with `aapt`/`apksigner` before publishing. This remains a debug-only pre-release, not a stable production update.
+Before installation, verify package `com.mediahub.grabber.debug`, version code `89`, version name `6.0.0-alpha.4-debug`, and the Debug APK signature with Android build tools. The Android CI job compiles and uploads the APK; it does not run the dedicated pre-release `aapt`/`apksigner` verification step.
 
 ## What changed in alpha 4
 

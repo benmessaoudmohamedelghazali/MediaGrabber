@@ -7,7 +7,7 @@
 - Replaces process-wide picker selection handoff with an explicit serializable `MediaRequest`; picker and playlist selections restore through saved state.
 - Adds the `DownloadQueueRepository` boundary while retaining the existing AtomicFile/StateFlow `JobQueue` implementation and persistence behavior.
 - Bug reports now share a redacted preview and require explicit user confirmation before sending.
-- Published as the debug-only GitHub pre-release `debug-v6.0.0-alpha.4`; the release workflow verifies package, version and signature before attaching the APK. No stable release or production tag is created.
+- The fresh alpha 4 Debug APK is built as a CI artifact on [PR #48](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/pull/48); no stable release or production tag is created by this change.
 
 ## v6.0.0-alpha.3 — Build identity (version code 88, debug pre-release)
 
