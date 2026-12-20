@@ -82,13 +82,14 @@ class MediaInfo private constructor(
 
         /** Shared builder for compact metadata + optional format array. */
         private fun build(meta: JSONObject, formatArray: org.json.JSONArray?): MediaInfo {
-            var videos = parseFormats(formatArray, Kind.VIDEO)
-            var audios = parseFormats(formatArray, Kind.AUDIO)
+            val duration = meta.optDouble("duration", 0.0)
+            var videos = parseFormats(formatArray, Kind.VIDEO, duration)
+            var audios = parseFormats(formatArray, Kind.AUDIO, duration)
 
             // Extractors that only expose one stream: synthesise a row so the
             // picker never comes up empty.
             if (videos.isEmpty() && audios.isEmpty()) {
-                synthFromTopLevel(meta)?.let { (isVideo, row) ->
+                synthFromTopLevel(meta, duration)?.let { (isVideo, row) ->
                     if (isVideo) videos = listOf(row) else audios = listOf(row)
                 }
             }
@@ -102,7 +103,7 @@ class MediaInfo private constructor(
                 uploader = meta.optString("uploader")
                     .ifEmpty { meta.optString("channel") }
                     .ifEmpty { meta.optString("extractor") },
-                durationSec = meta.optDouble("duration", 0.0).toInt(),
+                durationSec = duration.toInt().coerceAtLeast(0),
                 thumbnail = meta.optString("thumbnail").ifEmpty { null },
                 isCollection = isCollection,
                 collectionCount = pcount,
@@ -122,12 +123,13 @@ class MediaInfo private constructor(
 
             val rawFormats = item.optJSONArray("formats") ?: root.optJSONArray("formats")
 
-            var videos = parseFormats(rawFormats, Kind.VIDEO)
-            var audios = parseFormats(rawFormats, Kind.AUDIO)
+            val duration = item.optDouble("duration", root.optDouble("duration", 0.0))
+            var videos = parseFormats(rawFormats, Kind.VIDEO, duration)
+            var audios = parseFormats(rawFormats, Kind.AUDIO, duration)
 
             // Some extractors return only top-level fields and no `formats`.
             if (videos.isEmpty() && audios.isEmpty()) {
-                synthFromTopLevel(item)?.let { (isVideo, row) ->
+                synthFromTopLevel(item, duration)?.let { (isVideo, row) ->
                     if (isVideo) videos = listOf(row) else audios = listOf(row)
                 }
             }
@@ -142,7 +144,7 @@ class MediaInfo private constructor(
                     .ifEmpty { root.optString("uploader") }
                     .ifEmpty { root.optString("channel") }
                     .ifEmpty { root.optString("id") },
-                durationSec = item.optDouble("duration", 0.0).toInt(),
+                durationSec = duration.toInt().coerceAtLeast(0),
                 thumbnail = item.optString("thumbnail").ifEmpty { null },
                 isCollection = collection,
                 collectionCount = if (collection) maxOf(entriesCount, 1) else 0,
@@ -152,22 +154,27 @@ class MediaInfo private constructor(
         }
 
         /** Builds one row from `url`/`format_id`/`height`/`ext` at the top level. */
-        private fun synthFromTopLevel(o: JSONObject): Pair<Boolean, FormatRow>? {
+        private fun synthFromTopLevel(o: JSONObject, parentDuration: Double = 0.0): Pair<Boolean, FormatRow>? {
             val formatId = o.optString("format_id")
             if (formatId.isEmpty() || o.optString("url").isEmpty()) return null
             val h = o.optInt("height", 0)
             val ext = o.optString("ext", "mp4")
             val isVideo = h > 0 || o.optString("vcodec", "") !in listOf("", "none") ||
                 ext in listOf("mp4", "webm", "mkv")
-            val size = o.optLong("filesize", 0L).takeIf { it > 0 }
-                ?: o.optLong("filesize_approx", 0L).takeIf { it > 0 } ?: 0L
+            val exactSize = o.optLong("filesize", 0L).takeIf { it > 0 }
+            val reportedApprox = o.optLong("filesize_approx", 0L).takeIf { it > 0 }
+            val duration = o.optDouble("duration", parentDuration)
+            val rate = o.optDouble("tbr", 0.0).takeIf { it > 0 }
+                ?: o.optDouble("abr", 0.0)
+            val size = exactSize ?: reportedApprox ?: estimateBytes(rate, duration)
+            val estimated = exactSize == null && size > 0
             return if (isVideo) {
                 true to FormatRow(
                     kind = Kind.VIDEO,
                     formatId = formatId,
                     label = Ytdlp.resLabel(h, o.optString("format_note")),
                     sub = "${o.optString("vcodec", "video").substringBefore('.')}  ·  .$ext  ·  video+audio",
-                    size = size, height = h,
+                    size = size, height = h, estimated = estimated,
                     fps = o.optDouble("fps", 0.0).toInt(),
                     progressive = true,
                     score = o.optDouble("tbr", 0.0).toLong()
@@ -178,7 +185,7 @@ class MediaInfo private constructor(
                     formatId = formatId,
                     label = o.optDouble("abr", 0.0).toInt().let { if (it > 0) "${it}k" else ext },
                     sub = "${o.optString("acodec", "audio").substringBefore('.')}  ·  .$ext",
-                    size = size, height = 0, fps = 0, progressive = true,
+                    size = size, height = 0, fps = 0, progressive = true, estimated = estimated,
                     score = o.optDouble("abr", 0.0).toLong()
                 )
             }
@@ -191,7 +198,18 @@ class MediaInfo private constructor(
             return t == "playlist" || t == "multi_video"
         }
 
-        private fun parseFormats(arr: org.json.JSONArray?, kind: Kind): List<FormatRow> {
+        /** Convert yt-dlp's kbit/s bitrate and duration into an explicitly approximate byte count. */
+        private fun estimateBytes(bitrateKbps: Double, durationSeconds: Double): Long {
+            if (!bitrateKbps.isFinite() || !durationSeconds.isFinite() ||
+                bitrateKbps <= 0.0 || durationSeconds <= 0.0
+            ) return 0L
+            val estimate = bitrateKbps * 1000.0 / 8.0 * durationSeconds
+            return if (estimate.isFinite() && estimate in 1.0..(Long.MAX_VALUE.toDouble() / 2.0)) {
+                estimate.toLong()
+            } else 0L
+        }
+
+        private fun parseFormats(arr: org.json.JSONArray?, kind: Kind, parentDuration: Double = 0.0): List<FormatRow> {
             if (arr == null) return emptyList()
             val best = LinkedHashMap<String, FormatRow>()
 
@@ -208,10 +226,21 @@ class MediaInfo private constructor(
                 if (id.isEmpty()) continue
                 val h = f.optInt("height", 0)
                 val fps = f.optDouble("fps", 0.0).toInt()
-                val tbr = f.optDouble("tbr", 0.0).toLong()
-                val size = f.optLong("filesize", 0L).takeIf { it > 0 }
-                    ?: f.optLong("filesize_approx", 0L).takeIf { it > 0 }
-                    ?: (f.optJSONObject("filesize_est")?.optLong("video", 0L) ?: 0L)
+                val tbr = f.optDouble("tbr", 0.0)
+                val abr = f.optDouble("abr", 0.0)
+                val exactSize = f.optLong("filesize", 0L).takeIf { it > 0 }
+                val reportedApprox = f.optLong("filesize_approx", 0L).takeIf { it > 0 }
+                    ?: f.optJSONObject("filesize_est")?.let { estimate ->
+                        val video = estimate.optLong("video", 0L)
+                        val audio = estimate.optLong("audio", 0L)
+                        val combined = if (hasAudio && video > 0) video + audio else if (kind == Kind.VIDEO) video else audio
+                        combined.takeIf { it > 0 }
+                    }
+                val streamDuration = f.optDouble("duration", parentDuration).takeIf { it > 0 } ?: parentDuration
+                val rate = if (kind == Kind.VIDEO) tbr else if (abr > 0) abr else tbr
+                val computedEstimate = estimateBytes(rate, streamDuration)
+                val size = exactSize ?: reportedApprox ?: computedEstimate
+                val estimated = exactSize == null && size > 0
                 val ext = f.optString("ext", "?")
                 val note = f.optString("format_note", "")
 
@@ -231,9 +260,10 @@ class MediaInfo private constructor(
                         },
                         size = size,
                         height = h,
+                        estimated = estimated,
                         fps = fps,
                         progressive = hasAudio,
-                        score = (if (hasAudio) 1_000_000L else 0L) + tbr
+                        score = (if (hasAudio) 1_000_000L else 0L) + tbr.toLong()
                     )
                     val prev = best[key]
                     if (prev == null || row.score > prev.score) best[key] = row
@@ -250,6 +280,7 @@ class MediaInfo private constructor(
                         sub = "${acodec.substringBefore('.')}  ·  .$ext",
                         size = size,
                         height = 0,
+                        estimated = estimated,
                         fps = 0,
                         progressive = true,
                         score = abr.toLong()

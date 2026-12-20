@@ -58,7 +58,7 @@ object PhotoPosts {
     }
     suspend fun extract(url: String, timeoutMs: Long = 5000, cancelled: () -> Boolean = { false }, fresh: Boolean = false): Post? {
         if (!supports(url)) {
-            com.mediahub.grabber.Diag.add("photo", "unsupported URL: $url")
+            com.mediahub.grabber.Diag.add("photo", "unsupported URL scheme or host")
             return null
         }
         if (!fresh) cached(url)?.let { 
@@ -71,7 +71,7 @@ object PhotoPosts {
         }
         return NativeHttp.budget(timeoutMs, cancelled) {
             try {
-                val html = NativeHttp.request(url, mapOf("User-Agent" to ua, "Accept" to "text/html,application/json"))
+                val html = NativeHttp.requestPublicPage(url, mapOf("User-Agent" to ua, "Accept" to "text/html,application/json"))
                 if (html == null) {
                     com.mediahub.grabber.Diag.add("photo", "HTTP request failed or returned null")
                     return@budget null
@@ -133,7 +133,7 @@ object PhotoPosts {
                                     com.mediahub.grabber.Diag.add("photo", "oEmbed request failed")
                                 }
                             } catch (e: Exception) {
-                                com.mediahub.grabber.Diag.add("photo", "oEmbed exception: ${e.javaClass.simpleName}: ${e.message}")
+                                com.mediahub.grabber.Diag.add("photo", "oEmbed exception: ${e.javaClass.simpleName}")
                             }
                         }
                     }
@@ -143,7 +143,7 @@ object PhotoPosts {
                 post
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { 
-                com.mediahub.grabber.Diag.add("photo", "exception: ${e.javaClass.simpleName}: ${e.message}")
+                com.mediahub.grabber.Diag.add("photo", "exception: ${e.javaClass.simpleName}")
                 null 
             }
         }
@@ -154,12 +154,12 @@ object PhotoPosts {
         if (host != "instagram.com" && !host.endsWith(".instagram.com")) return null
         val code = Regex("/(?:p|reel|tv)/([A-Za-z0-9_-]+)").find(uri.path.orEmpty())?.groupValues?.get(1)
         if (code == null) {
-            com.mediahub.grabber.Diag.add("photo", "guest form: no post code in path ${uri.path}")
+            com.mediahub.grabber.Diag.add("photo", "guest form: post code missing from path")
             return null
         }
         val mediaId = instagramNumericId(code)
         if (mediaId == null) {
-            com.mediahub.grabber.Diag.add("photo", "guest form: numeric ID conversion failed for code=$code")
+            com.mediahub.grabber.Diag.add("photo", "guest form: post ID conversion failed")
             return null
         }
         val token = Regex("\"LSD\"\\s*,\\s*\\[\\]\\s*,\\s*\\{\\s*\"token\"\\s*:\"([A-Za-z0-9_-]{8,256})\"").find(html)?.groupValues?.get(1)
@@ -167,7 +167,7 @@ object PhotoPosts {
             com.mediahub.grabber.Diag.add("photo", "guest form: LSD token not found in HTML (${html.length} bytes)")
             return null
         }
-        com.mediahub.grabber.Diag.add("photo", "guest form: code=$code mediaId=$mediaId lsd=$token")
+        com.mediahub.grabber.Diag.add("photo", "guest form: public guest token acquired; request prepared")
         val params = linkedMapOf(
             "lsd" to token, "fb_api_caller_class" to "RelayModern",
             "fb_api_req_friendly_name" to "PolarisLoggedOutDesktopWWWPostRootContentQuery",

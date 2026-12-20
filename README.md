@@ -1,247 +1,99 @@
-<div align="center">
+# MediaGrabber
 
-<img src="docs/assets/hero.png" alt="Media Grabber — Liquid Glass media downloader" width="100%" />
+A privacy-focused Android media downloader with fast link intake, format selection, resumable downloads, playlists, batch import, and local media management.
 
-# Media Grabber
+**Current stable baseline:** 5.9.6  
+**Latest v6 preview:** 6.0.0-alpha.2 (debug build; not a stable release).  
+**Rebuild track:** v6 — consistent XML-based Android UI and download reliability improvements (in progress).
 
-**Grab anything. Keep everything. Own your media.**
+[Download latest stable](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/latest) · [Download v6 alpha APK](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/download/debug-v6.0.0-alpha.2/MediaGrabber-6.0.0-alpha.2-debug.apk) · [v6 tester guide](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/tag/debug-v6.0.0-alpha.2) · [Telegram community](https://t.me/MediaGrabberN1) · [Report a bug](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/issues)
 
-An open-source, ad-free, zero-tracking Android downloader powered by **yt-dlp**, **aria2c**, **FFmpeg**, and a **Rust JNI core** — wrapped in a modern **Liquid Glass** UI.
+## Current capabilities
 
-[![CI](https://img.shields.io/github/actions/workflow/status/benmessaoudmohamedelghazali/MediaGrabber/android-ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI)](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/actions/workflows/android-ci.yml)
-[![Release](https://img.shields.io/github/v/release/benmessaoudmohamedelghazali/MediaGrabber?style=flat-square&logo=github&label=release)](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/benmessaoudmohamedelghazali/MediaGrabber/total?style=flat-square&logo=github&label=downloads)](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases)
-[![Android 10+](https://img.shields.io/badge/Android-10%2B-34D399?style=flat-square&logo=android&logoColor=white)](#install)
-[![Kotlin](https://img.shields.io/badge/Kotlin-1.9-4F8CFF?style=flat-square&logo=kotlin&logoColor=white)](#tech-stack)
-[![Rust](https://img.shields.io/badge/Rust-JNI-DEA584?style=flat-square&logo=rust&logoColor=white)](#tech-stack)
-[![License: MIT](https://img.shields.io/github/license/benmessaoudmohamedelghazali/MediaGrabber?style=flat-square&color=34D399)](LICENSE)
+- Link intake through paste, Android share sheet, supported Open With links, and clipboard detection.
+- Metadata preview and format selection for supported sites through the download engine.
+- Video and audio downloads, playlists, batch imports, and configurable download queue.
+- Pause/resume, retry, recovery, progress reporting, and parallel transfers.
+- MediaStore/SAF output, gallery management, and media actions.
+- Built-in browser, engine updates, speed test, and diagnostics.
+- English, French, and Arabic resources.
+- Optional support methods configured by the maintainer.
+- User-initiated, redacted diagnostic submission. Reports are not sent silently.
 
-<br/>
+## v6 preview — alpha 2
 
-[![Download APK](https://img.shields.io/badge/Download-APK-38BDF8?style=for-the-badge&logo=android&logoColor=white)](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/latest/download/app-release.apk)
-[![Release notes](https://img.shields.io/badge/Release_notes-121826?style=for-the-badge&logo=github&logoColor=white)](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/latest)
+Alpha 2 returns to the app's established XML-based main screen and keeps the existing link picker and download screens in the same visual system. It removes the separate, hand-built preview home screen.
 
-<br/>
+This preview includes:
 
-[Features](#-highlights) · [Install](#-install) · [Build from source](#-build-from-source) · [Architecture](#-how-it-works) · [Contributing](#-contributing)
+- The existing Main screen as the single launcher and share/Open With entry point.
+- Gallery navigation sized and styled to match the main app navigation.
+- Live accent-palette application across Main, Gallery, Picker, and Settings.
+- YouTube download format fallback when a native itag is unavailable to the yt-dlp extractor used for the download.
+- Faster Instagram link intake using bounded native metadata probes and preset qualities when a full extraction is slow.
+- Independent photo discovery when the Photos tab is selected.
+- Server-reported Instagram video size when the CDN exposes a content length; otherwise size remains unknown.
 
-</div>
+**Testing note:** The Instagram photo and metadata paths depend on public page/CDN responses. Private, login-gated, or changed provider pages may still fail. The reported video size is populated only when the server exposes a reliable length; no estimated size is invented.
 
----
+- [Download the v6 alpha 2 APK](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/download/debug-v6.0.0-alpha.2/MediaGrabber-6.0.0-alpha.2-debug.apk)
+- [Read the alpha 2 tester guide](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/tag/debug-v6.0.0-alpha.2)
 
-## Find, select, recover (v3.7.0)
+The alpha uses **`com.mediahub.grabber.debug`**, so it can be installed alongside the stable app. It is an early test build and does not replace the production release. The format picker, playlist screen, gallery, settings, and browser remain based on the existing Android UI and activity structure.
 
-- Retry a retained failed download, or retry all failures, without restarting paused/completed jobs.
-- Select multiple queue cards for pause/resume/retry/cancel/history actions.
-- Select saved Gallery media for sharing, favorites and confirmed device deletion.
-- Illustrated bottom tabs and swipe navigation, with browser and system gestures protected.
-- Searchable Settings with category shortcuts; English, French and Arabic labels.
-- Save-stage checkpoints reuse staging rather than blindly re-downloading partially published jobs.
+The v6 work continues on the `rebuild/v6-modern-foundation` branch. Remaining goals include:
 
-See [the guide, recovery boundaries and phone checklist](docs/v3.7.0-navigation-and-recovery.md).
+- Complete the native migration only where it improves consistency and maintainability; do not replace working XML screens without feature and design parity.
+- Organize the code around core platform services, data repositories, domain use cases, and focused feature packages.
+- Make fast metadata preview and full format discovery independent so slow extraction does not freeze the user flow.
+- Improve queue observability, failure explanations, retry/recovery, and process-death handling.
+- Add a secure credential vault for user-provided site credentials.
+- Improve Telegram community integration and consent-first bug reporting through a backend that keeps bot secrets off-device.
+- Preserve existing engine functionality and validate feature parity before promoting v6 to the stable track.
 
-## Post pictures (v3.6.0)
+See [the v6 architecture and migration plan](docs/V6_REBUILD.md). Features listed there are planned until implemented and tested.
 
-Use the **Photos** tab after sharing/pasting a post, then choose one image or
-**Detected photos** to queue the available set. Pictures save to `Pictures/MediaGrabber`
-(or your chosen folder) and appear in My Gallery → Photos. Supported public structured
-post data includes Instagram, Facebook and TikTok; direct HTTPS JPEG/PNG/WebP/etc.
-links are also accepted. Private/login-walled posts and changing site layouts may
-not expose downloadable images, and detection does not guarantee a complete album.
-Photo downloads use their own path, not video thumbnails or MP3 cover files.
-See [photo support and limitations](docs/v3.6.0-photos.md).
+## Build from source
 
-## ✨ Highlights
+Requirements:
 
-<table>
-<tr>
-<td width="33%" valign="top">
+- Android Studio with JDK 17
+- Android SDK 34
+- Android NDK and Rust toolchain for the native library
+- Rust Android target `aarch64-linux-android`
 
-### ⚡ Turbo engine
-Rust-planned downloads with **aria2c** multi-connection transfers, 1–10 parallel jobs, resume, and a built-in speed test.
-
-</td>
-<td width="33%" valign="top">
-
-### 🧊 Liquid Glass
-Edge-to-edge glassmorphism, real-time blur on Android 12+, spring physics, and a frosted fallback on Android 10/11.
-
-</td>
-<td width="33%" valign="top">
-
-### 🕵️ Private by design
-No servers, no ads, no analytics, no tracking SDKs. Everything runs on your device.
-
-</td>
-</tr>
-</table>
-
-## 📥 Downloading, without limits
-
-- **1,800+ sites** — YouTube, TikTok, Instagram, X, Facebook, Reddit, Vimeo, SoundCloud, Twitch, direct URLs, and anything else yt-dlp supports.
-- **Instant quality picker** — `FastMetaProbe` shows title and thumbnail in ~200–350 ms while supported links load their format ladder; YouTube keeps instant presets with a tap-to-load exact qualities action.
-- **Your format, your rules** — video or audio-only, MP3 extraction, clip trimming, embedded subtitles, cover art, and SponsorBlock.
-- **Playlists & batch files** — flat playlist listing, bulk selection, per-item quality, and `.m3u` / `.m3u8` / `.csv` / `.txt` import parsed by Rust.
-- **A queue that behaves** — pause/resume from the exact byte, parallel downloads, Wi-Fi-only mode, speed limits, and clear-finished.
-- **Grab from anywhere** — share sheet, "Open with", built-in browser, or the smart clipboard banner.
-- **Always up to date** — in-app yt-dlp engine updates and one-tap app updates from GitHub Releases.
-
-## 📱 Screens at a glance
-
-| Screen | What it does |
-|---|---|
-| 🏠 **Home** | Paste, share, or browse — smart clipboard detection and one-tap Grab. |
-| 🎚️ **Quality picker** | Instant preview, full format ladder, audio-only, trim, and per-item playlist quality. |
-| 📥 **Queue** | Live progress, speed/ETA, pause/resume, cancel, and parallel downloads. |
-| ⚙️ **Settings** | Destination folder (SAF), parallelism, speed limit, engine update, speed test, and more. |
-
-## 🧠 How it works
-
-```text
-Share / paste a link
-        │
-        ▼
-FastMetaProbe ───────── instant title + thumbnail (oEmbed / OpenGraph)
-        │
-        ▼
-yt-dlp + QuickJS ────── full format ladder, playlists, subtitles
-        │
-        ▼
-Rust JNI planner ────── picks the format selector + connection budget
-        │
-        ▼
-aria2c / yt-dlp ─────── parallel download, resume, merge, post-process
-        │
-        ▼
-MediaStore / SAF ────── Gallery, Music, or your chosen folder
-```
-
-## 🧰 Tech stack
-
-| Layer | Technology |
-|---|---|
-| **UI** | Kotlin, Material 3, ViewBinding, Liquid Glass (`RenderEffect` + frosted fallback) |
-| **Engine** | yt-dlp (bundled CPython + QuickJS), FFmpeg, aria2c |
-| **Native core** | Rust JNI planner (`jni`, `serde`, `csv`, `url`) with a pure-Kotlin fallback |
-| **Playback** | AndroidX Media3 ExoPlayer + Picture-in-Picture |
-| **Storage** | MediaStore on Android 10+, Storage Access Framework for custom folders |
-| **Async** | Kotlin coroutines, StateFlow, foreground `dataSync` service |
-
-## 📲 Install
-
-1. Download the latest **[app-release.apk](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/latest/download/app-release.apk)**.
-2. Open it and allow **Install unknown apps** for your browser or file manager if prompted.
-3. Paste or share a link, pick a quality, and tap **Grab**.
-
-**Requirements:** Android 10+ (API 29) · ARM64 (`arm64-v8a`) device.
-
-Updates are delivered in-app — you'll be notified when a new release is available.
-
-## 🛠️ Build from source
-
-### Prerequisites
-
-- **JDK 17**
-- **Android SDK** Platform 34 + NDK
-- **Rust** with the Android target: `rustup target add aarch64-linux-android`
-- No Gradle install needed — the repo ships the **Gradle 8.7 wrapper**
-
-### Quick build
+Build a debug APK:
 
 ```bash
-export JAVA_HOME=/path/to/jdk-17
-export ANDROID_HOME=/path/to/android-sdk
-export CARGO_HOME=~/.cargo
-
-./build.sh
+./gradlew :app:assembleDebug
 ```
 
-Without a keystore, this builds a debug APK into `dist/`. With a keystore, it produces a signed v1/v2/v3 release APK.
-
-### Signed release
+Run JVM tests:
 
 ```bash
-cp keystore.properties.example keystore.properties   # then fill it in
-cp support.properties.example support.properties     # optional
-./build.sh
+./gradlew :app:testDebugUnitTest
 ```
 
-`keystore.properties`, `support.properties`, and `*.jks` are gitignored — never commit them.
+The debug build uses the isolated application ID `com.mediahub.grabber.debug` and can be installed alongside the production app.
 
-### Tests
+## Local configuration and secrets
 
-```bash
-./gradlew :app:testDebugUnitTest   # Android JVM tests
-cd rustlib && cargo test           # Rust core tests
-```
+Copy the relevant example properties file if one is provided by the maintainer. Local configuration files such as `support.properties` and `keystore.properties` must remain untracked.
 
-<details>
-<summary><strong>Project structure</strong></summary>
+- Never commit signing keys, passwords, cookies, access tokens, payment account secrets, or Telegram bot tokens.
+- User site credentials must be stored using Android Keystore-backed encryption.
+- Telegram bot tokens and report-webhook secrets belong only in backend/CI secret storage, never in the APK.
+- Support/payment values are optional and should remain blank in public builds unless the maintainer explicitly configures them.
+- Bug reports must be reviewed by the user before sending and must redact credentials, cookies, private URLs, and personal identifiers.
 
-```text
-app/src/main/java/com/mediahub/grabber/
-├── MainActivity.kt              # Home, clipboard banner, batch importer, queue tabs
-├── PickActivity.kt              # Instant quality picker + background refine
-├── PlaylistActivity.kt          # Flat playlist viewer + bulk selection
-├── SettingsActivity.kt          # Destination, parallelism, speed test, engine update
-├── DownloadService.kt           # Foreground service, throttled notifications, retry
-├── JobQueue.kt                  # StateFlow queue + AtomicFile persistence
-├── Ytdlp.kt                     # Split core/media init for CPython/yt-dlp
-├── Native.kt                    # Rust JNI bridge + Kotlin fallback
-├── engine/FastMetaProbe.kt      # oEmbed / OpenGraph instant previews
-└── ui/LiquidGlass.kt            # Edge-to-edge, RenderEffect blur, spring physics
+## Privacy
 
-rustlib/src/
-├── lib.rs                       # JNI download/info/list planner + tests
-└── batch.rs                     # M3U / M3U8 / CSV / TXT parser + tests
-```
+Downloads and media management run on-device. Diagnostic upload is user-triggered and consent-based. No bug report should contain authentication material or raw private URLs. Network integrations must be documented and use HTTPS.
 
-</details>
+## Contributing
 
-## 🔒 Privacy & security
+Open an issue with reproduction steps, Android version, app version, and expected/actual behavior. Remove private URLs, account details, cookies, and other secrets before sharing logs. Pull requests should include tests for behavior changes and update documentation when user-visible behavior changes.
 
-- 100% on-device processing — no backend, no account, no telemetry.
-- Network calls go only to the sites you download from and GitHub Releases for update checks.
-- Release APKs are signed with the maintainer's key and verified with `apksigner` in CI.
-- Found a vulnerability? Open a private security advisory instead of a public issue.
+## License
 
-### Import playlists from your phone
-On the Grab screen, tap **Import CSV / M3U playlist**, then choose a document from Android’s file picker. Preview the links, select all or individual items, choose Best video / up to 1080p / up to 720p / original audio / MP3, and tap **Queue**. The app uses your existing parallel-download and destination settings.
-
-- Supported: `.csv`, `.m3u`, `.m3u8` playlist lists, and `.txt`; UTF-8 (optional BOM) or UTF-16 with BOM.
-- Music-export CSVs may use `YouTube Video ID` (also `youtube_video_id`, `youtube_id`, or `video_id`) instead of full URLs. Valid 11-character IDs are converted to YouTube watch links; titles are retained.
-- CSV header aliases include `url`/`link`/`href`/`source`/`uri`, `title`/`name`, and `folder`/`group`. Comma-separated CSV supports quoted titles and optional headers. Headerless CSV uses the first valid URL column.
-- Duplicate links are removed within the imported file; invalid entries are counted before you confirm. The selected output mode overrides CSV quality fields for this import.
-- Limits: **2 MiB per file**, **1,000 valid unique links per import**. Split larger files. Preview does not start network downloads; only Queue confirms them.
-- Import HTTP(S) media/page URLs. Local filesystem paths and HLS segment manifests are not downloadable batch lists. A playlist may contain an HTTP(S) `.m3u8` stream URL as an individual entry.
-- Example file structures: [CSV](docs/examples/playlist.csv) and [M3U](docs/examples/playlist.m3u). Replace their reserved example URLs with media you have permission to download.
-
-### Appearance and fresh extraction reuse
-Choose **Settings → App theme → Follow system / Light / Dark** for the blue/slate design. A newly inspected, eligible single-media result can be reused for up to two minutes to avoid another page extraction; expired or failed handoffs fall back to the original link. Signed stream URLs are not saved in queue/history or the persistent quality cache. Preset-only imports still need their initial extraction.
-
-**Settings → Parallel transfer** explains adaptive HTTP range splitting and concurrent stream fragments. A controlled 32 MiB host test observed 10 simultaneous HTTP responses and matching hashes, including interrupted/resumed transfers; real-source phone throughput is not implied. Details and test scope: [v3.1.0 design and extraction update](docs/v3.1.0-design-extraction.md).
-
-## 🤝 Contributing
-
-Contributions are welcome — bug fixes, translations, UI polish, and new features. Please read [CONTRIBUTING.md](CONTRIBUTING.md), keep PRs focused, and make sure `./gradlew :app:testDebugUnitTest` and `cargo test` pass.
-
-If Media Grabber saves you time, a ⭐ on the repo is the best way to say thanks.
-
-## 🙏 Acknowledgements
-
-[yt-dlp](https://github.com/yt-dlp/yt-dlp) · [youtubedl-android](https://github.com/yausername/youtubedl-android) · [FFmpeg](https://ffmpeg.org/) · [aria2](https://aria2.github.io/) · [QuickJS](https://bellard.org/quickjs/) · [Material Components](https://material.io/) · [AndroidX](https://developer.android.com/jetpack/androidx)
-
-## ⚖️ License & disclaimer
-
-Released under the [MIT License](LICENSE).
-
-Media Grabber is a tool for media you own or have permission to save. Respect copyright and the terms of the platforms you use.
-
-<div align="center">
-<br/>
-<sub>Built with Kotlin, Rust, and an unreasonable amount of coffee.</sub>
-<br/><br/>
-
-[![Star this repo](https://img.shields.io/github/stars/benmessaoudmohamedelghazali/MediaGrabber?style=social)](https://github.com/benmessaoudmohamedelghazali/MediaGrabber)
-
-</div>
+MIT. See [LICENSE](LICENSE).

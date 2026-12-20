@@ -26,6 +26,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var b: ActivitySettingsBinding
     @Volatile private var testingSpeed = false
     private var runningDiagnostics = false
+    private var accentListener: ((Int, Int) -> Unit)? = null
 
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -183,10 +184,17 @@ class SettingsActivity : AppCompatActivity() {
         buildPaletteSwatches()
         render()
         setupDiscovery()
+        accentListener = AppColors.register { accent, accent2 -> applyPaletteColors(accent, accent2) }
     }
 
     private fun scrollTo(view: View) {
-        b.settingsScroll.post { b.settingsScroll.smoothScrollTo(0, view.top); view.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED) }
+        b.settingsScroll.post {
+            val bounds = android.graphics.Rect(0, 0, view.width, view.height)
+            b.settingsScroll.offsetDescendantRectToMyCoords(view, bounds)
+            val topInset = (12 * resources.displayMetrics.density).toInt()
+            b.settingsScroll.smoothScrollTo(0, (bounds.top - topInset).coerceAtLeast(0))
+            view.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED)
+        }
     }
 
     private fun setupDiscovery() {
@@ -264,13 +272,31 @@ class SettingsActivity : AppCompatActivity() {
     private fun renderThemeSegments() {
         val selected = ThemeChoice.values.indexOf(AppTheme.selected(this))
         val gradient = AppColors.currentGradient()
+        val activeBackground = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(gradient.first, gradient.second)
+        ).apply { cornerRadius = resources.getDimension(R.dimen.r_pill) }
         listOf(b.themeSystem, b.themeLight, b.themeDark).forEachIndexed { index, segment ->
             val active = index == selected
-            segment.background = if (active) getDrawable(R.drawable.bg_nav_tab_active) else null
+            segment.background = if (active) activeBackground else null
             segment.setTextColor(getColor(if (active) R.color.cta_text else R.color.muted))
             segment.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
             segment.isSelected = active
         }
+    }
+
+    private fun applyPaletteColors(accent: Int, accent2: Int) {
+        if (!::b.isInitialized || isFinishing || isDestroyed) return
+        PaletteStyler.apply(b.root, this, accent, accent2)
+        b.paletteName.setTextColor(accent2)
+        b.themeValue.setTextColor(accent2)
+        b.settingsSearch.setHintTextColor(accent2)
+        b.searchToggle.imageTintList = android.content.res.ColorStateList.valueOf(accent2)
+        for (index in 0 until b.settingsCategories.childCount) {
+            (b.settingsCategories.getChildAt(index) as? TextView)?.setTextColor(accent)
+        }
+        renderThemeSegments()
+        buildParallelChips()
     }
 
     private fun showThemePicker() {
@@ -307,7 +333,9 @@ class SettingsActivity : AppCompatActivity() {
                     setOnClickListener {
                         PalettePrefs.setSelected(this@SettingsActivity, palette.key)
                         AppColors.init(applicationContext)
-                        recreate()
+                        buildPaletteSwatches()
+                        render()
+                        applyPaletteColors(AppColors.currentAccent(), AppColors.currentAccent2())
                     }
                 }
                 val swatch = TextView(this).apply {
@@ -330,7 +358,7 @@ class SettingsActivity : AppCompatActivity() {
                 cell.addView(TextView(this).apply {
                     text = palette.name
                     textSize = 12f
-                    setTextColor(getColor(if (selected) R.color.accent2 else R.color.muted))
+                    setTextColor(if (selected) AppColors.currentAccent2() else getColor(R.color.muted))
                     gravity = android.view.Gravity.CENTER
                     setPadding(0, (4 * density).toInt(), 0, (2 * density).toInt())
                 })
@@ -361,7 +389,7 @@ class SettingsActivity : AppCompatActivity() {
         applyToggle(b.rowEmbedSubs, R.drawable.ic_subs, R.string.set_subs_title, R.string.set_subs_sub, Prefs.embedSubs(this))
         applyToggle(b.rowEmbedThumb, R.drawable.ic_image, R.string.set_thumb_title, R.string.set_thumb_sub, Prefs.embedThumbnail(this))
         applyToggle(b.rowSponsorBlock, R.drawable.ic_shield, R.string.set_sponsor_title, R.string.set_sponsor_sub, Prefs.sponsorBlock(this))
-        b.version.text = "Media Grabber v${BuildInfo.version} · vc${BuildInfo.code}"
+        b.version.text = "Media Grabber v${BuildInfo.display()}"
         b.paletteName.text = PalettePrefs.selected(this).name
     }
 
@@ -399,13 +427,16 @@ class SettingsActivity : AppCompatActivity() {
     private fun buildParallelChips() {
         b.parallelChips.removeAllViews()
         val current = Prefs.parallelDownloads(this)
+        val (gradientStart, gradientEnd) = AppColors.currentGradient()
         for (n in 1..10) {
             val chip = TextView(this)
             chip.text = n.toString()
             chip.gravity = android.view.Gravity.CENTER
             chip.textSize = 13f
-            chip.setTextColor(getColor(if (n == current) R.color.accent2 else R.color.muted))
-            chip.setBackgroundResource(if (n == current) R.drawable.bg_pill_active else R.drawable.bg_pill)
+            chip.setTextColor(if (n == current) android.graphics.Color.WHITE else getColor(R.color.muted))
+            chip.background = if (n == current) {
+                LiquidGlass.gradientPill(this, gradientStart, gradientEnd, 12f, 0x33FFFFFF)
+            } else getDrawable(R.drawable.bg_pill)
             val lp = LinearLayout.LayoutParams(0, (34 * resources.displayMetrics.density).toInt(), 1f)
             lp.marginEnd = (4 * resources.displayMetrics.density).toInt()
             chip.layoutParams = lp
@@ -601,6 +632,12 @@ class SettingsActivity : AppCompatActivity() {
                 progress.dismiss()
             }
         }
+    }
+
+    override fun onDestroy() {
+        accentListener?.let { AppColors.unregister(it) }
+        accentListener = null
+        super.onDestroy()
     }
 
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()

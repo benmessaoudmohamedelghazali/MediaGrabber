@@ -61,7 +61,7 @@ class QualityAdapter(
             val ctx = b.root.context
             b.label.text = row.label
             b.sub.text = row.sub
-            b.size.text = if (row.size > 0) human(row.size) else "size unknown"
+            b.size.text = if (row.size > 0) (if (row.estimated) "≈" else "") + human(row.size) else "size unknown"
             b.tag.text = if (row.kind == Kind.IMAGE) ctx.getString(R.string.photos_tab) else if (row.kind == Kind.AUDIO) (if (row.audioFormat == "mp3") "MP3" else ctx.getString(R.string.gallery_audio)) else if (row.progressive) "video+audio" else "needs mux"
 
             b.radio.setImageResource(

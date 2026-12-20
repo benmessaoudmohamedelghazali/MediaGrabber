@@ -46,6 +46,10 @@ import java.io.ByteArrayInputStream
 
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        const val EXTRA_OPEN_DOWNLOADS = "com.mediahub.grabber.extra.OPEN_DOWNLOADS"
+    }
+
     private lateinit var b: ActivityMainBinding
     private lateinit var mediaActions: MediaActions
     private lateinit var activeAdapter: JobAdapter
@@ -249,6 +253,11 @@ class MainActivity : AppCompatActivity() {
             switchNav(savedInstanceState.getInt("currentNav", 0))
             renderDownloadTabs()
         }
+        if (intent.getBooleanExtra(EXTRA_OPEN_DOWNLOADS, false)) {
+            showActive = true
+            switchNav(2)
+            intent.removeExtra(EXTRA_OPEN_DOWNLOADS)
+        }
         maybeStartClipWatcher()
         lifecycleScope.launch {
             AppUpdater.checkForUpdate(this@MainActivity)?.let {
@@ -276,16 +285,7 @@ class MainActivity : AppCompatActivity() {
         // The glass pill slides to the destination tab on every switch, both directions.
         // Reduced-motion jumps it (state change kept, movement dropped).
         moveNavIndicator(navSwap[index], animate = changed && LiquidGlass.motionAllowed(b.bottomGlassNav))
-        val tabs = listOf(b.navGrab, b.navBrowse, b.navGallery, b.navDownloads)
-        val activeVisual = navSwap[index]
-        tabs.forEachIndexed { i, tv ->
-            val on = i == activeVisual
-            tv.isSelected = on
-            tv.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(getColor(if (on) R.color.accent else R.color.muted))
-            // All tab backgrounds are transparent: the sliding indicator (navIndicator) carries the
-            // single active pill, so it stays visible over the glass bar while it slides.
-            tv.setTextColor(getColor(if (on) R.color.text else R.color.muted))
-        }
+        applyNavAccent(AppColors.currentAccent(), AppColors.currentAccent2())
         b.brand.text = getString(
             when (index) {
                 1 -> R.string.nav_browse
@@ -338,20 +338,13 @@ class MainActivity : AppCompatActivity() {
 
     /** Apply the live accent color to nav tabs — active tab gets accent background + white text. */
     private fun applyNavAccent(accent: Int, accent2: Int) {
-        val activeTab = navSwap[currentNav]
-        val activeBg = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-            setColor(accent)
-            cornerRadius = 22f * resources.displayMetrics.density
-        }
-        listOf(b.navGrab, b.navBrowse, b.navGallery, b.navDownloads).forEachIndexed { i, tv ->
-            val active = i == activeTab
-            val col = if (active) android.graphics.Color.WHITE else getColor(R.color.muted)
-            tv.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(col)
-            tv.setTextColor(col)
-            tv.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
-            tv.background = if (active) activeBg else null
-        }
+        PaletteStyler.apply(b.root, this, accent, accent2)
+        NavigationStyler.apply(
+            listOf(b.navGrab, b.navBrowse, b.navGallery, b.navDownloads),
+            navSwap[currentNav],
+            this,
+            accent
+        )
         b.destLabel.setTextColor(accent2)
     }
 
@@ -878,7 +871,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleShareIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_DOWNLOADS, false)) {
+            showActive = true
+            switchNav(2)
+            intent.removeExtra(EXTRA_OPEN_DOWNLOADS)
+        } else {
+            handleShareIntent(intent)
+        }
         maybeStartClipWatcher()
     }
 

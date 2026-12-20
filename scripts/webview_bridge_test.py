@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 import unittest
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 HTML = ROOT / "app/src/main/assets/app_ui.html"
@@ -11,6 +12,10 @@ POLICY = ROOT / "app/src/main/java/com/mediahub/grabber/WebBridgeFilePolicy.kt"
 GRADLE = ROOT / "app/build.gradle.kts"
 FILE_PROVIDER = ROOT / "app/src/main/res/xml/file_paths.xml"
 RELEASE = ROOT / ".github/workflows/release.yml"
+MANIFEST = ROOT / "app/src/main/AndroidManifest.xml"
+MAIN_ACTIVITY = ROOT / "app/src/main/java/com/mediahub/grabber/MainActivity.kt"
+GALLERY_ACTIVITY = ROOT / "app/src/main/java/com/mediahub/grabber/GalleryActivity.kt"
+SETTINGS_ACTIVITY = ROOT / "app/src/main/java/com/mediahub/grabber/SettingsActivity.kt"
 
 
 class WebViewBridgeSecurityTests(unittest.TestCase):
@@ -58,16 +63,54 @@ class WebViewBridgeSecurityTests(unittest.TestCase):
         self.assertNotIn("1080p · MP4", self.html)
         self.assertNotIn("~2.4 GB", self.html)
 
+    def test_main_xml_shell_is_the_only_launcher(self):
+        manifest = ET.parse(MANIFEST).getroot()
+        android = "{http://schemas.android.com/apk/res/android}"
+        launchers = []
+        for activity in manifest.findall("./application/activity"):
+            is_main = any(
+                action.get(android + "name") == "android.intent.action.MAIN"
+                for action in activity.findall("./intent-filter/action")
+            )
+            if is_main:
+                launchers.append(activity.get(android + "name"))
+        self.assertEqual(launchers, [".MainActivity"])
+        self.assertNotIn('android:name=".V6HomeActivity"', ET.tostring(manifest, encoding="unicode"))
+        main = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn("ActivityMainBinding.inflate(layoutInflater)", main)
+        self.assertIn("FastMetaProbe.quickInfoWithPlatform(url)", main)
+        self.assertIn("PickActivity::class.java", main)
+        self.assertIn("PlaylistActivity::class.java", main)
+
+    def test_gallery_and_settings_follow_the_shared_palette_and_nav_tokens(self):
+        gallery = GALLERY_ACTIVITY.read_text(encoding="utf-8")
+        settings = SETTINGS_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn("R.dimen.nav_bar_height", gallery)
+        self.assertIn("R.dimen.s4", gallery)
+        self.assertIn("accentListener = AppColors.register", settings)
+        self.assertIn("applyPaletteColors(accent, accent2)", settings)
+
     def test_debug_build_is_separate_and_version_is_monotonic(self):
         gradle = GRADLE.read_text(encoding="utf-8")
         self.assertIn('applicationIdSuffix = ".debug"', gradle)
         self.assertIn('versionNameSuffix = "-debug"', gradle)
-        self.assertRegex(gradle, r"versionCode = 85\b")
-        self.assertIn('versionName = "5.9.6"', gradle)
+        self.assertRegex(gradle, r"versionCode = 88\b")
+        self.assertIn('versionName = "6.0.0-alpha.3"', gradle)
         self.assertIn("BuildConfig.DEBUG.toString()", self.bridge)
         release = RELEASE.read_text(encoding="utf-8")
         self.assertIn("does not match Gradle version", release)
         self.assertIn("must exceed the previously published test-build code 84", release)
+
+    def test_build_identity_is_visible_and_debug_label_is_distinct(self):
+        gradle = GRADLE.read_text(encoding="utf-8")
+        self.assertIn('buildConfigField("String", "BUILD_COMMIT"', gradle)
+        diag = (ROOT / "app/src/main/java/com/mediahub/grabber/Diag.kt").read_text(encoding="utf-8")
+        self.assertIn("BuildConfig.BUILD_COMMIT", diag)
+        settings = SETTINGS_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn("BuildInfo.display()", settings)
+        for qualifier in ("values", "values-fr", "values-ar"):
+            overlay = (ROOT / f"app/src/debug/res/{qualifier}/strings.xml").read_text(encoding="utf-8")
+            self.assertIn("DEBUG", overlay)
 
     def test_gradle_checksum_verification_file_is_active(self):
         active = ROOT / "gradle/verification-metadata.xml"

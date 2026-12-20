@@ -51,8 +51,8 @@ jobs:
           version = branch.removeprefix(prefix)
           if version != name.group(1):
               raise SystemExit(f"Debug branch version {version!r} does not match Gradle {name.group(1)!r}")
-          if int(code.group(1)) <= 84:
-              raise SystemExit(f"versionCode {code.group(1)} must exceed previously published test code 84")
+          if int(code.group(1)) <= 87:
+              raise SystemExit(f"versionCode {code.group(1)} must exceed previously published test code 87 (6.0.0-alpha.2)")
           if app_id.group(1) + suffix.group(1) != "com.mediahub.grabber.debug":
               raise SystemExit("Debug package must remain isolated as com.mediahub.grabber.debug")
           tag = "debug-v" + version
@@ -75,6 +75,16 @@ jobs:
         run: |
           ./gradlew :app:securityDependencyInventory --no-daemon
           python3 scripts/security_scan.py --maven-inventory app/build/reports/security/maven-coordinates.txt --output "$RUNNER_TEMP/osv-debug.json"
+      - name: Write optional maintainer support configuration
+        env:
+          SUPPORT_PROPERTIES: ${{ secrets.SUPPORT_PROPERTIES }}
+        run: |
+          if [ -n "$SUPPORT_PROPERTIES" ]; then
+            umask 077
+            printf '%s\n' "$SUPPORT_PROPERTIES" > support.properties
+          else
+            echo "::notice::SUPPORT_PROPERTIES is not configured; optional support and report integrations will be disabled."
+          fi
       - name: Build isolated debug APK
         run: ./gradlew :app:assembleDebug --no-daemon
       - name: Verify debug APK signature and package
@@ -83,9 +93,14 @@ jobs:
           test -s "$APK"
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           "$BT/apksigner" verify --verbose "$APK"
-          "$BT/aapt" dump badging "$APK" | grep -F "package: name='com.mediahub.grabber.debug'"
-          mkdir -p release-assets
           VERSION="${GITHUB_REF_NAME#debug-pre-release/}"
+          EXPECTED_CODE="$(grep -oE 'versionCode = [0-9]+' app/build.gradle.kts | grep -oE '[0-9]+')"
+          BADGING="$("$BT/aapt" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | head -1
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.mediahub.grabber.debug'"
+          printf '%s\n' "$BADGING" | grep -F "versionCode='${EXPECTED_CODE}'"
+          printf '%s\n' "$BADGING" | grep -F "versionName='${VERSION}-debug'"
+          mkdir -p release-assets
           cp "$APK" "release-assets/MediaGrabber-${VERSION}-debug.apk"
       - name: Upload build artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -104,3 +119,6 @@ jobs:
           generate_release_notes: false
           body_path: docs/debug-pre-release-testing.md
           files: release-assets/*.apk
+      - name: Remove temporary maintainer configuration
+        if: always()
+        run: rm -f support.properties

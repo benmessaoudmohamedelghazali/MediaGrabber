@@ -193,7 +193,14 @@ class DownloadService : Service() {
         }
     }
 
-    private data class DownloadAttempt(val success: Boolean, val usedAria2: Boolean, val ariaExitCode: Int? = null, val usedSnapshot: Boolean = false, val retryable: Boolean = true)
+    private data class DownloadAttempt(
+        val success: Boolean,
+        val usedAria2: Boolean,
+        val ariaExitCode: Int? = null,
+        val usedSnapshot: Boolean = false,
+        val retryable: Boolean = true,
+        val formatUnavailable: Boolean = false
+    )
 
     private fun runJob(job: Job) = synchronized(jobLocks[(job.id.hashCode() and Int.MAX_VALUE) % jobLocks.size]) {
         directProcesses.begin(job.id)
@@ -226,7 +233,8 @@ class DownloadService : Service() {
         var attempt = 0
         var success = false
         var forceBuiltin = DownloadRecovery.prefersBuiltinHost(job.url)
-        while (attempt < 2 && !success) {
+        var useCompatibleFormatFallback = false
+        while (attempt < 3 && !success) {
             attempt++
             val st = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status
             if (st != JobStatus.RUNNING || !active(job)) return
@@ -246,28 +254,49 @@ class DownloadService : Service() {
                     false
                 }
                 DownloadAttempt(success = ok, usedAria2 = false, ariaExitCode = null, retryable = false)
-            } else tryDownload(job, dir, forceBuiltin, allowSnapshot = attempt == 1)
+            } else tryDownload(
+                job, dir, forceBuiltin,
+                allowSnapshot = attempt == 1,
+                useCompatibleFormatFallback = useCompatibleFormatFallback
+            )
             success = result.success
             val stAfter = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status
             if (stAfter != JobStatus.RUNNING || !active(job)) return
             if (!success && !result.retryable) break
+
             if (!success && result.usedSnapshot) {
                 ExtractionSnapshots.store.invalidate(job.url)
                 Diag.add("download", "fresh handoff failed; next attempt re-extracts from the original link")
             }
-            if (!success && attempt == 1) {
-                forceBuiltin = DownloadRecovery.shouldUseBuiltin(result.usedAria2, result.ariaExitCode) ||
-                    (result.usedAria2 && result.ariaExitCode == null)
-                if (forceBuiltin) {
-                    DownloadRecovery.rememberBuiltinHost(job.url)
-                    Diag.add("download", "aria2 code ${result.ariaExitCode}; retrying this job with built-in downloader")
-                    notify("Retrying with built-in downloader", job.title, 0, true)
-                } else notify("Retrying", "${job.title} — clearing partial files", 0, true)
+
+            // A stale itag cannot be repaired by changing aria2 to yt-dlp's built-in
+            // downloader. Retry once with a selector based on the requested quality.
+            if (!success && result.formatUnavailable && !useCompatibleFormatFallback) {
+                useCompatibleFormatFallback = true
+                forceBuiltin = true
+                Diag.add("download", "requested format unavailable; retrying with a compatible quality selector")
+                notify("Choosing a compatible quality", job.title, 0, true)
                 cleanPartials(dir)
                 JobQueue.update(job.id) {
                     if (it.status == JobStatus.RUNNING) it.copy(progress = 0f, eta = "", speed = "") else it
                 }
+                continue
             }
+
+            // Keep the existing transport recovery for non-format aria2 failures.
+            if (!success && attempt < 3 && result.usedAria2 && !forceBuiltin) {
+                forceBuiltin = true
+                DownloadRecovery.rememberBuiltinHost(job.url)
+                Diag.add("download", "aria2 code ${result.ariaExitCode}; retrying this job with built-in downloader")
+                notify("Retrying with built-in downloader", job.title, 0, true)
+                cleanPartials(dir)
+                JobQueue.update(job.id) {
+                    if (it.status == JobStatus.RUNNING) it.copy(progress = 0f, eta = "", speed = "") else it
+                }
+                continue
+            }
+
+            break
         }
 
         if (!success) {
@@ -369,7 +398,13 @@ class DownloadService : Service() {
         )
     }
 
-    private fun tryDownload(job: Job, dir: File, forceBuiltin: Boolean, allowSnapshot: Boolean): DownloadAttempt {
+    private fun tryDownload(
+        job: Job,
+        dir: File,
+        forceBuiltin: Boolean,
+        allowSnapshot: Boolean,
+        useCompatibleFormatFallback: Boolean = false
+    ): DownloadAttempt {
         check(job.audioFormat != "mp3" || Ytdlp.ffmpegReady) {
             "MP3 conversion needs FFmpeg. Restart the app and retry after engine setup completes."
         }
@@ -409,7 +444,10 @@ class DownloadService : Service() {
                 "$normalized --ca-certificate=${ca.absolutePath}" else normalized
             if (value.isEmpty()) req.addOption(k) else req.addOption(k, value)
         }
-        req.addOption("-f", job.selector)
+        val formatSelector = if (useCompatibleFormatFallback)
+            DownloadFormatSelector.compatibleFallback(job)
+        else DownloadFormatSelector.forYtDlp(job)
+        req.addOption("-f", formatSelector)
         for ((key, value) in AttemptPolicy.outputArgs(job.kind, job.audioFormat)) {
             if (value.isEmpty()) req.addOption(key) else req.addOption(key, value)
         }
@@ -441,7 +479,7 @@ class DownloadService : Service() {
 
         // Fast path: if direct stream URLs are already cached (or can be resolved natively in <500ms)
         // and no yt-dlp-only post-processing is needed, run libaria2c.so directly without booting CPython.
-        val canDirect = usedAria2 && !forceBuiltin && !job.playlist &&
+        val canDirect = usedAria2 && !forceBuiltin && !useCompatibleFormatFallback && !job.playlist &&
             job.clipRange.isBlank() &&
             !Prefs.embedSubs(this) && !Prefs.embedThumbnail(this) && !Prefs.sponsorBlock(this) &&
             (job.audioFormat != "mp3" || Ytdlp.ffmpegReady)
@@ -511,8 +549,15 @@ class DownloadService : Service() {
             }
             Diag.add("download", "job ${job.id.take(8)} failed after ${System.currentTimeMillis() - startedAt}ms: $detail")
             JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = detail) else it }
-            DownloadAttempt(false, usedAria2, exitCode, usedSnapshot = handoff != null,
-                retryable = !AttemptPolicy.stopped(e) && !AttemptPolicy.postProcessing(rawReason))
+            val formatUnavailable = AttemptPolicy.formatUnavailable(rawReason)
+            DownloadAttempt(
+                success = false,
+                usedAria2 = usedAria2,
+                ariaExitCode = exitCode,
+                usedSnapshot = handoff != null,
+                retryable = !AttemptPolicy.stopped(e) && !AttemptPolicy.postProcessing(rawReason),
+                formatUnavailable = formatUnavailable
+            )
         } finally {
             Diag.add("timing", "job ${job.id.take(8)} yt-dlp-attempt=${elapsed(fallbackAt)}ms")
             infoFile?.let { file -> runCatching { file.delete() } }

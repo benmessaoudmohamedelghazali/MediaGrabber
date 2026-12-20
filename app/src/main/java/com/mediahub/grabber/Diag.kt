@@ -50,4 +50,9 @@ object Diag {
 object BuildInfo {
     val version: String get() = BuildConfig.VERSION_NAME
     val code: Int get() = BuildConfig.VERSION_CODE
+    val commit: String get() = BuildConfig.BUILD_COMMIT
+    val isDebug: Boolean get() = BuildConfig.DEBUG
+
+    /** Human-readable build identity, e.g. "6.0.0-alpha.3-debug (88) · 1a2b3c4d5e6f". */
+    fun display(): String = "$version ($code) · $commit"
 }

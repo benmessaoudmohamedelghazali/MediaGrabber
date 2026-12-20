@@ -9,6 +9,14 @@ internal object AttemptPolicy {
     fun postProcessing(message: String): Boolean =
         message.contains("Postprocessing:", true) || message.contains("Postprocessor", true) ||
             message.contains("thumbnail embedding", true) || message.contains("Conversion failed", true)
+
+    /** Detect a selector failure separately from a transport/engine failure. */
+    fun formatUnavailable(message: String): Boolean {
+        val normalized = message.lowercase(java.util.Locale.ROOT)
+        return normalized.contains("requested format is not available") ||
+            normalized.contains("requested format not available") ||
+            normalized.contains("requested format is unavailable")
+    }
     fun retry(usedAria: Boolean, exit: Int?, message: String, stopped: Boolean): Boolean =
         !stopped && !postProcessing(message) && usedAria &&
             (DownloadRecovery.shouldUseBuiltin(true, exit) || exit == null)
