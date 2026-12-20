@@ -26,6 +26,18 @@ val supportPropsFile = rootProject.file("support.properties")
 val supportProps = Properties().apply {
     if (supportPropsFile.exists()) supportPropsFile.inputStream().use { load(it) }
 }
+// Build identity: the exact commit this APK was built from, shown in Settings so a
+// tester can verify which source an installed build contains.
+val buildCommit: String = (
+    System.getenv("GITHUB_SHA")?.take(12)?.takeIf { it.isNotBlank() }
+        ?: runCatching {
+            providers.exec {
+                commandLine("git", "rev-parse", "--short=12", "HEAD")
+                isIgnoreExitValue = true
+            }.standardOutput.asText.get().trim()
+        }.getOrDefault("")
+    ).filter { it.isLetterOrDigit() }.ifBlank { "unknown" }
+
 fun supportProp(key: String): String =
     (supportProps.getProperty(key) ?: "").replace("\"", "\\\"")
 
@@ -37,10 +49,11 @@ android {
         applicationId = "com.mediahub.grabber"
         minSdk = 29            // Android 10+ (MediaStore RELATIVE_PATH/IS_PENDING floor)
         targetSdk = 34
-        versionCode = 87
-        versionName = "6.0.0-alpha.2"
+        versionCode = 88
+        versionName = "6.0.0-alpha.3"
         ndk { abiFilters += listOf("arm64-v8a") }
 
+        buildConfigField("String", "BUILD_COMMIT", "\"$buildCommit\"")
         buildConfigField("String", "SUPPORT_URL", "\"${supportProp("SUPPORT_URL")}\"")
         buildConfigField("String", "SUPPORT_PROVIDER", "\"${supportProp("SUPPORT_PROVIDER")}\"")
         buildConfigField("String", "SUPPORT_CCP_NUMBER", "\"${supportProp("SUPPORT_CCP_NUMBER")}\"")

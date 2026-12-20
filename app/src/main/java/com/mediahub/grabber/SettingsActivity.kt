@@ -389,7 +389,7 @@ class SettingsActivity : AppCompatActivity() {
         applyToggle(b.rowEmbedSubs, R.drawable.ic_subs, R.string.set_subs_title, R.string.set_subs_sub, Prefs.embedSubs(this))
         applyToggle(b.rowEmbedThumb, R.drawable.ic_image, R.string.set_thumb_title, R.string.set_thumb_sub, Prefs.embedThumbnail(this))
         applyToggle(b.rowSponsorBlock, R.drawable.ic_shield, R.string.set_sponsor_title, R.string.set_sponsor_sub, Prefs.sponsorBlock(this))
-        b.version.text = "Media Grabber v${BuildInfo.version} · vc${BuildInfo.code}"
+        b.version.text = "Media Grabber v${BuildInfo.display()}"
         b.paletteName.text = PalettePrefs.selected(this).name
     }
 

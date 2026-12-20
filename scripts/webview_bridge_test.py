@@ -94,12 +94,23 @@ class WebViewBridgeSecurityTests(unittest.TestCase):
         gradle = GRADLE.read_text(encoding="utf-8")
         self.assertIn('applicationIdSuffix = ".debug"', gradle)
         self.assertIn('versionNameSuffix = "-debug"', gradle)
-        self.assertRegex(gradle, r"versionCode = 87\b")
-        self.assertIn('versionName = "6.0.0-alpha.2"', gradle)
+        self.assertRegex(gradle, r"versionCode = 88\b")
+        self.assertIn('versionName = "6.0.0-alpha.3"', gradle)
         self.assertIn("BuildConfig.DEBUG.toString()", self.bridge)
         release = RELEASE.read_text(encoding="utf-8")
         self.assertIn("does not match Gradle version", release)
         self.assertIn("must exceed the previously published test-build code 84", release)
+
+    def test_build_identity_is_visible_and_debug_label_is_distinct(self):
+        gradle = GRADLE.read_text(encoding="utf-8")
+        self.assertIn('buildConfigField("String", "BUILD_COMMIT"', gradle)
+        diag = (ROOT / "app/src/main/java/com/mediahub/grabber/Diag.kt").read_text(encoding="utf-8")
+        self.assertIn("BuildConfig.BUILD_COMMIT", diag)
+        settings = SETTINGS_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn("BuildInfo.display()", settings)
+        for qualifier in ("values", "values-fr", "values-ar"):
+            overlay = (ROOT / f"app/src/debug/res/{qualifier}/strings.xml").read_text(encoding="utf-8")
+            self.assertIn("DEBUG", overlay)
 
     def test_gradle_checksum_verification_file_is_active(self):
         active = ROOT / "gradle/verification-metadata.xml"

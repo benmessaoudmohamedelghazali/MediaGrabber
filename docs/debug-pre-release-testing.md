@@ -1,12 +1,12 @@
-# MediaGrabber 6.0.0-alpha.2 — preview tester guide
+# MediaGrabber 6.0.0-alpha.3 — preview tester guide
 
-This preview is **6.0.0-alpha.2 (versionCode 87)**. It restores the established XML-based Main screen as the only launcher and updates the UI and download paths based on the first tester feedback.
+This preview is **6.0.0-alpha.3 (versionCode 88)**. It restores the established XML-based Main screen as the only launcher and updates the UI and download paths based on the first tester feedback.
 
 The preview package is **`com.mediahub.grabber.debug`**. It is separate from the production package and can be installed alongside the stable app. Depending on the signing identity used by the previous debug build, Android may require you to uninstall alpha 1 before installing alpha 2. Do not uninstall the production MediaGrabber app.
 
 ## Get the APK
 
-Download **`MediaGrabber-6.0.0-alpha.2-debug.apk`** from the GitHub pre-release named **MediaGrabber 6.0.0-alpha.2 — Debug Pre-release**.
+Download **`MediaGrabber-6.0.0-alpha.3-debug.apk`** from the GitHub pre-release named **MediaGrabber 6.0.0-alpha.3 — Debug Pre-release**.
 
 ## What changed in alpha 2
 
@@ -71,3 +71,9 @@ Download **`MediaGrabber-6.0.0-alpha.2-debug.apk`** from the GitHub pre-release 
 - CI verification is not a substitute for testing on real devices and real public media links.
 
 Please report regressions rather than assuming that every provider or private post is supported.
+
+## Verifying that you are running this build
+
+The debug build installs as a **separate app** (`com.mediahub.grabber.debug`) next to any stable install and is labelled **Media Grabber DEBUG**. Opening the stable "Media Grabber" icon will therefore never show debug-build changes.
+
+Open **Settings** and scroll to the bottom. The footer must read `Media Grabber v6.0.0-alpha.3-debug (88) · <commit>`. If it shows a lower versionCode, you are running an older install.
