@@ -1,5 +1,7 @@
 package com.mediahub.grabber
 
+import com.mediahub.grabber.data.downloads.DownloadRepositories
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ClipboardManager
@@ -32,13 +34,14 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.mediahub.grabber.databinding.ActivityMainBinding
+import com.mediahub.grabber.domain.intake.LinkIntake
+import com.mediahub.grabber.domain.intake.MediaLinkRequest
 import com.mediahub.grabber.engine.AppUpdater
 import com.mediahub.grabber.engine.FastMetaProbe
 import com.mediahub.grabber.ui.ClipboardSheetDialog
 import com.mediahub.grabber.ui.LiquidGlass
 import com.mediahub.grabber.ui.PlayerActivity
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -140,9 +143,9 @@ class MainActivity : AppCompatActivity() {
         telegramEligible = savedInstanceState == null && intent?.action !in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE, Intent.ACTION_VIEW)
         askNotifications()
         lifecycleScope.launch(Dispatchers.IO) {
-            JobQueue.load(applicationContext)
-            runCatching { MediaCatalog.backfill(applicationContext, JobQueue.jobs.value) }
-            if (JobQueue.queued().isNotEmpty()) {
+            DownloadRepositories.queue.load(applicationContext)
+            runCatching { MediaCatalog.backfill(applicationContext, DownloadRepositories.queue.jobs.value) }
+            if (DownloadRepositories.queue.queued().isNotEmpty()) {
                 withContext(Dispatchers.Main) {
                     if (!isFinishing && !isDestroyed) DownloadService.start(this@MainActivity)
                 }
@@ -175,7 +178,7 @@ class MainActivity : AppCompatActivity() {
         b.btnFetch.setOnClickListener { fetch() }
         b.btnClear.setOnClickListener {
             lifecycleScope.launch {
-                runCatching { withContext(Dispatchers.IO) { JobQueue.clearFinished() } }
+                runCatching { withContext(Dispatchers.IO) { DownloadRepositories.queue.clearFinished() } }
                     .onSuccess { toast(getString(R.string.history_remove)) }
                     .onFailure { toast(getString(R.string.catalog_failed)) }
             }
@@ -203,7 +206,7 @@ class MainActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                JobQueue.jobs.collect { jobs ->
+                DownloadRepositories.queue.jobs.collect { jobs ->
                     val active = jobs.filter { it.status != JobStatus.DONE }
                     val completed = jobs.filter { it.status == JobStatus.DONE }.sortedByDescending { it.finishedAt }
                     val added = if (observedJobs) active.firstOrNull { it.id !in seenIds && (it.status == JobStatus.QUEUED || it.status == JobStatus.RUNNING) } else null
@@ -438,13 +441,13 @@ class MainActivity : AppCompatActivity() {
         }
         b.btnPasteOpen.setOnClickListener {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val text = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
-            val url = Regex("https?://\\S+").find(text)?.value
-            if (url == null) {
+            val text = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+            val link = LinkIntake.extract(text)
+            if (link == null) {
                 b.webUrlInput.requestFocus()
                 toast("Clipboard has no link")
             } else {
-                b.webUrlInput.setText(url)
+                b.webUrlInput.setText(link.url)
                 openAddress()
             }
         }
@@ -480,14 +483,14 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, selectionBack)
         selectionBar = com.mediahub.grabber.ui.SelectionBar(this,
             { selectingJobs = true; renderJobSelection() },
-            { selectedJobs.all(JobQueue.jobs.value.filter { (it.status != JobStatus.DONE) == showActive }.map { it.id }); renderJobSelection() },
+            { selectedJobs.all(DownloadRepositories.queue.jobs.value.filter { (it.status != JobStatus.DONE) == showActive }.map { it.id }); renderJobSelection() },
             { showQueueActions() }, { clearJobSelection() })
         b.queueTools.addView(selectionBar)
         retryAll = TextView(this).apply {
             setTextColor(getColor(R.color.accent)); minHeight = (48*resources.displayMetrics.density).toInt()
             gravity = android.view.Gravity.CENTER; setBackgroundResource(R.drawable.bg_pill)
             visibility = View.GONE
-            setOnClickListener { queueAction(QueueAction.RETRY, JobQueue.jobs.value.filter { it.status == JobStatus.FAILED }.map { it.id }.toSet()) }
+            setOnClickListener { queueAction(QueueAction.RETRY, DownloadRepositories.queue.jobs.value.filter { it.status == JobStatus.FAILED }.map { it.id }.toSet()) }
         }
         b.queueTools.addView(retryAll)
         renderJobSelection()
@@ -510,14 +513,14 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton(android.R.string.cancel, null).show()
     }
     private fun queueAction(action: QueueAction, ids: Set<String>) {
-        val eligible = JobQueue.jobs.value.filter { it.id in ids && QueueActions.eligible(it, action) }.map { it.id }.toSet()
+        val eligible = DownloadRepositories.queue.jobs.value.filter { it.id in ids && QueueActions.eligible(it, action) }.map { it.id }.toSet()
         if (eligible.isEmpty()) { toast(getString(R.string.bulk_none)); return }
         val apply = {
             if (action == QueueAction.REMOVE_HISTORY) {
                 lifecycleScope.launch(Dispatchers.IO) {
                     runCatching {
-                        MediaCatalog.backfill(this@MainActivity, JobQueue.jobs.value)
-                        eligible.forEach { JobQueue.removeHistory(it) }
+                        MediaCatalog.backfill(this@MainActivity, DownloadRepositories.queue.jobs.value)
+                        eligible.forEach { DownloadRepositories.queue.removeHistory(it) }
                     }.onFailure { withContext(Dispatchers.Main) { toast(getString(R.string.catalog_failed)) } }
                 }
             } else {
@@ -565,8 +568,8 @@ class MainActivity : AppCompatActivity() {
     )
 
     private fun renderDownloadTabs(
-        activeCount: Int = JobQueue.jobs.value.count { it.status != JobStatus.DONE },
-        doneCount: Int = JobQueue.jobs.value.count { it.status == JobStatus.DONE }
+        activeCount: Int = DownloadRepositories.queue.jobs.value.count { it.status != JobStatus.DONE },
+        doneCount: Int = DownloadRepositories.queue.jobs.value.count { it.status == JobStatus.DONE }
     ) {
         val selectedAdapter = if (showActive) activeAdapter else completedAdapter
         if (b.recycler.adapter !== selectedAdapter) b.recycler.adapter = selectedAdapter
@@ -607,7 +610,8 @@ class MainActivity : AppCompatActivity() {
         val text = runCatching {
             cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
         }.getOrDefault("")
-        val url = Regex("https?://\\S+").find(text)?.value ?: return
+        val link = LinkIntake.extract(text) ?: return
+        val url = link.url
         val current = b.urlInput.text?.toString()?.trim().orEmpty()
         if (url == lastClipboardPrompted || url == lastHandled || url == current) return
         lastClipboardPrompted = url
@@ -747,8 +751,8 @@ class MainActivity : AppCompatActivity() {
                 // Cancellation before this point leaves the queue untouched. Once committed,
                 // finish append + service wake-up even if the Activity is recreated meanwhile.
                 withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
-                    JobQueue.load(ctx)
-                    JobQueue.addAll(jobs)
+                    DownloadRepositories.queue.load(ctx)
+                    DownloadRepositories.queue.addAll(jobs)
                     DownloadService.start(ctx)
                 }
                 toast(getString(R.string.import_queued, jobs.size, parallel))
@@ -774,7 +778,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderRecent() {
-        val jobs = JobQueue.jobs.value
+        val jobs = DownloadRepositories.queue.jobs.value
         val recentJobs = jobs.distinctBy { it.url }.take(3)
         val links = recentJobs.map { it.url to it.title }
         if (links == lastRecentLinks) return
@@ -888,19 +892,19 @@ class MainActivity : AppCompatActivity() {
             telegramEligible = false
             telegramDialog?.dismiss()
         }
-        val url = when (intent.action) {
-            Intent.ACTION_VIEW -> intent.dataString ?: return
-            else -> {
-                val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
-                Regex("https?://\\S+").find(text)?.value ?: return
-            }
-        }
+        val link = when (intent.action) {
+            Intent.ACTION_VIEW -> LinkIntake.parse(intent.dataString)
+            Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE ->
+                LinkIntake.extract(intent.getStringExtra(Intent.EXTRA_TEXT))
+            else -> null
+        } ?: return
+        val url = link.url
         b.urlInput.setText(url)
         if (url == lastHandled) return
         lastHandled = url
         if (Prefs.askOnLink(this)) {
             startActivity(Intent(this, AskActivity::class.java).putExtra(AskActivity.EXTRA_URL, url))
-        } else openUrlInPicker(url)
+        } else openUrlInPicker(link)
     }
 
     private fun askNotifications() {
@@ -914,10 +918,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun pasteFromClipboard() {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val text = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
-        val url = Regex("https?://\\S+").find(text)?.value
-        if (url != null) {
-            b.urlInput.setText(url)
+        val text = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+        val link = LinkIntake.extract(text)
+        if (link != null) {
+            b.urlInput.setText(link.url)
             toast("Link pasted")
         } else {
             toast("Clipboard has no link")
@@ -925,36 +929,28 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun fetch() {
-        val url = b.urlInput.text?.toString()?.trim().orEmpty()
-        if (!url.startsWith("http")) { toast("Paste a full link starting with http"); return }
-        openUrlInPicker(url)
+        val rawUrl = b.urlInput.text?.toString()?.trim().orEmpty()
+        val link = LinkIntake.parse(rawUrl)
+        if (link == null) { toast(getString(R.string.status_error)); return }
+        openUrlInPicker(link)
     }
 
-    private fun openUrlInPicker(url: String) {
+    private fun openUrlInPicker(rawUrl: String) {
+        val link = LinkIntake.parse(rawUrl)
+        if (link == null) { toast(getString(R.string.status_error)); return }
+        openUrlInPicker(link)
+    }
+
+    private fun openUrlInPicker(link: MediaLinkRequest) {
+        val url = link.url
         hideKeyboard()
         Ytdlp.pauseWarmUp()
         lastHandled = url
         val cached = InfoCache.get(this, url)
         val quick = cached ?: FastMetaProbe.quickInfoWithPlatform(url)
-        Selection.url = url
-        Selection.media = quick
-        Selection.refined = cached != null
-        Selection.collectionMode = looksLikeCollection(url) || quick.isCollection
-        Selection.thumbJob = quick.thumbnail?.takeIf { it.startsWith("http") }?.let {
-            lifecycleScope.async(Dispatchers.IO) { Thumbs.load(it, 640) }
-        }
-        val playlist = Playlist.looksLikePlaylist(url) && !url.contains("watch?v=")
-        Selection.playlistMode = playlist
-        startActivity(
-            Intent(this, if (playlist) PlaylistActivity::class.java else PickActivity::class.java)
-        )
-    }
-
-    private fun looksLikeCollection(url: String): Boolean {
-        val u = url.lowercase()
-        return u.contains("list=") || u.contains("/playlist") || u.contains("/sets/") ||
-            u.contains("/channel/") || u.contains("/@") || u.contains("/user/") ||
-            u.contains("/c/") || Regex("/(videos|shorts|reels)/?$").containsMatchIn(u)
+        val request = MediaRequest(link = link, media = quick, refined = cached != null)
+        val destination = if (request.playlistMode) PlaylistActivity::class.java else PickActivity::class.java
+        startActivity(MediaRequestTransfer.attach(Intent(this, destination), request))
     }
 
     private fun openFile(job: Job) {

@@ -1,6 +1,6 @@
 # Changelog
 
-## v6.0.0-alpha.3 — Build identity (version code 88, unreleased)
+## v6.0.0-alpha.3 — Build identity (version code 88, debug pre-release)
 
 - **Why alpha.1 looked unchanged:** the debug build installs as `com.mediahub.grabber.debug` beside the stable app
   but shared its name and icon, so testers kept opening the stable app. Debug builds are now labelled
@@ -9,7 +9,7 @@
   the exact source commit it was built from (`BUILD_COMMIT`, from `GITHUB_SHA` or `git rev-parse`).
 - Debug pre-release CI now checks the built APK's `versionCode` and `versionName` with `aapt`, not just its package
   name, and the published-version floor is raised to 87 (alpha.2).
-- Version bumped from 6.0.0-alpha.2 (87) to 6.0.0-alpha.3 (88). Not published; no release tag created.
+- Version bumped from 6.0.0-alpha.2 (87) to 6.0.0-alpha.3 (88). Published as the debug-only pre-release `debug-v6.0.0-alpha.3`; no stable release or production tag was created.
 
 ## v3.9.3 — Design pass + settings repair (version code 53)
 

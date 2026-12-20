@@ -1,5 +1,7 @@
 package com.mediahub.grabber
 
+import com.mediahub.grabber.data.downloads.DownloadRepositories
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -271,7 +273,7 @@ class GalleryActivity : AppCompatActivity() {
     private fun remember() { prefs.edit().putString("type", type).putString("sort", sort).putBoolean("grid", grid).apply() }
     private fun refresh() {
         lifecycleScope.launch {
-            runCatching { withContext(Dispatchers.IO) { JobQueue.load(applicationContext); MediaCatalog.backfill(this@GalleryActivity, JobQueue.jobs.value) } }
+            runCatching { withContext(Dispatchers.IO) { DownloadRepositories.queue.load(applicationContext); MediaCatalog.backfill(this@GalleryActivity, DownloadRepositories.queue.jobs.value) } }
                 .onFailure { Toast.makeText(this@GalleryActivity, R.string.catalog_failed, Toast.LENGTH_LONG).show() }
             images.evictAll(); adapter.notifyDataSetChanged(); render()
         }

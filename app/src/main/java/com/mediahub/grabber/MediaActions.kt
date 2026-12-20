@@ -1,5 +1,7 @@
 package com.mediahub.grabber
 
+import com.mediahub.grabber.data.downloads.DownloadRepositories
+
 import android.app.Activity
 import android.app.PendingIntent
 import android.app.RecoverableSecurityException
@@ -32,17 +34,17 @@ class MediaActions(private val host: AppCompatActivity, state: Bundle?) {
     fun history(job: Job) {
         if (!job.isFinished || busy) return
         host.lifecycleScope.launch {
-            try { withContext(Dispatchers.IO) { MediaCatalog.backfill(host, JobQueue.jobs.value) } }
+            try { withContext(Dispatchers.IO) { MediaCatalog.backfill(host, DownloadRepositories.queue.jobs.value) } }
             catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; toast(R.string.catalog_failed); return@launch }
             val entries = MediaCatalog.items.value.filter { it.jobId == job.id }
             val favorite = host.getString(if (job.favorite) R.string.favorite_remove else R.string.favorite_add)
             val choices = if (entries.isEmpty()) arrayOf(host.getString(R.string.history_remove), favorite) else
                 arrayOf(host.getString(R.string.history_remove), host.getString(R.string.media_delete), favorite)
             MaterialAlertDialogBuilder(host).setTitle(job.title).setItems(choices) { _, which ->
-                if (which == 0) host.lifecycleScope.launch(Dispatchers.IO) { JobQueue.removeHistory(job.id) }
+                if (which == 0) host.lifecycleScope.launch(Dispatchers.IO) { DownloadRepositories.queue.removeHistory(job.id) }
                 else if (which == choices.lastIndex) host.lifecycleScope.launch {
                     runCatching { withContext(Dispatchers.IO) {
-                        JobQueue.update(job.id) { it.copy(favorite = !job.favorite) }
+                        DownloadRepositories.queue.update(job.id) { it.copy(favorite = !job.favorite) }
                         entries.filter { it.favorite == job.favorite }.forEach { MediaCatalog.favorite(host, it.id) }
                     } }.onFailure { toast(R.string.catalog_failed) }
                 }
@@ -103,7 +105,7 @@ class MediaActions(private val host: AppCompatActivity, state: Bundle?) {
     }
     fun confirm(items: List<SavedMedia>) {
         if (busy) return
-        if (items.any { entry -> JobQueue.jobs.value.any { it.id == entry.jobId && !it.isFinished } }) {
+        if (items.any { entry -> DownloadRepositories.queue.jobs.value.any { it.id == entry.jobId && !it.isFinished } }) {
             toast(R.string.delete_wait); return
         }
         MaterialAlertDialogBuilder(host).setTitle(R.string.media_delete)
@@ -153,7 +155,7 @@ class MediaActions(private val host: AppCompatActivity, state: Bundle?) {
                 while (pending.isNotEmpty()) {
                     val item = MediaCatalog.items.value.firstOrNull { it.id == pending.first() }
                     if (item == null) { pending.removeAt(0); continue }
-                    if (JobQueue.jobs.value.any { it.id == item.jobId && !it.isFinished }) {
+                    if (DownloadRepositories.queue.jobs.value.any { it.id == item.jobId && !it.isFinished }) {
                         pending.clear(); toast(R.string.delete_wait); return@launch
                     }
                     // A granted R+ delete request may already have removed the item.
@@ -170,8 +172,8 @@ class MediaActions(private val host: AppCompatActivity, state: Bundle?) {
                         Result.Deleted -> withContext(Dispatchers.IO) {
                             MediaCatalog.forgetDeleted(host, item.id)
                             val rest = MediaCatalog.items.value.filter { it.jobId == item.jobId }
-                            if (rest.isEmpty()) JobQueue.removeHistory(item.jobId)
-                            else JobQueue.update(item.jobId) { it.copy(mediaUri = rest.last().uri) }
+                            if (rest.isEmpty()) DownloadRepositories.queue.removeHistory(item.jobId)
+                            else DownloadRepositories.queue.update(item.jobId) { it.copy(mediaUri = rest.last().uri) }
                         }
                     }
                     pending.removeAt(0)

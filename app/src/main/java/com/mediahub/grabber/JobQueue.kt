@@ -2,6 +2,7 @@ package com.mediahub.grabber
 
 import android.content.Context
 import android.util.AtomicFile
+import com.mediahub.grabber.data.downloads.DownloadQueueRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -10,10 +11,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 
-object JobQueue {
+object JobQueue : DownloadQueueRepository {
 
     private val _jobs = MutableStateFlow<List<Job>>(emptyList())
-    val jobs: StateFlow<List<Job>> = _jobs
+    override val jobs: StateFlow<List<Job>> = _jobs
 
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -27,18 +28,18 @@ object JobQueue {
         }
     }
 
-    @Synchronized fun set(list: List<Job>) { _jobs.value = list; persistTransition() }
+    @Synchronized override fun set(list: List<Job>) { _jobs.value = list; persistTransition() }
 
-    @Synchronized fun add(job: Job) { addAll(listOf(job)) }
+    @Synchronized override fun add(job: Job) { addAll(listOf(job)) }
 
     /** Append an imported batch with one state emission and one atomic persistence write. */
-    @Synchronized fun addAll(jobs: List<Job>) {
+    @Synchronized override fun addAll(jobs: List<Job>) {
         if (jobs.isEmpty()) return
         _jobs.value = _jobs.value + jobs
         persistTransition()
     }
 
-    @Synchronized fun update(id: String, block: (Job) -> Job) {
+    @Synchronized override fun update(id: String, block: (Job) -> Job) {
         _jobs.value = _jobs.value.map { if (it.id == id) block(it) else it }
         persistTransition()
     }
@@ -47,18 +48,18 @@ object JobQueue {
      * Claims the next queued job in original playlist/creation order so
      * playlists always download and save in their exact source order.
      */
-    fun nextQueued(): Job? = _jobs.value
+    override fun nextQueued(): Job? = _jobs.value
         .filter { it.status == JobStatus.QUEUED }
         .minWithOrNull(compareBy<Job> { if (it.playlistIndex > 0) it.playlistIndex else Int.MAX_VALUE }.thenBy { it.createdAt })
 
-    fun queued(): List<Job> = _jobs.value.filter { it.status == JobStatus.QUEUED }
+    override fun queued(): List<Job> = _jobs.value.filter { it.status == JobStatus.QUEUED }
 
-    fun running(): List<Job> = _jobs.value.filter { it.status == JobStatus.RUNNING }
+    override fun running(): List<Job> = _jobs.value.filter { it.status == JobStatus.RUNNING }
 
-    fun paused(): List<Job> = _jobs.value.filter { it.status == JobStatus.PAUSED }
+    override fun paused(): List<Job> = _jobs.value.filter { it.status == JobStatus.PAUSED }
 
     @Synchronized
-    fun claimNext(parallel: Int): Job? {
+    override fun claimNext(parallel: Int): Job? {
         if (running().size >= parallel) return null
         val next = nextQueued() ?: return null
         _jobs.value = _jobs.value.map {
@@ -68,7 +69,7 @@ object JobQueue {
         return next
     }
 
-    @Synchronized fun updateProgress(id: String, progress: Float, eta: String, speed: String) {
+    @Synchronized override fun updateProgress(id: String, progress: Float, eta: String, speed: String) {
         _jobs.value = _jobs.value.map {
             if (it.id != id || it.status != JobStatus.RUNNING) it else it.copy(
                 progress = if (progress >= 0f) progress else it.progress,
@@ -79,34 +80,34 @@ object JobQueue {
         }
     }
 
-    @Synchronized fun resetStale() {
+    @Synchronized override fun resetStale() {
         _jobs.value = _jobs.value.map {
             if (it.status == JobStatus.RUNNING) it.copy(status = JobStatus.QUEUED) else it
         }
     }
 
-    @Synchronized fun retry(ids: Set<String>) {
+    @Synchronized override fun retry(ids: Set<String>) {
         _jobs.value = QueueActions.apply(_jobs.value, ids, QueueAction.RETRY, System.currentTimeMillis())
         persistTransition()
     }
 
-    @Synchronized fun removeHistory(id: String) {
+    @Synchronized override fun removeHistory(id: String) {
         _jobs.value = _jobs.value.filterNot { it.id == id && it.isFinished }
         persistTransition()
     }
 
-    @Synchronized fun clearFinished() {
+    @Synchronized override fun clearFinished() {
         appContext?.let { MediaCatalog.backfill(it, _jobs.value) }
         _jobs.value = _jobs.value.filter { !it.isFinished }
         persistTransition()
     }
 
-    fun saveAsync(ctx: Context) {
+    override fun saveAsync(ctx: Context) {
         val appCtx = ctx.applicationContext
         ioScope.launch { save(appCtx) }
     }
 
-    @Synchronized fun save(ctx: Context) {
+    @Synchronized override fun save(ctx: Context) {
         // Save to legacy JSON for backward compatibility during migration
         runCatching {
             val text = JobPersistence.encode(JobPersistence.retained(_jobs.value, Prefs.keepHistory(ctx)))
@@ -125,7 +126,7 @@ object JobQueue {
 
     private var loaded = false
 
-    @Synchronized fun load(ctx: Context) {
+    @Synchronized override fun load(ctx: Context) {
         if (loaded) return
         appContext = ctx.applicationContext
 

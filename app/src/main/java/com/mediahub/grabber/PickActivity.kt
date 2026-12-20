@@ -23,12 +23,23 @@ import kotlinx.coroutines.withContext
  */
 class PickActivity : AppCompatActivity() {
 
+    companion object {
+        private const val STATE_SELECTED_KIND = "picker.selected_kind"
+        private const val STATE_SELECTED_FORMAT_ID = "picker.selected_format_id"
+        private const val STATE_SELECTED_LABEL = "picker.selected_label"
+    }
+
     private lateinit var b: ActivityPickBinding
     private lateinit var adapter: QualityAdapter
     private var tab: Kind = Kind.VIDEO
-    private lateinit var info: MediaInfo
+    private lateinit var mediaRequest: MediaRequest
+    private var info: MediaInfo
+        get() = mediaRequest.media
+        set(value) { mediaRequest = mediaRequest.copy(media = value) }
+    private var refined: Boolean
+        get() = mediaRequest.refined
+        set(value) { mediaRequest = mediaRequest.copy(refined = value) }
     private var refineJob: Job? = null
-    private var refined = false
     private var probeJob: Job? = null
     private var toMp3 = false
     private var metadataRequest = MetadataRequest()
@@ -51,11 +62,10 @@ class PickActivity : AppCompatActivity() {
         // the Video/Audio/Photos labels, so blurring either would smear content the
         // user needs to read. Glass depth comes from the aurora backdrop instead.
 
-        val media = Selection.media
-        val url = Selection.url
-        if (media == null || url.isEmpty()) { finish(); return }
-        info = media
-        refined = Selection.refined
+        mediaRequest = MediaRequestTransfer.read(savedInstanceState)
+            ?: MediaRequestTransfer.read(intent)
+            ?: run { finish(); return }
+        val url = mediaRequest.url
 
         val platform = FastMetaProbe.detectPlatform(url)
         b.platformBadge.text = platform.displayName
@@ -116,6 +126,14 @@ class PickActivity : AppCompatActivity() {
         }
         renderMp3()
         switchTab(restoredTab ?: if (info.images.isNotEmpty() && info.videos.isEmpty()) Kind.IMAGE else if (info.videos.isNotEmpty()) Kind.VIDEO else Kind.AUDIO)
+        val savedKind = savedInstanceState?.getString(STATE_SELECTED_KIND)
+            ?.let { runCatching { Kind.valueOf(it) }.getOrNull() }
+        val savedFormatId = savedInstanceState?.getString(STATE_SELECTED_FORMAT_ID)
+        val savedLabel = savedInstanceState?.getString(STATE_SELECTED_LABEL)
+        if (savedKind != null && savedFormatId != null && savedLabel != null) {
+            adapter.selectByIdentity(savedKind, savedFormatId, savedLabel)
+            updateDownloadLabel()
+        }
         b.refineCancel.setOnClickListener { stopRefine() }
         startRefine()
     }
@@ -123,8 +141,7 @@ class PickActivity : AppCompatActivity() {
     private fun loadThumb(thumbUrl: String) {
         b.thumbPlaceholder.visibility = View.VISIBLE
         lifecycleScope.launch {
-            val bmp = Selection.thumbJob?.let { runCatching { it.await() }.getOrNull() }
-                ?: withContext(Dispatchers.IO) { Thumbs.load(thumbUrl, 640) }
+            val bmp = Thumbs.load(thumbUrl, 640)
             if (bmp != null) {
                 b.thumb.setImageDrawable(Thumbs.rounded(this@PickActivity, bmp, 22f))
                 b.thumb.visibility = View.VISIBLE
@@ -134,7 +151,7 @@ class PickActivity : AppCompatActivity() {
     }
 
     private fun startRefine() {
-        if (refined || Selection.refined || !Selection.url.startsWith("http") || FastMetaProbe.isDirectStream(Selection.url)) {
+        if (refined || !mediaRequest.url.startsWith("http") || FastMetaProbe.isDirectStream(mediaRequest.url)) {
             b.refineRow.visibility = View.GONE
             return
         }
@@ -144,8 +161,8 @@ class PickActivity : AppCompatActivity() {
     }
 
     private fun refine() {
-        val url = Selection.url
-        val collection = Selection.collectionMode
+        val url = mediaRequest.url
+        val collection = mediaRequest.collectionMode
         metadataRequest = MetadataRequest()
         val started = System.currentTimeMillis()
         refineJob = lifecycleScope.launch {
@@ -186,9 +203,7 @@ class PickActivity : AppCompatActivity() {
 
     private fun applyRefined(full: MediaInfo) {
         info = full
-        Selection.media = full
         refined = true
-        Selection.refined = true
 
         b.title.text = full.title.ifEmpty { b.title.text }
         b.meta.text = buildString {
@@ -250,7 +265,7 @@ class PickActivity : AppCompatActivity() {
      * Photos is opened, so an Instagram video quality request cannot block image posts.
      */
     private fun fetchPhotoRows() {
-        if (photoFetchStarted || Selection.url.isBlank()) return
+        if (photoFetchStarted || mediaRequest.url.isBlank()) return
         photoFetchStarted = true
         b.empty.text = "Finding public photos in this post…"
         b.empty.visibility = View.VISIBLE
@@ -258,7 +273,7 @@ class PickActivity : AppCompatActivity() {
         photoJob = lifecycleScope.launch {
             val post = withContext(Dispatchers.IO) {
                 com.mediahub.grabber.engine.PhotoPosts.extract(
-                    Selection.url,
+                    mediaRequest.url,
                     timeoutMs = 8_000,
                     cancelled = { photoJob?.isActive != true }
                 )
@@ -274,7 +289,6 @@ class PickActivity : AppCompatActivity() {
                     audios = current.audios,
                     images = post.rows()
                 )
-                Selection.media = info
                 adapter.submit(info.images, preserveSelection = false)
                 b.empty.visibility = if (adapter.itemCount == 0) View.VISIBLE else View.GONE
                 b.recycler.visibility = if (adapter.itemCount == 0) View.GONE else View.VISIBLE
@@ -320,9 +334,9 @@ class PickActivity : AppCompatActivity() {
         stopRefine()
         probeJob?.cancel()
         val row = adapter.selectedRow()
-        val url = Selection.url
+        val url = mediaRequest.url
         if (tab == Kind.IMAGE && row == null) return
-        val playlist = Selection.collectionMode && tab == Kind.VIDEO && row == null
+        val playlist = mediaRequest.collectionMode && tab == Kind.VIDEO && row == null
         val job = Enqueuer.enqueue(
             ctx = this,
             url = url,
@@ -337,7 +351,6 @@ class PickActivity : AppCompatActivity() {
             clipRange = if (tab == Kind.IMAGE) "" else buildClipRange()
         )
         Toast.makeText(this, "Queued · ${job.qualityLabel}", Toast.LENGTH_SHORT).show()
-        Selection.clear()
         startActivity(
             android.content.Intent(this, MainActivity::class.java)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -361,7 +374,13 @@ class PickActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        MediaRequestTransfer.save(outState, mediaRequest)
         outState.putString("tab", tab.name)
+        adapter.selectedRow()?.let { selected ->
+            outState.putString(STATE_SELECTED_KIND, selected.kind.name)
+            outState.putString(STATE_SELECTED_FORMAT_ID, selected.formatId)
+            outState.putString(STATE_SELECTED_LABEL, selected.label)
+        }
         outState.putBoolean("toMp3", toMp3)
         outState.putBoolean("clipOpen", b.clipInputs.visibility == View.VISIBLE)
     }
@@ -374,10 +393,4 @@ class PickActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    @Deprecated("kept for API < 33 compatibility")
-    override fun onBackPressed() {
-        Selection.clear()
-        @Suppress("DEPRECATION")
-        super.onBackPressed()
-    }
 }

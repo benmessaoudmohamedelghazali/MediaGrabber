@@ -19,7 +19,7 @@ data class FormatRow(
     val audioFormat: String? = null,
     val photoCount: Int = 0,
     val estimated: Boolean = false
-)
+) : java.io.Serializable
 
 enum class JobStatus { QUEUED, RUNNING, PAUSED, DONE, FAILED, CANCELED }
 

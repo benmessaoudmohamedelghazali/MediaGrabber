@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
+import com.mediahub.grabber.domain.intake.LinkIntake
 
 /**
  * Watches the clipboard while the app is in the foreground and, when a video
@@ -59,16 +60,14 @@ object ClipWatch {
 
     private fun handle(ctx: Context, text: String) {
         if (!Prefs.watchClipboard(ctx)) return
-        val url = Regex("https?://\\S+").find(text)?.value?.trimEnd('.', ',', ')') ?: return
-        if (!isSupported(url) || url == seen) return
-        seen = url
-        notify(ctx, url)
+        val link = LinkIntake.extract(text) ?: return
+        if (!isSupported(link.host) || link.url == seen) return
+        seen = link.url
+        notify(ctx, link.url)
     }
 
-    private fun isSupported(url: String): Boolean {
-        val host = runCatching { java.net.URI(url).host.orEmpty().lowercase() }.getOrDefault("")
-        return HOSTS.any { host == it || host.endsWith(".$it") }
-    }
+    private fun isSupported(host: String): Boolean =
+        HOSTS.any { host == it || host.endsWith(".$it") }
 
     private fun notify(ctx: Context, url: String) {
         val nm = ctx.getSystemService(NotificationManager::class.java)

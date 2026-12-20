@@ -1,5 +1,7 @@
 package com.mediahub.grabber
 
+import com.mediahub.grabber.data.downloads.DownloadRepositories
+
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.documentfile.provider.DocumentFile
@@ -50,9 +52,9 @@ object Prefs {
     fun keepHistory(ctx: Context): Boolean = sp(ctx).getBoolean(K_HISTORY, true)
     fun setKeepHistory(ctx: Context, on: Boolean) {
         sp(ctx).edit().putBoolean(K_HISTORY, on).apply()
-        JobQueue.load(ctx.applicationContext)
-        if (!on) JobQueue.clearFinished()
-        JobQueue.saveAsync(ctx)
+        DownloadRepositories.queue.load(ctx.applicationContext)
+        if (!on) DownloadRepositories.queue.clearFinished()
+        DownloadRepositories.queue.saveAsync(ctx)
     }
 
     fun mp3Default(ctx: Context): Boolean = sp(ctx).getBoolean(K_MP3_DEFAULT, false)

@@ -1,5 +1,7 @@
 package com.mediahub.grabber
 
+import com.mediahub.grabber.data.downloads.DownloadRepositories
+
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -40,10 +42,10 @@ class DownloadService : Service() {
     private val activeProcessIds = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val jobLocks = Array(64) { Any() }
     private fun active(job: Job): Boolean = scope.isActive && !directProcesses.isStopped(job.id) &&
-        JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status == JobStatus.RUNNING
+        DownloadRepositories.queue.jobs.value.firstOrNull { it.id == job.id }?.status == JobStatus.RUNNING
     private fun stage(job: Job, label: Int) {
         if (!active(job)) return
-        JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(speed = getString(label), eta = "") else it }
+        DownloadRepositories.queue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(speed = getString(label), eta = "") else it }
         notifyActive(force = true)
     }
     private fun elapsed(start: Long) = (System.nanoTime() - start) / 1_000_000
@@ -74,7 +76,7 @@ class DownloadService : Service() {
         super.onCreate()
         createChannel()
         startForegroundCompat("Preparing…")
-        JobQueue.load(this)
+        DownloadRepositories.queue.load(this)
         // PR 4: Rehydrate stale jobs on service start
         coordinator.rehydrate()
     }
@@ -110,24 +112,24 @@ class DownloadService : Service() {
     }
 
     private fun pauseJob(id: String) {
-        if (JobQueue.jobs.value.none { it.id == id && QueueActions.eligible(it, QueueAction.PAUSE) }) return
+        if (DownloadRepositories.queue.jobs.value.none { it.id == id && QueueActions.eligible(it, QueueAction.PAUSE) }) return
         // PR 4: Delegate to coordinator
         coordinator.pause(id)
-        JobQueue.saveAsync(this)
+        DownloadRepositories.queue.saveAsync(this)
         directProcesses.stop(id)
     }
 
     private fun resumeJob(id: String) {
         // PR 4: Delegate to coordinator
         coordinator.resume(id)
-        JobQueue.saveAsync(this)
+        DownloadRepositories.queue.saveAsync(this)
     }
 
     private fun cancelJob(id: String) {
-        if (JobQueue.jobs.value.none { it.id == id && QueueActions.eligible(it, QueueAction.CANCEL) }) return
+        if (DownloadRepositories.queue.jobs.value.none { it.id == id && QueueActions.eligible(it, QueueAction.CANCEL) }) return
         // PR 4: Delegate to coordinator
         coordinator.cancel(id)
-        JobQueue.saveAsync(this)
+        DownloadRepositories.queue.saveAsync(this)
         directProcesses.stop(id)
     }
 
@@ -152,16 +154,16 @@ class DownloadService : Service() {
             while (true) {
                 scheduler.drain(
                     parallel = parallel,
-                    claim = { JobQueue.claimNext(parallel) },
-                    hasQueued = { JobQueue.queued().isNotEmpty() },
+                    claim = { DownloadRepositories.queue.claimNext(parallel) },
+                    hasQueued = { DownloadRepositories.queue.queued().isNotEmpty() },
                     ready = { !Prefs.wifiOnly(this) || isWifiConnected() },
-                    onWaiting = { notify("Waiting for Wi-Fi", "${JobQueue.queued().size} download(s) queued", 0, true) }
+                    onWaiting = { notify("Waiting for Wi-Fi", "${DownloadRepositories.queue.queued().size} download(s) queued", 0, true) }
                 ) { job ->
                     try { runJob(job) }
                     catch (e: kotlinx.coroutines.CancellationException) { throw e }
                     catch (e: Exception) {
                         Diag.add("queue", "worker: ${Failures.headline(e)}")
-                        JobQueue.update(job.id) {
+                        DownloadRepositories.queue.update(job.id) {
                             if (it.status != JobStatus.RUNNING) it else it.copy(
                                 status = JobStatus.FAILED, error = Failures.headline(e),
                                 finishedAt = System.currentTimeMillis()
@@ -170,9 +172,9 @@ class DownloadService : Service() {
                     }
                 }
                 val done = withContext(Dispatchers.Main) {
-                    if (JobQueue.queued().isNotEmpty()) false else {
+                    if (DownloadRepositories.queue.queued().isNotEmpty()) false else {
                         working = false
-                        JobQueue.saveAsync(this@DownloadService)
+                        DownloadRepositories.queue.saveAsync(this@DownloadService)
                         if (stopSelfResult(latestStartId)) stopForegroundCompat()
                         true
                     }
@@ -187,7 +189,7 @@ class DownloadService : Service() {
             coordinator.endDrain()
             withContext(Dispatchers.Main) {
                 working = false
-                JobQueue.saveAsync(this@DownloadService)
+                DownloadRepositories.queue.saveAsync(this@DownloadService)
                 if (stopSelfResult(latestStartId)) stopForegroundCompat()
             }
         }
@@ -236,7 +238,7 @@ class DownloadService : Service() {
         var useCompatibleFormatFallback = false
         while (attempt < 3 && !success) {
             attempt++
-            val st = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status
+            val st = DownloadRepositories.queue.jobs.value.firstOrNull { it.id == job.id }?.status
             if (st != JobStatus.RUNNING || !active(job)) return
             val result = if (job.kind == Kind.IMAGE) {
                 val ok = try {
@@ -245,12 +247,12 @@ class DownloadService : Service() {
                         val now = System.nanoTime()
                         if (now - lastProgress >= 250_000_000L || pct >= 100f) {
                             lastProgress = now
-                            JobQueue.updateProgress(job.id, pct, "", "")
+                            DownloadRepositories.queue.updateProgress(job.id, pct, "", "")
                             notifyActive()
                         }
                     }
                 } catch (e: Exception) {
-                    JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = e.message?.take(240) ?: "Photo download failed") else it }
+                    DownloadRepositories.queue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = e.message?.take(240) ?: "Photo download failed") else it }
                     false
                 }
                 DownloadAttempt(success = ok, usedAria2 = false, ariaExitCode = null, retryable = false)
@@ -260,7 +262,7 @@ class DownloadService : Service() {
                 useCompatibleFormatFallback = useCompatibleFormatFallback
             )
             success = result.success
-            val stAfter = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status
+            val stAfter = DownloadRepositories.queue.jobs.value.firstOrNull { it.id == job.id }?.status
             if (stAfter != JobStatus.RUNNING || !active(job)) return
             if (!success && !result.retryable) break
 
@@ -277,7 +279,7 @@ class DownloadService : Service() {
                 Diag.add("download", "requested format unavailable; retrying with a compatible quality selector")
                 notify("Choosing a compatible quality", job.title, 0, true)
                 cleanPartials(dir)
-                JobQueue.update(job.id) {
+                DownloadRepositories.queue.update(job.id) {
                     if (it.status == JobStatus.RUNNING) it.copy(progress = 0f, eta = "", speed = "") else it
                 }
                 continue
@@ -290,7 +292,7 @@ class DownloadService : Service() {
                 Diag.add("download", "aria2 code ${result.ariaExitCode}; retrying this job with built-in downloader")
                 notify("Retrying with built-in downloader", job.title, 0, true)
                 cleanPartials(dir)
-                JobQueue.update(job.id) {
+                DownloadRepositories.queue.update(job.id) {
                     if (it.status == JobStatus.RUNNING) it.copy(progress = 0f, eta = "", speed = "") else it
                 }
                 continue
@@ -300,7 +302,7 @@ class DownloadService : Service() {
         }
 
         if (!success) {
-            JobQueue.update(job.id) {
+            DownloadRepositories.queue.update(job.id) {
                 if (it.status != JobStatus.RUNNING) it else it.copy(
                     status = JobStatus.FAILED,
                     error = it.error ?: "download failed",
@@ -314,7 +316,7 @@ class DownloadService : Service() {
         val produced = finalizeOutputs(job, dir, newFiles(dir, before, job.kind))
         if (!active(job)) return
         if (produced.isEmpty()) {
-            JobQueue.update(job.id) {
+            DownloadRepositories.queue.update(job.id) {
                 if (it.status != JobStatus.RUNNING) it else it.copy(
                     status = JobStatus.FAILED,
                     error = "no output file produced",
@@ -326,14 +328,14 @@ class DownloadService : Service() {
         }
 
         // Durable checkpoint: retries after save failure/process death only publish staging.
-        JobQueue.update(job.id) { it.copy(savePending = true, pendingOutputs = produced.map { f -> f.relativeTo(dir).invariantSeparatorsPath }) }
+        DownloadRepositories.queue.update(job.id) { it.copy(savePending = true, pendingOutputs = produced.map { f -> f.relativeTo(dir).invariantSeparatorsPath }) }
         publishOutputs(job, dir, produced)
     }
 
     private fun publishOutputs(job: Job, dir: File, produced: List<File>) {
         MediaCatalog.load(this)
         val previous = MediaCatalog.items.value.filter { it.jobId == job.id }
-        val checkpoint = JobQueue.jobs.value.firstOrNull { it.id == job.id }?.pendingOutputs.orEmpty()
+        val checkpoint = DownloadRepositories.queue.jobs.value.firstOrNull { it.id == job.id }?.pendingOutputs.orEmpty()
         val present = produced.map { it.relativeTo(dir).invariantSeparatorsPath }.toSet()
         val missing = checkpoint.any { path -> path !in present && !PublicationRecovery.published(previous, path) }
         val tree = Prefs.treeUri(this)
@@ -359,7 +361,7 @@ class DownloadService : Service() {
         }
         Diag.add("timing", "job ${job.id.take(8)} saving=${elapsed(saveStarted)}ms")
         val allSaved = !missing && saved == produced.size && (produced.isNotEmpty() || previous.isNotEmpty())
-        JobQueue.update(job.id) {
+        DownloadRepositories.queue.update(job.id) {
             if (it.status != JobStatus.RUNNING) it else it.copy(
                 status = if (allSaved) JobStatus.DONE else JobStatus.FAILED,
                 savePending = !allSaved,
@@ -375,7 +377,7 @@ class DownloadService : Service() {
         }
         if (allSaved) dir.deleteRecursively()
         notifyDone(job.title, if (allSaved) "Download saved" else "Could not save every file", allSaved)
-        JobQueue.saveAsync(this)
+        DownloadRepositories.queue.saveAsync(this)
     }
 
     private fun notifyActive(force: Boolean = false) {
@@ -383,7 +385,7 @@ class DownloadService : Service() {
         if (!force && now - lastNotifAt < NOTIF_THROTTLE_MS) return
         lastNotifAt = now
 
-        val running = JobQueue.running()
+        val running = DownloadRepositories.queue.running()
         val avg = running.map { it.progress }.average().takeIf { !it.isNaN() }?.toInt() ?: 0
         val speed = running.mapNotNull { it.speed.ifEmpty { null } }.maxOrNull() ?: ""
         val text = when {
@@ -410,7 +412,7 @@ class DownloadService : Service() {
         }
         val handoff = if (allowSnapshot && !job.playlist) ExtractionSnapshots.store.get(job.url, Ytdlp.version) else null
         val req = if (handoff != null) YoutubeDLRequest(emptyList<String>()) else YoutubeDLRequest(job.url)
-        val activeParallel = JobQueue.running().size.coerceIn(1, 10)
+        val activeParallel = DownloadRepositories.queue.running().size.coerceIn(1, 10)
         val plan = Native.buildPlan(
             kind = job.kind,
             formatId = "",
@@ -517,7 +519,7 @@ class DownloadService : Service() {
                     progress > 0 -> getString(R.string.stage_downloading) + " · " + DownloadTelemetry.speed(cleanLine)
                     else -> getString(R.string.stage_connecting)
                 }
-                JobQueue.updateProgress(
+                DownloadRepositories.queue.updateProgress(
                     job.id,
                     progress,
                     if (eta > 0) "${eta}s" else "",
@@ -529,11 +531,11 @@ class DownloadService : Service() {
             }
             if (!active(job)) return DownloadAttempt(false, usedAria2, retryable = false)
             Diag.add("download", "job ${job.id.take(8)} completed in ${System.currentTimeMillis() - startedAt}ms")
-            JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = null) else it }
+            DownloadRepositories.queue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = null) else it }
             DownloadAttempt(true, usedAria2, usedSnapshot = handoff != null)
         } catch (e: Exception) {
             if (!active(job)) {
-                Diag.add("download", "job ${job.id.take(8)} stopped for ${JobQueue.jobs.value.firstOrNull { it.id == job.id }?.status}; partials preserved")
+                Diag.add("download", "job ${job.id.take(8)} stopped for ${DownloadRepositories.queue.jobs.value.firstOrNull { it.id == job.id }?.status}; partials preserved")
                 return DownloadAttempt(false, usedAria2, retryable = false)
             }
             val exitCode = DownloadRecovery.ariaExitCode(e.message) ?: DownloadRecovery.ariaExitCode(lastOutputLine)
@@ -548,7 +550,7 @@ class DownloadService : Service() {
                 detail = "This Instagram post contains only photos and requires login to access. Only public photo posts can be downloaded."
             }
             Diag.add("download", "job ${job.id.take(8)} failed after ${System.currentTimeMillis() - startedAt}ms: $detail")
-            JobQueue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = detail) else it }
+            DownloadRepositories.queue.update(job.id) { if (it.status == JobStatus.RUNNING) it.copy(error = detail) else it }
             val formatUnavailable = AttemptPolicy.formatUnavailable(rawReason)
             DownloadAttempt(
                 success = false,
@@ -691,7 +693,7 @@ class DownloadService : Service() {
                     firstProgress = true
                     Diag.add("timing", "job ${job.id.take(8)} first-progress=${elapsed(transferAt)}ms (not network first-byte)")
                 }
-                JobQueue.updateProgress(job.id, pct, etaRe.find(line)?.groupValues?.get(1).orEmpty(),
+                DownloadRepositories.queue.updateProgress(job.id, pct, etaRe.find(line)?.groupValues?.get(1).orEmpty(),
                     getString(R.string.stage_downloading) + " · " + dlRe.find(line)?.groupValues?.get(1).orEmpty())
                 notifyActive()
             }
@@ -769,7 +771,7 @@ class DownloadService : Service() {
                         target.delete()
                     }
                 }
-                if (!embedded) JobQueue.update(job.id) {
+                if (!embedded) DownloadRepositories.queue.update(job.id) {
                     it.copy(warning = getString(R.string.artwork_skipped))
                 }
             }
@@ -838,7 +840,7 @@ class DownloadService : Service() {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         if (ongoing) {
             b.setProgress(100, pct.coerceIn(0, 100), pct <= 0)
-            val ids = JobQueue.running().map { it.id }
+            val ids = DownloadRepositories.queue.running().map { it.id }
             if (ids.isNotEmpty()) {
                 val cancel = PendingIntent.getService(
                     this, 1,

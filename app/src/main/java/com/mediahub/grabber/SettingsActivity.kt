@@ -17,6 +17,7 @@ import com.mediahub.grabber.databinding.ActivitySettingsBinding
 import com.mediahub.grabber.engine.AppUpdater
 import com.mediahub.grabber.engine.LogReporter
 import com.mediahub.grabber.ui.LiquidGlass
+import com.mediahub.grabber.ui.LogReportConsentDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -237,19 +238,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun confirmPushLogs() {
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.pref_push_logs)
-            .setMessage(R.string.push_logs_confirm)
-            .setPositiveButton(R.string.action_send) { _, _ ->
-                toast(getString(R.string.push_logs_sending))
-                lifecycleScope.launch {
-                    LogReporter.pushLog(applicationContext)
-                        .onSuccess { toast(getString(R.string.push_logs_ok)) }
-                        .onFailure { toast(getString(R.string.push_logs_fail)) }
-                }
-            }
-            .setNegativeButton(R.string.action_cancel, null)
-            .show()
+        LogReportConsentDialog.show(this)
     }
 
     private fun checkUpdates() {

@@ -1,5 +1,7 @@
 package com.mediahub.grabber
 
+import com.mediahub.grabber.data.downloads.DownloadRepositories
+
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ClipboardManager
@@ -26,9 +28,11 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.mediahub.grabber.domain.intake.LinkIntake
 import com.mediahub.grabber.engine.AppUpdater
 import com.mediahub.grabber.engine.LogReporter
 import com.mediahub.grabber.engine.FastMetaProbe
+import com.mediahub.grabber.ui.LogReportConsentDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,7 +44,7 @@ import java.io.File
 
 /**
  * WebView-based home screen — loads the approved HTML UI from assets/app_ui.html.
- * All bridge methods are wired to the real backend: JobQueue, MediaCatalog, Prefs,
+ * All bridge methods are wired to the real backend: DownloadRepositories, MediaCatalog, Prefs,
  * DownloadService, Enqueuer, CommunityLinks, AppUpdater, LogReporter.
  */
 class WebHomeActivity : AppCompatActivity() {
@@ -131,7 +135,7 @@ class WebHomeActivity : AppCompatActivity() {
         webView.loadUrl("file:///android_asset/app_ui.html")
 
         // Load job queue and catalog so bridge methods can serve data
-        JobQueue.load(applicationContext)
+        DownloadRepositories.queue.load(applicationContext)
         MediaCatalog.load(applicationContext)
 
         // Handle back press through JS navigation stack
@@ -177,12 +181,12 @@ class WebHomeActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun startDownload(url: String) {
-            val parsed = runCatching { Uri.parse(url.trim()) }.getOrNull() ?: return
-            if (parsed.scheme !in setOf("http", "https") || parsed.host.isNullOrBlank()) {
+            val link = LinkIntake.parse(url)
+            if (link == null) {
                 runOnUiThread { Toast.makeText(this@WebHomeActivity, "Enter a valid HTTP or HTTPS media URL", Toast.LENGTH_SHORT).show() }
                 return
             }
-            val safeUrl = parsed.toString()
+            val safeUrl = link.url
             ioScope.launch {
                 val cached = InfoCache.get(applicationContext, safeUrl)
                 val media = runCatching { cached ?: FastMetaProbe.quickInfoWithPlatform(safeUrl) }
@@ -192,19 +196,9 @@ class WebHomeActivity : AppCompatActivity() {
                         Toast.makeText(this@WebHomeActivity, "Could not inspect this link", Toast.LENGTH_SHORT).show()
                         return@withContext
                     }
-                    Selection.url = safeUrl
-                    Selection.media = info
-                    Selection.refined = cached != null
-                    val lower = safeUrl.lowercase()
-                    Selection.collectionMode = info.isCollection || lower.contains("list=") ||
-                        lower.contains("/playlist") || lower.contains("/sets/") ||
-                        lower.contains("/channel/") || lower.contains("/@") ||
-                        lower.contains("/user/") || lower.contains("/c/") ||
-                        Regex("/(videos|shorts|reels)/?$").containsMatchIn(lower)
-                    val playlist = Playlist.looksLikePlaylist(safeUrl) && !safeUrl.contains("watch?v=")
-                    Selection.playlistMode = playlist
-                    startActivity(Intent(this@WebHomeActivity,
-                        if (playlist) PlaylistActivity::class.java else PickActivity::class.java))
+                    val request = MediaRequest(link = link, media = info, refined = cached != null)
+                    val destination = if (request.playlistMode) PlaylistActivity::class.java else PickActivity::class.java
+                    startActivity(MediaRequestTransfer.attach(Intent(this@WebHomeActivity, destination), request))
                 }
             }
         }
@@ -279,8 +273,8 @@ class WebHomeActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun getDownloadHistory(): String {
-            JobQueue.load(applicationContext)
-            val jobs = JobQueue.jobs.value
+            DownloadRepositories.queue.load(applicationContext)
+            val jobs = DownloadRepositories.queue.jobs.value
             val active = JSONArray()
             val done = JSONArray()
             jobs.forEach { j ->
@@ -317,12 +311,12 @@ class WebHomeActivity : AppCompatActivity() {
                 val entry = MediaCatalog.items.value.firstOrNull {
                     it.sourcePath.isNotBlank() && WebBridgeFilePolicy.isExactMatch(it.sourcePath, file)
                 } ?: return@runOnUiThread
-                if (JobQueue.jobs.value.any { it.id == entry.jobId && !it.isFinished }) return@runOnUiThread
+                if (DownloadRepositories.queue.jobs.value.any { it.id == entry.jobId && !it.isFinished }) return@runOnUiThread
                 if (runCatching { file.delete() }.getOrDefault(false)) {
                     MediaCatalog.forgetDeleted(this@WebHomeActivity, entry.id)
                     val remaining = MediaCatalog.items.value.filter { it.jobId == entry.jobId }
-                    if (remaining.isEmpty()) JobQueue.removeHistory(entry.jobId)
-                    else JobQueue.update(entry.jobId) { it.copy(mediaUri = remaining.last().uri) }
+                    if (remaining.isEmpty()) DownloadRepositories.queue.removeHistory(entry.jobId)
+                    else DownloadRepositories.queue.update(entry.jobId) { it.copy(mediaUri = remaining.last().uri) }
                     MediaCatalog.load(this@WebHomeActivity)
                     Toast.makeText(this@WebHomeActivity, "Deleted", Toast.LENGTH_SHORT).show()
                 }
@@ -380,14 +374,15 @@ class WebHomeActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun reportBug() {
-            // Use LogReporter if configured, otherwise open Telegram
-            if (LogReporter.isConfigured) {
-                ioScope.launch {
-                    LogReporter.pushLog(this@WebHomeActivity, "User-reported bug via WebView UI")
-                    runOnUiThread { Toast.makeText(this@WebHomeActivity, "Bug report sent", Toast.LENGTH_SHORT).show() }
+            if (!LogReporter.isConfigured) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) CommunityLinks.openTelegram(this@WebHomeActivity)
                 }
-            } else {
-                CommunityLinks.openTelegram(this@WebHomeActivity)
+                return
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                LogReportConsentDialog.show(this@WebHomeActivity, "User-reported bug via WebView UI")
             }
         }
 
@@ -473,7 +468,7 @@ class WebHomeActivity : AppCompatActivity() {
 
     private fun managedFile(path: String): File? {
         val file = WebBridgeFilePolicy.canonicalFile(path) ?: return null
-        val queueOwns = JobQueue.jobs.value.any { job ->
+        val queueOwns = DownloadRepositories.queue.jobs.value.any { job ->
             job.isFinished && !job.filePath.isNullOrBlank() &&
                 WebBridgeFilePolicy.isExactMatch(job.filePath, file)
         }

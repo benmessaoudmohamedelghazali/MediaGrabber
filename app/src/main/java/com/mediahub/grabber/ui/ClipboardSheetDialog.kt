@@ -1,5 +1,6 @@
 package com.mediahub.grabber.ui
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -14,8 +15,14 @@ import com.mediahub.grabber.Enqueuer
 import com.mediahub.grabber.InfoCache
 import com.mediahub.grabber.Kind
 import com.mediahub.grabber.MediaInfo
+import com.mediahub.grabber.MediaRequest
+import com.mediahub.grabber.MediaRequestTransfer
 import com.mediahub.grabber.Prefs
 import com.mediahub.grabber.MetadataRequest
+import com.mediahub.grabber.PickActivity
+import com.mediahub.grabber.PlaylistActivity
+import com.mediahub.grabber.domain.intake.LinkIntake
+import com.mediahub.grabber.domain.intake.MediaLinkRequest
 import com.mediahub.grabber.QualityAdapter
 import com.mediahub.grabber.R
 import com.mediahub.grabber.Thumbs
@@ -42,6 +49,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
     private var info: MediaInfo? = null
     private var refined = false
     private var metadataRequest = MetadataRequest()
+    private var linkRequest: MediaLinkRequest? = null
     private var url: String = ""
 
     companion object {
@@ -69,8 +77,10 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         metadataRequest = MetadataRequest()
-        url = arguments?.getString("url").orEmpty()
-        if (url.isEmpty()) { dismiss(); return }
+        val request = LinkIntake.parse(arguments?.getString("url"))
+        if (request == null) { dismiss(); return }
+        linkRequest = request
+        url = request.url
 
         LiquidGlass.attachPressSpring(b.tabVideo, b.tabAudio, b.tabPhoto, b.btnCancel, b.btnDownload)
 
@@ -98,9 +108,10 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
         b.btnCancel.setOnClickListener { dismiss() }
         b.btnDownload.setOnClickListener { startDownload() }
 
+        renderCollectionAction()
         switchTab(if (initial.images.isNotEmpty() && initial.videos.isEmpty()) Kind.IMAGE else Kind.VIDEO)
 
-        if (!refined && Ytdlp.youtubeId(url) == null) {
+        if (!isCollectionAction() && !refined && Ytdlp.youtubeId(url) == null) {
             viewLifecycleOwner.lifecycleScope.launch {
                 val probe = FastMetaProbe.probe(url)
                 if (probe != null && !refined && _b != null) {
@@ -115,7 +126,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
             }
         }
 
-        if (!refined && !FastMetaProbe.isDirectStream(url)) {
+        if (!isCollectionAction() && !refined && !FastMetaProbe.isDirectStream(url)) {
             viewLifecycleOwner.lifecycleScope.launch {
                 val res = withContext(Dispatchers.IO) {
                     runCatching { Ytdlp.inspect(ctx.applicationContext, url, false, request = metadataRequest) }
@@ -126,6 +137,7 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
                         info = full
                         b.title.text = full.title.ifEmpty { b.title.text }
                         b.refineBar.visibility = View.GONE
+                        renderCollectionAction()
                         switchTab(if (full.images.isNotEmpty() && full.videos.isEmpty() && full.audios.isEmpty()) Kind.IMAGE else tab)
                     } else if (_b != null) {
                         b.refineBar.visibility = View.GONE
@@ -165,7 +177,27 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
         updateDownloadText()
     }
 
+    private fun isCollectionAction(): Boolean {
+        val link = linkRequest ?: return false
+        return link.isCollection || (info?.isCollection == true && !link.isVideoPage)
+    }
+
+    private fun renderCollectionAction() {
+        if (!isCollectionAction()) return
+        b.tabVideo.visibility = View.GONE
+        b.tabAudio.visibility = View.GONE
+        b.tabPhoto.visibility = View.GONE
+        b.recycler.visibility = View.GONE
+        b.refineBar.visibility = View.GONE
+        b.btnDownload.text = getString(R.string.action_get_formats)
+    }
+
     private fun updateDownloadText() {
+        if (isCollectionAction()) {
+            b.btnDownload.isEnabled = true
+            b.btnDownload.text = getString(R.string.action_get_formats)
+            return
+        }
         val row = adapter.selectedRow()
         b.btnDownload.isEnabled = tab != Kind.IMAGE || row != null
         val label = row?.label ?: if (tab == Kind.VIDEO) "Best" else "Best audio"
@@ -175,6 +207,14 @@ class ClipboardSheetDialog : BottomSheetDialogFragment() {
     private fun startDownload() {
         val ctx = requireContext()
         val cur = info ?: return
+        if (isCollectionAction()) {
+            val link = linkRequest ?: return
+            val request = MediaRequest(link = link, media = cur, refined = refined)
+            val destination = if (request.playlistMode) PlaylistActivity::class.java else PickActivity::class.java
+            startActivity(MediaRequestTransfer.attach(Intent(ctx, destination), request))
+            dismiss()
+            return
+        }
         val row = adapter.selectedRow()
         if (tab == Kind.IMAGE && row == null) return
         val mp3 = tab == Kind.AUDIO && (Prefs.mp3Default(ctx) || row?.audioFormat == "mp3")

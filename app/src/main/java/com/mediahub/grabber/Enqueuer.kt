@@ -1,25 +1,8 @@
 package com.mediahub.grabber
 
+import com.mediahub.grabber.data.downloads.DownloadRepositories
+
 import android.content.Context
-
-object Selection {
-    var url: String = ""
-    var media: MediaInfo? = null
-    var collectionMode: Boolean = false
-    var refined: Boolean = false
-    var playlistMode: Boolean = false
-    var thumbJob: kotlinx.coroutines.Deferred<android.graphics.Bitmap?>? = null
-
-    fun clear() {
-        url = ""
-        media = null
-        collectionMode = false
-        refined = false
-        playlistMode = false
-        thumbJob?.cancel()
-        thumbJob = null
-    }
-}
 
 object Enqueuer {
 
@@ -29,7 +12,7 @@ object Enqueuer {
         playlist: Boolean = false, preset: Boolean = false, parallel: Int = 1,
         playlistIndex: Int = 0, clipRange: String = ""
     ): Job {
-        JobQueue.load(ctx.applicationContext)
+        DownloadRepositories.queue.load(ctx.applicationContext)
         if (kind == Kind.IMAGE && row?.formatId == "photos-all") {
             // Persist only the original post plus ordinal; signed CDN links stay RAM-only.
             val count = row.photoCount.coerceIn(1, com.mediahub.grabber.engine.PhotoPosts.MAX_PHOTOS)
@@ -38,13 +21,13 @@ object Enqueuer {
                 buildJob(url, title, uploader, kind, photo, photo.label)
             }
             require(jobs.isNotEmpty())
-            JobQueue.addAll(jobs)
+            DownloadRepositories.queue.addAll(jobs)
             DownloadService.start(ctx)
             return jobs.first()
         }
         val job = buildJob(url, title, uploader, kind, row, label, audioFormat,
             playlist, preset, parallel, playlistIndex, clipRange)
-        JobQueue.add(job)
+        DownloadRepositories.queue.add(job)
         DownloadService.start(ctx)
         return job
     }

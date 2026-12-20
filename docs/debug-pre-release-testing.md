@@ -1,14 +1,20 @@
 # MediaGrabber 6.0.0-alpha.3 — preview tester guide
 
-This preview is **6.0.0-alpha.3 (versionCode 88)**. It restores the established XML-based Main screen as the only launcher and updates the UI and download paths based on the first tester feedback.
+This preview is **6.0.0-alpha.3 (versionCode 88)**. It keeps the established XML-based Main screen as the only launcher, carries forward the alpha 2 UI/download feedback work, and adds a clear build identity for testers.
 
-The preview package is **`com.mediahub.grabber.debug`**. It is separate from the production package and can be installed alongside the stable app. Depending on the signing identity used by the previous debug build, Android may require you to uninstall alpha 1 before installing alpha 2. Do not uninstall the production MediaGrabber app.
+The preview package is **`com.mediahub.grabber.debug`**. It is separate from the production package and can be installed alongside the stable app. If Android reports a signing mismatch with an earlier debug preview, uninstall only the older **debug** app and then install alpha 3. Never uninstall the production MediaGrabber app.
 
 ## Get the APK
 
 Download **`MediaGrabber-6.0.0-alpha.3-debug.apk`** from the GitHub pre-release named **MediaGrabber 6.0.0-alpha.3 — Debug Pre-release**.
 
-## What changed in alpha 2
+## What changed in alpha 3
+
+- The debug app is visibly labelled **Media Grabber DEBUG** in English, French, and Arabic so it is not mistaken for the production app.
+- Settings shows the build version, version code, and source commit, making the installed APK traceable to its source.
+- Debug pre-release CI verifies APK package identity, version name, version code, and signature before publication.
+
+## Preview functionality carried forward from alpha 2
 
 - The separate handcrafted V6 home screen has been removed. MainActivity and its existing XML layout are the only launcher and share/Open With entry point.
 - Gallery navigation now uses the same background, height, margins, typography, and icon drawables as Main.

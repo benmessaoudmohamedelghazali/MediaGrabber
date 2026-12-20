@@ -18,7 +18,7 @@ class MediaInfo private constructor(
     val videos: List<FormatRow>,
     val audios: List<FormatRow>,
     val images: List<FormatRow> = emptyList()
-) {
+) : java.io.Serializable {
     val hasFormats get() = videos.isNotEmpty() || audios.isNotEmpty() || images.isNotEmpty()
 
     companion object {

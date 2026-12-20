@@ -2,11 +2,13 @@
 
 A privacy-focused Android media downloader with fast link intake, format selection, resumable downloads, playlists, batch import, and local media management.
 
-**Current stable baseline:** 5.9.6  
-**Latest v6 preview:** 6.0.0-alpha.2 (debug build; not a stable release).  
-**Rebuild track:** v6 — consistent XML-based Android UI and download reliability improvements (in progress).
+**Current stable baseline:** 5.9.6
 
-[Download latest stable](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/latest) · [Download v6 alpha APK](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/download/debug-v6.0.0-alpha.2/MediaGrabber-6.0.0-alpha.2-debug.apk) · [v6 tester guide](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/tag/debug-v6.0.0-alpha.2) · [Telegram community](https://t.me/MediaGrabberN1) · [Report a bug](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/issues)
+**Latest v6 preview:** 6.0.0-alpha.3 (debug build; not a stable release).
+
+**Rebuild track:** v6 — a staged native/UI and download-reliability migration (in progress).
+
+[Download latest stable](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/latest) · [Download v6 alpha APK](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/download/debug-v6.0.0-alpha.3/MediaGrabber-6.0.0-alpha.3-debug.apk) · [v6 tester guide](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/tag/debug-v6.0.0-alpha.3) · [Telegram community](https://t.me/MediaGrabberN1) · [Report a bug](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/issues)
 
 ## Current capabilities
 
@@ -20,11 +22,17 @@ A privacy-focused Android media downloader with fast link intake, format selecti
 - Optional support methods configured by the maintainer.
 - User-initiated, redacted diagnostic submission. Reports are not sent silently.
 
-## v6 preview — alpha 2
+## v6 preview — alpha 3
 
-Alpha 2 returns to the app's established XML-based main screen and keeps the existing link picker and download screens in the same visual system. It removes the separate, hand-built preview home screen.
+Alpha 3 keeps the established XML-based Main screen as the only launcher and makes the side-by-side debug install easier to identify. It is still a debug pre-release, not a stable production update.
 
-This preview includes:
+### Alpha 3 build identity
+
+- The debug app is labelled **Media Grabber DEBUG** (English/French/Arabic) so it is not confused with the stable install.
+- Settings shows the build version, version code, and source commit for tester verification.
+- Debug pre-release CI verifies the built APK's package, version name, version code, and signature before publishing.
+
+### Functional changes carried forward from alpha 2
 
 - The existing Main screen as the single launcher and share/Open With entry point.
 - Gallery navigation sized and styled to match the main app navigation.
@@ -36,12 +44,12 @@ This preview includes:
 
 **Testing note:** The Instagram photo and metadata paths depend on public page/CDN responses. Private, login-gated, or changed provider pages may still fail. The reported video size is populated only when the server exposes a reliable length; no estimated size is invented.
 
-- [Download the v6 alpha 2 APK](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/download/debug-v6.0.0-alpha.2/MediaGrabber-6.0.0-alpha.2-debug.apk)
-- [Read the alpha 2 tester guide](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/tag/debug-v6.0.0-alpha.2)
+- [Download the v6 alpha 3 APK](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/download/debug-v6.0.0-alpha.3/MediaGrabber-6.0.0-alpha.3-debug.apk)
+- [Read the alpha 3 tester guide](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/tag/debug-v6.0.0-alpha.3)
 
-The alpha uses **`com.mediahub.grabber.debug`**, so it can be installed alongside the stable app. It is an early test build and does not replace the production release. The format picker, playlist screen, gallery, settings, and browser remain based on the existing Android UI and activity structure.
+The alpha uses **`com.mediahub.grabber.debug`**, so it can be installed alongside the stable app. It does not replace the production release. Most existing Activity/XML surfaces are intentionally retained; Browse still uses a WebView while the feature-oriented migration is in progress.
 
-The v6 work continues on the `rebuild/v6-modern-foundation` branch. Remaining goals include:
+The v6 rebuild remains in progress and is tracked by [issue #44](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/issues/44). Remaining goals include:
 
 - Complete the native migration only where it improves consistency and maintainability; do not replace working XML screens without feature and design parity.
 - Organize the code around core platform services, data repositories, domain use cases, and focused feature packages.

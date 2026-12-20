@@ -24,6 +24,7 @@ class WebViewBridgeSecurityTests(unittest.TestCase):
         cls.html = HTML.read_text(encoding="utf-8")
         cls.bridge = BRIDGE.read_text(encoding="utf-8")
         cls.policy = POLICY.read_text(encoding="utf-8")
+        cls.main = MAIN_ACTIVITY.read_text(encoding="utf-8")
 
     def test_download_metadata_is_escaped_and_event_handlers_are_static(self):
         self.assertIn("function escapeHtml(value)", self.html)
@@ -81,6 +82,86 @@ class WebViewBridgeSecurityTests(unittest.TestCase):
         self.assertIn("FastMetaProbe.quickInfoWithPlatform(url)", main)
         self.assertIn("PickActivity::class.java", main)
         self.assertIn("PlaylistActivity::class.java", main)
+
+    def test_link_entry_points_share_the_domain_intake_contract(self):
+        intake = (ROOT / "app/src/main/java/com/mediahub/grabber/domain/intake/LinkIntake.kt").read_text(encoding="utf-8")
+        playlist = (ROOT / "app/src/main/java/com/mediahub/grabber/Playlist.kt").read_text(encoding="utf-8")
+        ask = (ROOT / "app/src/main/java/com/mediahub/grabber/AskActivity.kt").read_text(encoding="utf-8")
+        clip_watch = (ROOT / "app/src/main/java/com/mediahub/grabber/ClipWatch.kt").read_text(encoding="utf-8")
+        clipboard = (ROOT / "app/src/main/java/com/mediahub/grabber/ui/ClipboardSheetDialog.kt").read_text(encoding="utf-8")
+
+        self.assertIn("fun parse(rawUrl: String?): MediaLinkRequest?", intake)
+        self.assertIn("fun extract(text: String?): MediaLinkRequest?", intake)
+        self.assertIn("LinkIntake.parse(url)?.isPlaylist == true", playlist)
+        self.assertIn("LinkIntake.parse(intent?.getStringExtra(EXTRA_URL))", ask)
+        self.assertIn("LinkIntake.extract(text)", clip_watch)
+        self.assertIn("LinkIntake.parse(arguments?.getString(\"url\"))", clipboard)
+        self.assertIn("LinkIntake.parse(intent.dataString)", self.main)
+        self.assertIn("LinkIntake.extract(intent.getStringExtra(Intent.EXTRA_TEXT))", self.main)
+        self.assertIn("request.playlistMode", self.bridge)
+
+    def test_web_report_shows_redacted_preview_before_confirmed_upload(self):
+        start = self.bridge.index("fun reportBug()")
+        end = self.bridge.index("fun checkUpdate()", start)
+        report = self.bridge[start:end]
+        self.assertIn("LogReportConsentDialog.show", report)
+        self.assertNotIn("LogReporter.submitReport", report)
+        consent = (ROOT / "app/src/main/java/com/mediahub/grabber/ui/LogReportConsentDialog.kt").read_text(encoding="utf-8")
+        self.assertIn("report.preview", consent)
+        self.assertIn("push_logs_confirm", consent)
+        self.assertIn("setPositiveButton(R.string.action_send)", consent)
+        self.assertIn("setNegativeButton(R.string.action_cancel", consent)
+        self.assertLess(consent.index("setPositiveButton"), consent.index("LogReporter.submitReport"))
+        reporter = (ROOT / "app/src/main/java/com/mediahub/grabber/engine/LogReporter.kt").read_text(encoding="utf-8")
+        self.assertIn("fun prepareReport", reporter)
+        self.assertIn("fun submitReport", reporter)
+        self.assertNotIn("fun pushLog", reporter)
+
+    def test_media_request_handoff_is_explicit_and_restorable(self):
+        paths = [
+            ROOT / "app/src/main/java/com/mediahub/grabber/MainActivity.kt",
+            ROOT / "app/src/main/java/com/mediahub/grabber/AskActivity.kt",
+            ROOT / "app/src/main/java/com/mediahub/grabber/WebHomeActivity.kt",
+            ROOT / "app/src/main/java/com/mediahub/grabber/PickActivity.kt",
+            ROOT / "app/src/main/java/com/mediahub/grabber/PlaylistActivity.kt",
+            ROOT / "app/src/main/java/com/mediahub/grabber/ui/ClipboardSheetDialog.kt",
+        ]
+        for path in paths:
+            source = path.read_text(encoding="utf-8")
+            self.assertIn("MediaRequestTransfer", source, path.name)
+            self.assertNotRegex(source, r"\bSelection\.", path.name)
+
+        self.assertFalse((ROOT / "app/src/main/java/com/mediahub/grabber/Selection.kt").exists())
+        self.assertTrue((ROOT / "app/src/main/java/com/mediahub/grabber/Enqueuer.kt").is_file())
+        request = (ROOT / "app/src/main/java/com/mediahub/grabber/MediaRequest.kt").read_text(encoding="utf-8")
+        picker = (ROOT / "app/src/main/java/com/mediahub/grabber/PickActivity.kt").read_text(encoding="utf-8")
+        playlist = (ROOT / "app/src/main/java/com/mediahub/grabber/PlaylistActivity.kt").read_text(encoding="utf-8")
+        selection = (ROOT / "app/src/main/java/com/mediahub/grabber/Playlist.kt").read_text(encoding="utf-8")
+        self.assertIn("data class MediaRequest", request)
+        self.assertIn("java.io.Serializable", request)
+        self.assertIn("MediaRequestTransfer.save(outState, mediaRequest)", picker)
+        self.assertIn("STATE_SELECTED_FORMAT_ID", picker)
+        self.assertIn("MediaRequestTransfer.save(outState, mediaRequest)", playlist)
+        self.assertIn("restoreSelected(selectedKeys)", playlist)
+        self.assertIn("fun restoreSelected(keys: Collection<String>)", selection)
+
+    def test_download_surfaces_use_the_repository_contract(self):
+        consumers = [
+            "Enqueuer.kt", "DownloadService.kt", "GalleryActivity.kt", "MainActivity.kt",
+            "MediaActions.kt", "Prefs.kt", "WebHomeActivity.kt",
+        ]
+        base = ROOT / "app/src/main/java/com/mediahub/grabber"
+        for name in consumers:
+            source = (base / name).read_text(encoding="utf-8")
+            self.assertIn("DownloadRepositories.queue", source, name)
+            self.assertNotIn("JobQueue.", source, name)
+
+        coordinator = (base / "engine/coordinator/DownloadCoordinator.kt").read_text(encoding="utf-8")
+        self.assertIn("DownloadRepositories.queue", coordinator)
+        repository = (base / "data/downloads/DownloadQueueRepository.kt").read_text(encoding="utf-8")
+        implementation = (base / "JobQueue.kt").read_text(encoding="utf-8")
+        self.assertIn("interface DownloadQueueRepository", repository)
+        self.assertIn("object JobQueue : DownloadQueueRepository", implementation)
 
     def test_gallery_and_settings_follow_the_shared_palette_and_nav_tokens(self):
         gallery = GALLERY_ACTIVITY.read_text(encoding="utf-8")
