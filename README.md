@@ -8,6 +8,8 @@ A privacy-focused Android media downloader with fast link intake, format selecti
 
 **Rebuild track:** v6 — a staged native/UI and download-reliability migration (in progress).
 
+**Current project status:** [Implementation snapshot, verification results, and prioritized next steps](docs/PROJECT_STATUS.md).
+
 [Download latest stable](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/latest) · [Download v6 alpha APK](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/download/debug-v6.0.0-alpha.3/MediaGrabber-6.0.0-alpha.3-debug.apk) · [v6 tester guide](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/tag/debug-v6.0.0-alpha.3) · [Telegram community](https://t.me/MediaGrabberN1) · [Report a bug](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/issues)
 
 ## Current capabilities
