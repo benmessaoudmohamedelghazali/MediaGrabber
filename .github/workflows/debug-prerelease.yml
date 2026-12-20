@@ -4,6 +4,17 @@ on:
   push:
     branches:
       - 'debug-pre-release/**'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Must match versionName in app/build.gradle.kts
+        required: true
+        type: string
+      confirm_publish:
+        description: Confirm publishing a debug-only pre-release, not a production update
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -27,10 +38,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: aarch64-linux-android
-      - name: Validate debug tag and isolated package identity
+      - name: Validate debug release ref and isolated package identity
         id: validate
         env:
           RELEASE_BRANCH: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_VERSION: ${{ inputs.version }}
+          CONFIRM_PUBLISH: ${{ inputs.confirm_publish }}
         run: |
           python3 - <<'PY'
           import os
@@ -44,13 +58,22 @@ jobs:
           suffix = re.search(r'applicationIdSuffix = "([^"]+)"', gradle)
           if not name or not code or not app_id or not suffix:
               raise SystemExit("Could not read Android version/application ID from Gradle")
-          branch = os.environ["RELEASE_BRANCH"]
-          prefix = "debug-pre-release/"
-          if not branch.startswith(prefix):
-              raise SystemExit(f"Expected a {prefix} branch, got {branch!r}")
-          version = branch.removeprefix(prefix)
+
+          if os.environ["EVENT_NAME"] == "workflow_dispatch":
+              if os.environ.get("CONFIRM_PUBLISH", "").lower() != "true":
+                  raise SystemExit("Manual dispatch requires explicit confirm_publish=true")
+              version = os.environ.get("DISPATCH_VERSION", "").strip()
+              if not version:
+                  raise SystemExit("Manual dispatch requires a version input")
+          else:
+              branch = os.environ["RELEASE_BRANCH"]
+              prefix = "debug-pre-release/"
+              if not branch.startswith(prefix):
+                  raise SystemExit(f"Expected a {prefix} branch, got {branch!r}")
+              version = branch.removeprefix(prefix)
+
           if version != name.group(1):
-              raise SystemExit(f"Debug branch version {version!r} does not match Gradle {name.group(1)!r}")
+              raise SystemExit(f"Requested version {version!r} does not match Gradle {name.group(1)!r}")
           if int(code.group(1)) <= 88:
               raise SystemExit(f"versionCode {code.group(1)} must exceed previously published test code 88 (6.0.0-alpha.3)")
           if app_id.group(1) + suffix.group(1) != "com.mediahub.grabber.debug":
@@ -93,7 +116,7 @@ jobs:
           test -s "$APK"
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           "$BT/apksigner" verify --verbose "$APK"
-          VERSION="${GITHUB_REF_NAME#debug-pre-release/}"
+          VERSION="${{ steps.validate.outputs.version }}"
           EXPECTED_CODE="$(grep -oE 'versionCode = [0-9]+' app/build.gradle.kts | grep -oE '[0-9]+')"
           BADGING="$("$BT/aapt" dump badging "$APK")"
           printf '%s\n' "$BADGING" | head -1

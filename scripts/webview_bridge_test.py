@@ -183,6 +183,8 @@ class WebViewBridgeSecurityTests(unittest.TestCase):
         self.assertIn("must exceed the previously published test-build code 84", release)
         debug_release = (ROOT / ".github/workflows/debug-prerelease.yml").read_text(encoding="utf-8")
         self.assertIn("must exceed previously published test code 88 (6.0.0-alpha.3)", debug_release)
+        self.assertIn("workflow_dispatch:", debug_release)
+        self.assertIn("confirm_publish=true", debug_release)
 
     def test_build_identity_is_visible_and_debug_label_is_distinct(self):
         gradle = GRADLE.read_text(encoding="utf-8")

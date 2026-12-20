@@ -10,7 +10,7 @@ A privacy-focused Android media downloader with fast link intake, format selecti
 
 **Current project status:** [Implementation snapshot, verification results, and prioritized next steps](docs/PROJECT_STATUS.md).
 
-[Download latest stable](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/latest) · [Download v6 alpha 4 test APK](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/pull/48) · [Alpha 4 tester guide](docs/debug-pre-release-testing.md) · [Telegram community](https://t.me/MediaGrabberN1) · [Report a bug](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/issues)
+[Download latest stable](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/latest) · [Download v6 alpha 4 Debug APK](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/download/debug-v6.0.0-alpha.4/MediaGrabber-6.0.0-alpha.4-debug.apk) · [Alpha 4 tester guide](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/tag/debug-v6.0.0-alpha.4) · [Telegram community](https://t.me/MediaGrabberN1) · [Report a bug](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/issues)
 
 ## Current capabilities
 
@@ -26,7 +26,7 @@ A privacy-focused Android media downloader with fast link intake, format selecti
 
 ## v6 preview — alpha 4
 
-The latest tester build is **6.0.0-alpha.4 (versionCode 89)**. Its Debug variant is **`6.0.0-alpha.4-debug`** with application ID **`com.mediahub.grabber.debug`**. This is a side-by-side test build, not a stable production update or a GitHub Release. Download the `MediaGrabber-debug-pre-release-apk` artifact from the latest successful Android CI run linked on [PR #48](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/pull/48).
+The latest tester build is **6.0.0-alpha.4 (versionCode 89)**. Its Debug variant is **`6.0.0-alpha.4-debug`** with application ID **`com.mediahub.grabber.debug`**. It is published as a side-by-side **debug-only GitHub pre-release**, not a stable production update. Download the APK from the [alpha 4 release page](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/tag/debug-v6.0.0-alpha.4).
 
 ### Alpha 4 changes
 
@@ -35,7 +35,7 @@ The latest tester build is **6.0.0-alpha.4 (versionCode 89)**. Its Debug variant
 - Runtime queue consumers use the `DownloadQueueRepository` boundary while the existing AtomicFile/StateFlow queue implementation remains in place.
 - Bug-report submission shows a redacted preview and requires explicit user confirmation before sending.
 - Settings continues to show the build version, version code and source commit. `MainActivity` remains the only launcher; Browse still uses a WebView.
-- Android CI builds and uploads the Debug APK artifact. The separate pre-release package/signature verification workflow has not run for this PR artifact, so verify the APK before installation.
+- The debug pre-release workflow verifies the APK package, version name, version code and signature before publishing the alpha 4 asset.
 
 ### Functionality carried forward from alpha 3
 
