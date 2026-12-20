@@ -51,8 +51,8 @@ jobs:
           version = branch.removeprefix(prefix)
           if version != name.group(1):
               raise SystemExit(f"Debug branch version {version!r} does not match Gradle {name.group(1)!r}")
-          if int(code.group(1)) <= 87:
-              raise SystemExit(f"versionCode {code.group(1)} must exceed previously published test code 87 (6.0.0-alpha.2)")
+          if int(code.group(1)) <= 88:
+              raise SystemExit(f"versionCode {code.group(1)} must exceed previously published test code 88 (6.0.0-alpha.3)")
           if app_id.group(1) + suffix.group(1) != "com.mediahub.grabber.debug":
               raise SystemExit("Debug package must remain isolated as com.mediahub.grabber.debug")
           tag = "debug-v" + version

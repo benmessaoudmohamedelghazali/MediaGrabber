@@ -11,6 +11,9 @@ local.properties
 rustlib/target/
 rustlib/.cargo/
 
+# Native JNI library generated from rustlib by build.sh / CI
+app/src/main/jniLibs/
+
 # Private signing & maintainer config (NEVER commit)
 *.jks
 *.keystore
@@ -23,5 +26,6 @@ Thumbs.db
 __pycache__/
 *.py[cod]
 
-# Tracker workbook scratch copy (regenerate with scripts/tracker_gen.py, never commit the binary)
+# Generated tracker exports (regenerate with scripts/tracker_gen.py; keep binaries out of Git)
 tracker_upload.xlsx
+MediaGrabber-tracker.xlsx

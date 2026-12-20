@@ -1,5 +1,14 @@
 # Changelog
 
+## v6.0.0-alpha.4 — Explicit intake and queue boundaries (version code 89, debug test build)
+
+- Advances the side-by-side tester build from alpha 3 / version code 88 to **alpha 4 / version code 89** because alpha 3 is already published; this is still a debug preview, not a stable release.
+- Consolidates paste, share/Open With, clipboard, Ask, browser and retained WebView-bridge URL validation/routing in the shared `LinkIntake` contract.
+- Replaces process-wide picker selection handoff with an explicit serializable `MediaRequest`; picker and playlist selections restore through saved state.
+- Adds the `DownloadQueueRepository` boundary while retaining the existing AtomicFile/StateFlow `JobQueue` implementation and persistence behavior.
+- Bug reports now share a redacted preview and require explicit user confirmation before sending.
+- The fresh alpha 4 Debug APK is built as a CI artifact on [PR #48](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/pull/48); no stable release or production tag is created by this change.
+
 ## v6.0.0-alpha.3 — Build identity (version code 88, debug pre-release)
 
 - **Why alpha.1 looked unchanged:** the debug build installs as `com.mediahub.grabber.debug` beside the stable app

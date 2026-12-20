@@ -49,8 +49,8 @@ android {
         applicationId = "com.mediahub.grabber"
         minSdk = 29            // Android 10+ (MediaStore RELATIVE_PATH/IS_PENDING floor)
         targetSdk = 34
-        versionCode = 88
-        versionName = "6.0.0-alpha.3"
+        versionCode = 89
+        versionName = "6.0.0-alpha.4"
         ndk { abiFilters += listOf("arm64-v8a") }
 
         buildConfigField("String", "BUILD_COMMIT", "\"$buildCommit\"")

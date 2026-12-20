@@ -4,11 +4,13 @@ A privacy-focused Android media downloader with fast link intake, format selecti
 
 **Current stable baseline:** 5.9.6
 
-**Latest v6 preview:** 6.0.0-alpha.3 (debug build; not a stable release).
+**Latest v6 preview:** 6.0.0-alpha.4 (Debug test build; not a stable release).
 
 **Rebuild track:** v6 — a staged native/UI and download-reliability migration (in progress).
 
-[Download latest stable](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/latest) · [Download v6 alpha APK](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/download/debug-v6.0.0-alpha.3/MediaGrabber-6.0.0-alpha.3-debug.apk) · [v6 tester guide](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/tag/debug-v6.0.0-alpha.3) · [Telegram community](https://t.me/MediaGrabberN1) · [Report a bug](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/issues)
+**Current project status:** [Implementation snapshot, verification results, and prioritized next steps](docs/PROJECT_STATUS.md).
+
+[Download latest stable](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/latest) · [Download v6 alpha 4 test APK](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/pull/48) · [Alpha 4 tester guide](docs/debug-pre-release-testing.md) · [Telegram community](https://t.me/MediaGrabberN1) · [Report a bug](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/issues)
 
 ## Current capabilities
 
@@ -22,30 +24,27 @@ A privacy-focused Android media downloader with fast link intake, format selecti
 - Optional support methods configured by the maintainer.
 - User-initiated, redacted diagnostic submission. Reports are not sent silently.
 
-## v6 preview — alpha 3
+## v6 preview — alpha 4
 
-Alpha 3 keeps the established XML-based Main screen as the only launcher and makes the side-by-side debug install easier to identify. It is still a debug pre-release, not a stable production update.
+The latest tester build is **6.0.0-alpha.4 (versionCode 89)**. Its Debug variant is **`6.0.0-alpha.4-debug`** with application ID **`com.mediahub.grabber.debug`**. This is a side-by-side test build, not a stable production update or a GitHub Release. Download the `MediaGrabber-debug-pre-release-apk` artifact from the latest successful Android CI run linked on [PR #48](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/pull/48).
 
-### Alpha 3 build identity
+### Alpha 4 changes
 
-- The debug app is labelled **Media Grabber DEBUG** (English/French/Arabic) so it is not confused with the stable install.
-- Settings shows the build version, version code, and source commit for tester verification.
-- Debug pre-release CI verifies the built APK's package, version name, version code, and signature before publishing.
+- Paste, share/Open With, clipboard, Ask, browser and the retained WebView bridge now route URL validation through the shared `LinkIntake` contract.
+- A serializable `MediaRequest` carries the validated URL, preview metadata and routing through Activity Intents; picker and playlist selections are restored from saved state.
+- Runtime queue consumers use the `DownloadQueueRepository` boundary while the existing AtomicFile/StateFlow queue implementation remains in place.
+- Bug-report submission shows a redacted preview and requires explicit user confirmation before sending.
+- Settings continues to show the build version, version code and source commit. `MainActivity` remains the only launcher; Browse still uses a WebView.
+- Android CI builds and uploads the Debug APK artifact. The separate pre-release package/signature verification workflow has not run for this PR artifact, so verify the APK before installation.
 
-### Functional changes carried forward from alpha 2
+### Functionality carried forward from alpha 3
 
-- The existing Main screen as the single launcher and share/Open With entry point.
-- Gallery navigation sized and styled to match the main app navigation.
-- Live accent-palette application across Main, Gallery, Picker, and Settings.
-- YouTube download format fallback when a native itag is unavailable to the yt-dlp extractor used for the download.
-- Faster Instagram link intake using bounded native metadata probes and preset qualities when a full extraction is slow.
-- Independent photo discovery when the Photos tab is selected.
-- Server-reported Instagram video size when the CDN exposes a content length; otherwise size remains unknown.
+- The debug app is labelled **Media Grabber DEBUG** (English/French/Arabic) to distinguish it from the stable install.
+- Gallery navigation matches the main app; accent-palette changes apply live across Main, Gallery, Picker and Settings.
+- YouTube format fallback, bounded Instagram metadata probes, independent Photos-tab discovery, and server-reported Instagram video size when available.
+- Public-media provider responses can change; private or login-gated posts may fail, and missing size information remains unknown rather than estimated.
 
-**Testing note:** The Instagram photo and metadata paths depend on public page/CDN responses. Private, login-gated, or changed provider pages may still fail. The reported video size is populated only when the server exposes a reliable length; no estimated size is invented.
-
-- [Download the v6 alpha 3 APK](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/download/debug-v6.0.0-alpha.3/MediaGrabber-6.0.0-alpha.3-debug.apk)
-- [Read the alpha 3 tester guide](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/tag/debug-v6.0.0-alpha.3)
+**Testing note:** CI is not a substitute for real-device testing. Use the checklist in the [alpha 4 tester guide](docs/debug-pre-release-testing.md) and report the exact device/API, provider/post type, steps, expected result and actual result. Never include private URLs, cookies, credentials or tokens in public reports.
 
 The alpha uses **`com.mediahub.grabber.debug`**, so it can be installed alongside the stable app. It does not replace the production release. Most existing Activity/XML surfaces are intentionally retained; Browse still uses a WebView while the feature-oriented migration is in progress.
 
