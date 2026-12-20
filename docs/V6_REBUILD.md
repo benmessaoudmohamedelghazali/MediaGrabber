@@ -122,3 +122,53 @@ The first v6 feedback pass keeps the existing XML activities as the visual basel
 - Accessibility, dark mode, rotation/process recreation, and Android 10+ are tested.
 - CI builds debug and release variants, runs tests, and verifies dependency checksums.
 - README and release notes match shipped capabilities, not planned features.
+
+## Progress and migration record
+
+### Snapshot at 6.0.0-alpha.3 (2026-12-20)
+
+The v6 rebuild is tracked by [issue #44](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/issues/44). The first feedback implementation landed in [PR #45](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/pull/45); the build-identity/debug-preview follow-up landed in [PR #46](https://github.com/benmessaoudmohamedelghazali/MediaGrabber/pull/46). The issue remains open: these changes are an incremental preview, not completion of the rebuild. GitHub reported the Android, Rust, static-compatibility and alpha-preview publication checks passing for #46. That is not physical-device acceptance.
+
+The attempted standalone `V6HomeActivity` was removed before this baseline. `MainActivity` and its established XML shell remain the only launcher. It has native Grab and Downloads surfaces, but Browse is still a WebView; the old `WebHomeActivity`/HTML bridge also remains in source. Most application classes are still in the root `com.mediahub.grabber` package, with only `engine` and `ui` subpackages. Queue, gallery and settings functionality exists, but repositories/use cases and a credential vault/backend have not been migrated to the target architecture. Do not describe alpha.3 as a fully native app or switch the production launcher on this basis.
+
+### Increment completed after the alpha.3 baseline
+
+The first small Phase 1/2 migration step is a shared, Android-independent intake contract in `app/src/main/java/com/mediahub/grabber/domain/intake/LinkIntake.kt`:
+
+- Share, paste, in-app clipboard, clipboard notification, Ask, browser-page Grab and the retained WebView bridge now validate/route through the same parser before starting inspection.
+- Only absolute HTTP(S) URLs with a valid host are accepted; embedded credentials, malformed authorities and out-of-range ports are rejected. Text extraction removes unmatched sentence punctuation and handles IDN hosts.
+- Playlist classification is based on URL path/query components, not substring matches. A single YouTube video with `list=` remains a video, so the default picker action cannot silently expand to the whole playlist. Collection links use the picker/list flow rather than the clipboard sheet's single-item enqueue path.
+- `Playlist.looksLikePlaylist` delegates to this contract. JVM regression tests were added for validation, punctuation, IDN, playlists, and video-in-playlist routing; a source-level test pins the entry-point wiring.
+
+Current-branch checks: all 65 Python source/resource/security tests passed, XML resources parsed, and `git diff --check` passed. The JVM/Android build could not run locally because this workspace has no Java/JDK or Android SDK; the new Kotlin tests still need CI execution. No physical-device acceptance is claimed.
+
+This was intentionally a boundary extraction, not a new screen or launcher cutover. The next Phase 2 step was to move intake/preview state out of Activity globals and make the picker consume an explicit request/state model while preserving the current XML surfaces.
+
+### Explicit media-request handoff (current branch)
+
+The next Phase 2 step is implemented on this branch:
+
+- `MediaRequest` carries the validated link, preview metadata, refinement status, and derived collection/playlist routing as an immutable, serializable handoff. Main, Ask, Browse's retained bridge, and the clipboard sheet attach it to an explicit Activity `Intent`; picker and playlist destinations read it from the `Intent` and restore it from saved instance state.
+- Removed the process-wide `Selection` singleton and its shared thumbnail job. Preview thumbnail loading is now owned by the picker lifecycle, and `Enqueuer` lives in its own source file.
+- The picker restores its selected tab, format identity, MP3 choice, trim visibility, and latest request metadata after recreation. The playlist screen restores quality and selected item keys when the flat list is refreshed.
+- Added JVM coverage for request serialization/routing, playlist-selection restoration and local-path redaction; the existing queue-isolation tests now exercise the repository contract. Source checks pin request handoff, queue-boundary wiring and consent-before-upload. All 68 Python source/resource/security tests pass, XML resources parse, and `git diff --check` is clean. `./gradlew :app:testDebugUnitTest --no-daemon` still cannot start because Java/JDK is absent; the Android SDK is also unavailable.
+
+This removes the cross-Activity mutable handoff; it does not complete Phase 2. Browse still uses WebView, and there has been no device/process-death acceptance yet.
+
+### Queue repository boundary (current branch)
+
+Runtime queue consumers now depend on `data/downloads/DownloadQueueRepository` through `DownloadRepositories.queue`. The existing `JobQueue` AtomicFile/StateFlow implementation supplies the contract, and the Activity, service, coordinator, preferences, gallery, and enqueue paths no longer call that concrete singleton directly. Existing durable-write, recovery, retry and playlist-order behavior is intentionally unchanged. This is a package/API boundary, not a Room migration or a claim of completed recovery acceptance; repository substitution and process-death/device tests remain outstanding.
+
+### Consent-first diagnostics (current branch)
+
+`LogReporter` now separates local report preparation from network submission. Both Settings and the retained WebView bridge use a shared dialog that displays a redacted preview (URLs, Android file paths, credential material and IP addresses are masked); the only submit call is behind an explicit Send button, and cancel sends nothing. The HTTPS relay remains an externally configured dependency, and retryable delivery/status persistence is not implemented.
+
+### Remaining phase status
+
+1. **Foundation — partial.** The target architecture and design direction are documented; the intake rules and queue contract now have package boundaries. No Gradle feature modules, injected repository/use cases, or complete domain/state boundaries yet.
+2. **Intake and picker — in progress.** Link parsing/routing is unified and Activity handoff now uses an immutable `MediaRequest`; request, preview and user-choice state survive recreation without a process-wide selection singleton. Browse still uses WebView, and native browse replacement plus end-to-end/device acceptance remain outstanding.
+3. **Queue and recovery — partial.** Runtime callers now use the `DownloadQueueRepository` contract; the concrete singleton and AtomicFile persistence remain in the existing implementation. Queue repository/use-case ownership, process-death/device acceptance and broader recovery tests remain pending.
+4. **Media and settings — existing screens, architecture/security work pending.** Gallery/SAF and settings remain available, but the Keystore-backed credential vault is not implemented.
+5. **Community and diagnostics — partial.** Public Telegram links and a shared redacted report-preview/consent path now exist; secure relay/backend delivery state and retryable submission remain follow-up work.
+6. **Hardening — partial.** CI and JVM/source tests exist. Real API 29/34 device, storage-consent, process-death, accessibility and performance acceptance remains outstanding.
+7. **Cutover — not ready.** Keep `MainActivity` as launcher until the definition of done and device matrix are satisfied.

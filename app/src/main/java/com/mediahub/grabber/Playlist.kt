@@ -1,5 +1,6 @@
 package com.mediahub.grabber
 
+import com.mediahub.grabber.domain.intake.LinkIntake
 import org.json.JSONObject
 
 /**
@@ -23,14 +24,7 @@ object Playlist {
     )
 
     /** URL shapes that are a playlist (all list-like without an item id). */
-    fun looksLikePlaylist(url: String): Boolean {
-        val u = url.lowercase()
-        // watch?v=X&list=Y is a *video inside* a playlist: video wins.
-        if (u.contains("watch?") && (u.contains("v=") || u.contains("/watch/"))) return false
-        return u.contains("/playlist") || u.contains("list=") ||
-            u.contains("/channel/") || u.contains("/@") || u.contains("/user/") ||
-            u.contains("/c/") || Regex("/(videos|shorts|streams)/?$").containsMatchIn(u)
-    }
+    fun looksLikePlaylist(url: String): Boolean = LinkIntake.parse(url)?.isPlaylist == true
 
     /**
      * Parses the compact `--print` lines into items.
@@ -95,6 +89,13 @@ class PlaylistSelection(private val items: List<Playlist.Item>) {
     fun toggleAll() {
         if (allSelected) chosen.clear()
         else items.forEach { chosen.add(Playlist.key(it)) }
+    }
+
+    /** Restore only keys that still exist in the refreshed playlist response. */
+    fun restoreSelected(keys: Collection<String>) {
+        val available = items.map { Playlist.key(it) }.toHashSet()
+        chosen.clear()
+        keys.filterTo(chosen) { it in available }
     }
 
     /** The user's picks, in playlist order. */

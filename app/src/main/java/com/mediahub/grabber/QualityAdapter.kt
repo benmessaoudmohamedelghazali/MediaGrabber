@@ -28,9 +28,10 @@ class QualityAdapter(
 
     fun selectedRow(): FormatRow? = rows.getOrNull(selected)
 
-    /** After a background refinement: keep the user's choice when it still exists. */
-    fun selectByLabel(label: String) {
-        val pos = rows.indexOfFirst { it.label == label }
+    /** Restore a user choice after Activity recreation without relying on a row index. */
+    fun selectByIdentity(kind: Kind, formatId: String, label: String) {
+        val exact = rows.indexOfFirst { it.kind == kind && it.formatId == formatId }
+        val pos = if (exact >= 0) exact else rows.indexOfFirst { it.kind == kind && it.label == label }
         if (pos >= 0) {
             selected = pos
             notifyDataSetChanged()

@@ -16,6 +16,14 @@ class PipelineSafetyTest {
         val clean = DiagnosticRedaction.redact("Cookie: SID=secret\nurl=https://cdn.example/v?token=secret&exp=1000")
         assertFalse(clean.contains("secret")); assertFalse(clean.contains("cdn.example"))
     }
+    @Test fun private_android_paths_are_removed_from_reportable_diagnostics() {
+        val clean = DiagnosticRedaction.redact(
+            "cache=/data/user/0/com.example.app/files/private.bin output=/storage/emulated/0/DCIM/family.jpg"
+        )
+        assertFalse(clean.contains("com.example.app"))
+        assertFalse(clean.contains("family.jpg"))
+        assertEquals(2, clean.split("[path redacted]").size - 1)
+    }
     @Test fun expired_native_budget_stops_before_opening_a_connection() = runBlocking {
         try {
             NativeHttp.budget(1) { Thread.sleep(20); NativeHttp.request("https://example.invalid/no-request") }

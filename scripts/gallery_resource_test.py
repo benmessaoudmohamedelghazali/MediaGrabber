@@ -24,7 +24,8 @@ class GalleryResourcesTest(unittest.TestCase):
         self.assertIn('refine()',picker)
         self.assertNotIn('setOnClickListener',picker)
         popup=(JAVA/'ui/ClipboardSheetDialog.kt').read_text()
-        self.assertIn('if (!refined && !FastMetaProbe.isDirectStream(url))',popup)
+        self.assertIn('if (!isCollectionAction() && !refined && !FastMetaProbe.isDirectStream(url))',popup)
+        self.assertIn('isCollectionAction()',popup)
         self.assertIn('Ytdlp.inspect', (JAVA/'AskActivity.kt').read_text())
     def test_postprocessing_and_permissions_have_safe_boundaries(self):
         service=(JAVA/'DownloadService.kt').read_text()

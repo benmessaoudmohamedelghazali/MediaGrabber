@@ -67,6 +67,15 @@ class PlaylistTest {
     }
 
     @Test
+    fun restored_selection_ignores_items_missing_from_a_refreshed_playlist() {
+        val list = items()
+        val sel = PlaylistSelection(list.take(3))
+        sel.restoreSelected(listOf(Playlist.key(list[1]), Playlist.key(list[4])))
+
+        assertEquals(listOf(2), sel.selected().map { it.index })
+    }
+
+    @Test
     fun parallel_setting_is_bounded_1_to_10() {
         assertTrue(Prefs.LIMITS.first == 1 && Prefs.LIMITS.last == 10)
         assertEquals(1, Prefs.clampParallel(0))

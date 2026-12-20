@@ -1,5 +1,7 @@
 package com.mediahub.grabber.engine.coordinator
 
+import com.mediahub.grabber.data.downloads.DownloadRepositories
+
 import android.content.Context
 import com.mediahub.grabber.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,8 +33,8 @@ class DownloadCoordinator(
      * process died gets reset to QUEUED so it can be retried cleanly.
      */
     fun rehydrate() {
-        JobQueue.resetStale()
-        Diag.add("coordinator", "rehydrated ${JobQueue.queued().size} queued jobs")
+        DownloadRepositories.queue.resetStale()
+        Diag.add("coordinator", "rehydrated ${DownloadRepositories.queue.queued().size} queued jobs")
     }
 
     /** Whether the coordinator is actively draining the queue. */
@@ -44,7 +46,7 @@ class DownloadCoordinator(
     /** Cancel a single job: stop its process and mark CANCELED. */
     fun cancel(jobId: String) {
         gateway.stop(jobId)
-        JobQueue.update(jobId) {
+        DownloadRepositories.queue.update(jobId) {
             if (it.status == JobStatus.QUEUED || it.status == JobStatus.RUNNING || it.status == JobStatus.PAUSED)
                 it.copy(status = JobStatus.CANCELED, eta = "", speed = "", finishedAt = System.currentTimeMillis())
             else it
@@ -54,7 +56,7 @@ class DownloadCoordinator(
     /** Pause a single job: stop its process and mark PAUSED. */
     fun pause(jobId: String) {
         gateway.stop(jobId)
-        JobQueue.update(jobId) {
+        DownloadRepositories.queue.update(jobId) {
             if (it.status == JobStatus.QUEUED || it.status == JobStatus.RUNNING)
                 it.copy(status = JobStatus.PAUSED, eta = "", speed = "Paused")
             else it
@@ -63,7 +65,7 @@ class DownloadCoordinator(
 
     /** Resume a paused job: mark it QUEUED so the scheduler picks it up. */
     fun resume(jobId: String) {
-        JobQueue.update(jobId) {
+        DownloadRepositories.queue.update(jobId) {
             if (it.status == JobStatus.PAUSED)
                 it.copy(status = JobStatus.QUEUED, speed = "", eta = "")
             else it
@@ -72,11 +74,11 @@ class DownloadCoordinator(
 
     /** Retry failed jobs: clear extraction snapshots and re-queue. */
     fun retry(jobIds: Set<String>) {
-        JobQueue.jobs.value.filter { it.id in jobIds && it.status == JobStatus.FAILED }.forEach {
+        DownloadRepositories.queue.jobs.value.filter { it.id in jobIds && it.status == JobStatus.FAILED }.forEach {
             ExtractionSnapshots.store.invalidate(it.url)
             com.mediahub.grabber.engine.DirectStreamCache.invalidate(it.url)
         }
-        JobQueue.retry(jobIds)
+        DownloadRepositories.queue.retry(jobIds)
     }
 
     /** Shut down all active processes. Called on service destroy. */

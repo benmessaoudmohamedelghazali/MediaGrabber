@@ -8,6 +8,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.mediahub.grabber.databinding.ActivityPlaylistBinding
+import com.mediahub.grabber.domain.intake.LinkIntake
+import com.mediahub.grabber.engine.FastMetaProbe
 import com.mediahub.grabber.ui.LiquidGlass
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -19,7 +21,9 @@ class PlaylistActivity : AppCompatActivity() {
     private lateinit var b: ActivityPlaylistBinding
     private lateinit var adapter: PlaylistItemsAdapter
     private lateinit var selection: PlaylistSelection
+    private lateinit var mediaRequest: MediaRequest
     private var items: List<Playlist.Item> = emptyList()
+    private var restoredSelectionKeys: List<String> = emptyList()
 
     private var quality = "Best"
     private var isAudio = false
@@ -32,21 +36,17 @@ class PlaylistActivity : AppCompatActivity() {
         LiquidGlass.enableEdgeToEdge(this, b.root)
         LiquidGlass.attachPressSpring(b.back, b.btnSelectAll, b.btnBatch, b.qBest, b.q720, b.q480, b.qAudio)
 
-        val url = Selection.url
-        if (url.isEmpty()) { finish(); return }
+        mediaRequest = MediaRequestTransfer.read(savedInstanceState)
+            ?: MediaRequestTransfer.read(intent)
+            ?: run { finish(); return }
+        val url = mediaRequest.url
+        restoredSelectionKeys = savedInstanceState?.getStringArrayList(STATE_SELECTED_KEYS).orEmpty()
+        quality = savedInstanceState?.getString(STATE_QUALITY)?.takeIf { it in QUALITY_OPTIONS } ?: "Best"
+        isAudio = quality == "Audio"
 
-        b.title.text = Selection.media?.title ?: "Playlist"
+        b.title.text = mediaRequest.media.title.ifBlank { "Playlist" }
         selection = PlaylistSelection(emptyList())
-        adapter = PlaylistItemsAdapter(
-            selection = selection,
-            onToggle = { item ->
-                selection.toggle(item)
-                adapter.refresh()
-                renderSelection()
-            },
-            onDownloadOne = { item -> download(listOf(item)) },
-            onPlayOne = { item -> openVideo(item) }
-        )
+        adapter = createAdapter()
         b.recycler.layoutManager = LinearLayoutManager(this)
         b.recycler.adapter = adapter
 
@@ -69,6 +69,7 @@ class PlaylistActivity : AppCompatActivity() {
         b.q720.setOnClickListener { setQuality("720p") }
         b.q480.setOnClickListener { setQuality("480p") }
         b.qAudio.setOnClickListener { setQuality("Audio") }
+        setQuality(quality)
 
         load(url)
     }
@@ -83,30 +84,41 @@ class PlaylistActivity : AppCompatActivity() {
             }
             b.spinner.visibility = View.GONE
             result.onSuccess { list ->
-                items = list
                 if (list.isEmpty()) {
+                    installItems(emptyList())
+                    restoredSelectionKeys = emptyList()
                     b.count.text = "This playlist returned no videos"
                     return@onSuccess
                 }
-                selection = PlaylistSelection(list)
-                adapter = PlaylistItemsAdapter(
-                    selection = selection,
-                    onToggle = { item ->
-                        selection.toggle(item); adapter.refresh(); renderSelection()
-                    },
-                    onDownloadOne = { item -> download(listOf(item)) },
-                    onPlayOne = { item -> openVideo(item) }
-                )
-                b.recycler.adapter = adapter
-                adapter.submit(list)
+                installItems(list, restoredSelectionKeys)
+                restoredSelectionKeys = emptyList()
                 val secs = (System.currentTimeMillis() - started) / 1000
                 b.count.text = "${list.size} videos · read in ${secs}s · batch up to ${Prefs.parallelDownloads(this@PlaylistActivity)} at once"
-                renderSelection()
             }.onFailure { e ->
                 b.count.text = Failures.headline(e) + " — tap to retry"
                 b.count.setOnClickListener { load(url) }
             }
         }
+    }
+
+    private fun createAdapter() = PlaylistItemsAdapter(
+        selection = selection,
+        onToggle = { item ->
+            selection.toggle(item)
+            adapter.refresh()
+            renderSelection()
+        },
+        onDownloadOne = { item -> download(listOf(item)) },
+        onPlayOne = { item -> openVideo(item) }
+    )
+
+    private fun installItems(list: List<Playlist.Item>, selectedKeys: Collection<String> = emptyList()) {
+        items = list
+        selection = PlaylistSelection(list).apply { restoreSelected(selectedKeys) }
+        adapter = createAdapter()
+        b.recycler.adapter = adapter
+        adapter.submit(list)
+        renderSelection()
     }
 
     private fun setQuality(q: String) {
@@ -145,7 +157,7 @@ class PlaylistActivity : AppCompatActivity() {
                 ctx = this,
                 url = item.url,
                 title = item.title,
-                uploader = Selection.media?.uploader.orEmpty(),
+                uploader = mediaRequest.media.uploader,
                 kind = if (isAudio) Kind.AUDIO else Kind.VIDEO,
                 row = row,
                 label = "${item.index}. ${row.label}",
@@ -175,10 +187,12 @@ class PlaylistActivity : AppCompatActivity() {
     }
 
     private fun openVideo(item: Playlist.Item) {
-        Selection.url = item.url
-        Selection.media = Selection.media?.let { Ytdlp.quickInfo(item.url) }
-        Selection.playlistMode = false
-        startActivity(Intent(this, PickActivity::class.java))
+        val link = LinkIntake.parse(item.url) ?: run {
+            toast("This playlist item returned an invalid link")
+            return
+        }
+        val request = MediaRequest(link = link, media = FastMetaProbe.quickInfoWithPlatform(link.url))
+        startActivity(MediaRequestTransfer.attach(Intent(this, PickActivity::class.java), request))
     }
 
     private fun fmtDur(sec: Int): String {
@@ -188,9 +202,22 @@ class PlaylistActivity : AppCompatActivity() {
     }
 
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        MediaRequestTransfer.save(outState, mediaRequest)
+        outState.putString(STATE_QUALITY, quality)
+        outState.putStringArrayList(STATE_SELECTED_KEYS, ArrayList(selection.selected().map { Playlist.key(it) }))
+    }
+
     override fun onDestroy() {
         metadataRequest.cancel()
         super.onDestroy()
     }
 
+    companion object {
+        private const val STATE_QUALITY = "playlist.quality"
+        private const val STATE_SELECTED_KEYS = "playlist.selected_keys"
+        private val QUALITY_OPTIONS = setOf("Best", "720p", "480p", "Audio")
+    }
 }
