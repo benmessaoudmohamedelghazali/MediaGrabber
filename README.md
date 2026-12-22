@@ -10,6 +10,12 @@
   <a href="https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases/latest">
     <img src="https://img.shields.io/github/v/release/benmessaoudmohamedelghazali/MediaGrabber?display_name=tag&label=latest%20release&color=0ea5e9" alt="Latest release">
   </a>
+  <a href="https://github.com/benmessaoudmohamedelghazali/MediaGrabber/releases">
+    <img src="https://img.shields.io/github/downloads/benmessaoudmohamedelghazali/MediaGrabber/total?label=downloads&color=f59e0b" alt="Total downloads">
+  </a>
+  <a href="https://github.com/benmessaoudmohamedelghazali/MediaGrabber/stargazers">
+    <img src="https://img.shields.io/github/stars/benmessaoudmohamedelghazali/MediaGrabber?label=stars" alt="GitHub stars">
+  </a>
   <img src="https://img.shields.io/badge/Android-10%2B-3ddc84?logo=android&logoColor=white" alt="Android 10 or newer">
   <img src="https://img.shields.io/badge/ABI-arm64--v8a-blue" alt="ARM64">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="MIT License"></a>
