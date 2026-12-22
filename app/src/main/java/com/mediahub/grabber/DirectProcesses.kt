@@ -4,6 +4,9 @@ import java.util.concurrent.TimeUnit
 
 /** Controls direct executables as well as silent conversions; never logs arguments. */
 internal class DirectProcesses {
+    /** Extra environment for bundled binaries (shared-library search path, TLS certificates). */
+    var environment: Map<String, String> = emptyMap()
+
     private val active = mutableMapOf<String, Process>()
     private val stopped = mutableSetOf<String>()
     private var closed = false
@@ -15,7 +18,9 @@ internal class DirectProcesses {
 
     fun run(id: String, command: List<String>, keepRunning: () -> Boolean, onLine: (String) -> Unit = {}): Int {
         if (isStopped(id) || !keepRunning()) return -1
-        val proc = ProcessBuilder(command).redirectErrorStream(true).start()
+        val builder = ProcessBuilder(command).redirectErrorStream(true)
+        if (environment.isNotEmpty()) builder.environment().putAll(environment)
+        val proc = builder.start()
         synchronized(this) {
             check(active[id] == null) { "One direct process per job" }
             active[id] = proc

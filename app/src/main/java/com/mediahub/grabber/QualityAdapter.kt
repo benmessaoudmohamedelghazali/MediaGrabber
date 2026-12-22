@@ -63,7 +63,7 @@ class QualityAdapter(
             b.label.text = row.label
             b.sub.text = row.sub
             b.size.text = if (row.size > 0) (if (row.estimated) "≈" else "") + human(row.size) else "size unknown"
-            b.tag.text = if (row.kind == Kind.IMAGE) ctx.getString(R.string.photos_tab) else if (row.kind == Kind.AUDIO) (if (row.audioFormat == "mp3") "MP3" else ctx.getString(R.string.gallery_audio)) else if (row.progressive) "video+audio" else "needs mux"
+            b.tag.text = if (row.kind == Kind.IMAGE) ctx.getString(R.string.photos_tab) else if (row.kind == Kind.AUDIO) (if (row.audioFormat == "mp3") "MP3" else ctx.getString(R.string.gallery_audio)) else if (row.progressive) ctx.getString(R.string.next_q_video_audio) else ctx.getString(R.string.next_q_video_only)
 
             b.radio.setImageResource(
                 if (isSelected) R.drawable.ic_radio_on else R.drawable.ic_radio_off

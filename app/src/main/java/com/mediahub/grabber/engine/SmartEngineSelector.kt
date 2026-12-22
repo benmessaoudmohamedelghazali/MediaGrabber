@@ -42,9 +42,10 @@ object SmartEngineSelector {
         val host = DownloadRecovery.hostOf(job.url)
         val unmetered = isUnmetered(ctx)
         val isRateLimitedHost = rateLimitedHosts.any { host == it || host.endsWith(".$it") }
+        val isYouTube = com.mediahub.grabber.ExtractionPolicy.isYouTubeUrl(job.url)
         val mode = Prefs.engineMode(ctx)
 
-        if (forceBuiltin || DownloadRecovery.prefersBuiltinHost(job.url)) {
+        if (!isYouTube && (forceBuiltin || DownloadRecovery.prefersBuiltinHost(job.url))) {
             val frags = if (isRateLimitedHost) 2 else if (unmetered) (16 / activeParallel).coerceIn(4, 16) else 4
             return Decision(Strategy.BUILTIN, frags, "host-recovery-or-forced")
         }

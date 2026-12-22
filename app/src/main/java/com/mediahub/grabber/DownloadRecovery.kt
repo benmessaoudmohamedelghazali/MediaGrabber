@@ -19,11 +19,13 @@ object DownloadRecovery {
         runCatching { URI(url).host.orEmpty().lowercase() }.getOrDefault("")
 
     fun rememberBuiltinHost(url: String) {
+        if (ExtractionPolicy.isYouTubeUrl(url)) return
         val h = hostOf(url)
         if (h.isNotEmpty()) builtinHosts[h] = System.currentTimeMillis()
     }
 
     fun prefersBuiltinHost(url: String): Boolean {
+        if (ExtractionPolicy.isYouTubeUrl(url)) return false
         val h = hostOf(url)
         if (h.isEmpty()) return false
         val at = builtinHosts[h] ?: return false

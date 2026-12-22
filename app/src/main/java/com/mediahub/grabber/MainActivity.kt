@@ -34,6 +34,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.mediahub.grabber.databinding.ActivityMainBinding
+import com.mediahub.grabber.next.NextDesignActivity
 import com.mediahub.grabber.domain.intake.LinkIntake
 import com.mediahub.grabber.domain.intake.MediaLinkRequest
 import com.mediahub.grabber.engine.AppUpdater
@@ -111,6 +112,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Classic UI is retired: MainActivity is only the manifest entry router into Next.
+        forwardToNextShell(intent)
+        finish()
+        overridePendingTransition(0, 0)
+    }
+
+    @Suppress("unused")
+    private fun legacyClassicOnCreate(savedInstanceState: Bundle?) {
         createdNightMode = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
         createdPaletteKey = PalettePrefs.selected(this).key
         if (AppColors.isNight() != AppColors.isNightMode(this)) AppColors.init(applicationContext)
@@ -589,6 +598,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!::b.isInitialized) return
         val nowNight = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
         if (nowNight != createdNightMode || PalettePrefs.selected(this).key != createdPaletteKey) {
             AppColors.init(applicationContext)
@@ -864,7 +874,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        mediaActions.save(outState)
+        if (::mediaActions.isInitialized) mediaActions.save(outState)
         outState.putBoolean("selectingJobs", selectingJobs)
         outState.putStringArrayList("selectedJobs", ArrayList(selectedJobs.ids))
         outState.putInt("currentNav", currentNav)
@@ -876,14 +886,33 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_OPEN_DOWNLOADS, false)) {
-            showActive = true
-            switchNav(2)
-            intent.removeExtra(EXTRA_OPEN_DOWNLOADS)
-        } else {
-            handleShareIntent(intent)
+        forwardToNextShell(intent)
+        finish()
+        overridePendingTransition(0, 0)
+    }
+
+    /**
+     * Routes every external entry point (launcher icon, share sheet, deep link, download
+     * notification) straight into the Next shell. Share text/links and download handoff flags
+     * are forwarded as extras so Next's own Grab tab and pickers handle them.
+     */
+    private fun forwardToNextShell(source: Intent?) {
+        val openDownloads = source?.getBooleanExtra(EXTRA_OPEN_DOWNLOADS, false) == true ||
+            source?.getBooleanExtra(NextDesignActivity.EXTRA_OPEN_DOWNLOADS, false) == true
+        val next = Intent(this, NextDesignActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        if (openDownloads) next.putExtra(NextDesignActivity.EXTRA_OPEN_DOWNLOADS, true)
+
+        val intakeUrl = when (source?.action) {
+            Intent.ACTION_VIEW -> LinkIntake.parse(source.dataString)?.url ?: source.dataString
+            Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE ->
+                LinkIntake.extract(source.getStringExtra(Intent.EXTRA_TEXT))?.url
+            else -> null
         }
-        maybeStartClipWatcher()
+        if (!intakeUrl.isNullOrBlank()) {
+            next.putExtra(NextDesignActivity.EXTRA_INTAKE_URL, intakeUrl)
+        }
+        startActivity(next)
     }
 
     private fun handleShareIntent(intent: Intent?) {
@@ -990,7 +1019,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         accentListener?.let { AppColors.unregister(it) }
         accentListener = null
-        b.root.removeCallbacks(communityPrompt)
+        if (::b.isInitialized) b.root.removeCallbacks(communityPrompt)
         telegramDialog?.dismiss()
         telegramDialog = null
         webView?.let { wv ->

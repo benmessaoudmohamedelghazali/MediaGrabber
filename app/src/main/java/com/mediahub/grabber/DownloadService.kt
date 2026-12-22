@@ -34,6 +34,22 @@ class DownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val scheduler = DownloadScheduler()
     private val directProcesses = DirectProcesses()
+
+    /**
+     * Direct libffmpeg.so / libaria2c.so invocations bypass YoutubeDL's wrapper, which normally
+     * supplies LD_LIBRARY_PATH (where libav*.so.61 and libcares.so live) and SSL_CERT_FILE.
+     */
+    private fun directProcessEnvironment(): Map<String, String> {
+        val pkgs = File(File(noBackupFilesDir, "youtubedl-android"), "packages")
+        val libPaths = listOf("python/usr/lib", "ffmpeg/usr/lib", "aria2c/usr/lib")
+            .map { File(pkgs, it).absolutePath } + applicationInfo.nativeLibraryDir
+        val inheritedLd = System.getenv("LD_LIBRARY_PATH").orEmpty().takeIf { it.isNotBlank() }
+        val ld = (libPaths + listOfNotNull(inheritedLd)).joinToString(":")
+        val env = linkedMapOf<String, String>("LD_LIBRARY_PATH" to ld, "TMPDIR" to cacheDir.absolutePath)
+        val cert = File(pkgs, "python/usr/etc/tls/cert.pem")
+        if (cert.isFile) env["SSL_CERT_FILE"] = cert.absolutePath
+        return env
+    }
     
     // PR 4: Process gateway and coordinator
     private val processGateway = ProcessGateway()
@@ -74,11 +90,12 @@ class DownloadService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        directProcesses.environment = directProcessEnvironment()
         createChannel()
         startForegroundCompat("Preparing…")
         DownloadRepositories.queue.load(this)
         // PR 4: Rehydrate stale jobs on service start
-        coordinator.rehydrate()
+        runCatching { coordinator.rehydrate() }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -169,6 +186,7 @@ class DownloadService : Service() {
                                 finishedAt = System.currentTimeMillis()
                             )
                         }
+                        DownloadRepositories.queue.saveAsync(this@DownloadService)
                     }
                 }
                 val done = withContext(Dispatchers.Main) {
@@ -207,7 +225,28 @@ class DownloadService : Service() {
     private fun runJob(job: Job) = synchronized(jobLocks[(job.id.hashCode() and Int.MAX_VALUE) % jobLocks.size]) {
         directProcesses.begin(job.id)
         val totalStart = System.nanoTime()
-        try { runJobBody(job) } finally {
+        try {
+            runJobBody(job)
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            // Covers setup/FFmpeg/Error throws before tryDownload's try block: never leave a job stuck RUNNING.
+            val reason = DiagnosticRedaction.redact(t.message.orEmpty())
+                .replace('\n', ' ').take(300).ifBlank { Failures.headline(t) }
+            Diag.add("queue", "job ${job.id.take(8)} failed (${t.javaClass.simpleName}): $reason")
+            if (active(job)) {
+                DownloadRepositories.queue.update(job.id) {
+                    if (it.status != JobStatus.RUNNING) it else it.copy(
+                        status = JobStatus.FAILED,
+                        error = reason,
+                        finishedAt = System.currentTimeMillis(),
+                        eta = "", speed = ""
+                    )
+                }
+                DownloadRepositories.queue.saveAsync(this)
+                runCatching { notifyDone(job.title, "Download failed", false) }
+            }
+        } finally {
             Diag.add("timing", "job ${job.id.take(8)} total=${elapsed(totalStart)}ms")
             directProcesses.finish(job.id)
         }
@@ -310,6 +349,7 @@ class DownloadService : Service() {
                 )
             }
             notifyDone(job.title, "Download failed", false)
+            DownloadRepositories.queue.saveAsync(this)
             return
         }
 
@@ -324,6 +364,7 @@ class DownloadService : Service() {
                 )
             }
             notifyDone(job.title, "No file produced", false)
+            DownloadRepositories.queue.saveAsync(this)
             return
         }
 
@@ -430,9 +471,11 @@ class DownloadService : Service() {
             limitRate = Prefs.speedLimitBps(this),
             avoidThrottling = Prefs.avoidThrottling(this)
         )
+        val isYouTube = ExtractionPolicy.isYouTubeUrl(job.url)
         val decision = com.mediahub.grabber.engine.SmartEngineSelector.decide(
             this, job, forceBuiltin, activeParallel,
-            hasDirectCandidate = !job.playlist && com.mediahub.grabber.engine.DirectStreamCache.select(job.url, job.selector, job.kind) != null
+            hasDirectCandidate = !job.playlist &&
+                com.mediahub.grabber.engine.DirectStreamCache.select(job.url, job.selector, job.kind) != null
         )
         com.mediahub.grabber.engine.SmartEngineSelector.log(job, decision)
         val args = if (decision.strategy == com.mediahub.grabber.engine.SmartEngineSelector.Strategy.BUILTIN)
@@ -440,14 +483,23 @@ class DownloadService : Service() {
         else plan.args
         val args2 = args.ifEmpty { job.extraArgs }
         val ca = File(noBackupFilesDir, "youtubedl-android/packages/python/usr/etc/tls/cert.pem")
-        for ((k, v) in ExtractionPolicy.cachedArgs(args2, Ytdlp.extractionCacheDir(this))) {
+        val cleanedArgs = ExtractionPolicy.cleanDownloadArgs(
+            ExtractionPolicy.cachedArgs(args2, Ytdlp.extractionCacheDir(this)), isYouTube
+        )
+        for ((k, v) in cleanedArgs) {
             val normalized = if (k == "--downloader-args") Native.normalizeAriaArgs(v) else v
             val value = if (k == "--downloader-args" && normalized.startsWith("aria2c:") && ca.isFile)
                 "$normalized --ca-certificate=${ca.absolutePath}" else normalized
             if (value.isEmpty()) req.addOption(k) else req.addOption(k, value)
         }
-        val formatSelector = if (useCompatibleFormatFallback)
-            DownloadFormatSelector.compatibleFallback(job)
+        if (isYouTube) {
+            req.addOption("--extractor-args", ExtractionPolicy.YOUTUBE_EXTRACTOR_ARGS)
+            val qjs = Ytdlp.quickJsRuntimePath(this)
+            if (qjs.isNotEmpty()) req.addOption("--js-runtimes", "quickjs:$qjs")
+        }
+        val formatSelector = if (isYouTube) ExtractionPolicy.formatSelector(
+            job.kind, job.selector, job.qualityLabel, useCompatibleFormatFallback
+        ) else if (useCompatibleFormatFallback) DownloadFormatSelector.compatibleFallback(job)
         else DownloadFormatSelector.forYtDlp(job)
         req.addOption("-f", formatSelector)
         for ((key, value) in AttemptPolicy.outputArgs(job.kind, job.audioFormat)) {
@@ -482,7 +534,7 @@ class DownloadService : Service() {
         // Fast path: if direct stream URLs are already cached (or can be resolved natively in <500ms)
         // and no yt-dlp-only post-processing is needed, run libaria2c.so directly without booting CPython.
         val canDirect = usedAria2 && !forceBuiltin && !useCompatibleFormatFallback && !job.playlist &&
-            job.clipRange.isBlank() &&
+            job.kind != Kind.IMAGE && job.clipRange.isBlank() &&
             !Prefs.embedSubs(this) && !Prefs.embedThumbnail(this) && !Prefs.sponsorBlock(this) &&
             (job.audioFormat != "mp3" || Ytdlp.ffmpegReady)
         if (canDirect) {
@@ -497,6 +549,7 @@ class DownloadService : Service() {
         Diag.add("download", "job ${job.id.take(8)} starting; engine=${if (usedAria2) "aria2" else "built-in"}")
         var infoFile: File? = null
         var lastOutputLine = ""
+        var lastErrorLine = ""
         return try {
             if (handoff != null) {
                 val folder = File(cacheDir, "extraction-handoff").apply { mkdirs(); check(isDirectory) }
@@ -514,6 +567,7 @@ class DownloadService : Service() {
                 }
                 val cleanLine = line.orEmpty().trim()
                 if (cleanLine.isNotEmpty()) lastOutputLine = cleanLine
+                if ("ERROR:" in cleanLine) lastErrorLine = cleanLine
                 val speed = when {
                     cleanLine.startsWith("[Merger]") || cleanLine.startsWith("[ExtractAudio]") -> getString(R.string.stage_converting)
                     progress > 0 -> getString(R.string.stage_downloading) + " · " + DownloadTelemetry.speed(cleanLine)
@@ -539,8 +593,8 @@ class DownloadService : Service() {
                 return DownloadAttempt(false, usedAria2, retryable = false)
             }
             val exitCode = DownloadRecovery.ariaExitCode(e.message) ?: DownloadRecovery.ariaExitCode(lastOutputLine)
-            val rawReason = e.message?.trim().orEmpty().ifEmpty {
-                lastOutputLine.ifEmpty { e.javaClass.simpleName }
+            val rawReason = lastErrorLine.ifEmpty {
+                e.message?.trim().orEmpty().ifEmpty { lastOutputLine.ifEmpty { e.javaClass.simpleName } }
             }
             var detail = DiagnosticRedaction.redact(rawReason)
                 .replace('\n', ' ').take(350)
@@ -574,10 +628,10 @@ class DownloadService : Service() {
             stage(job, R.string.stage_finding)
             val lookupAt = System.nanoTime()
             runCatching {
-                kotlinx.coroutines.runBlocking {
-                    if (Ytdlp.youtubeId(job.url) != null)
-                        com.mediahub.grabber.engine.NativeYouTubeExtractor.extract(job.url, 5_000) { !active(job) }
-                    else com.mediahub.grabber.engine.SocialExtractors.extract(job.url, 5_000) { !active(job) }
+                if (Ytdlp.youtubeId(job.url) != null)
+                    Ytdlp.resolveYouTubeDirectNow(this, job.url, 6_000L) { !active(job) }
+                else kotlinx.coroutines.runBlocking {
+                    com.mediahub.grabber.engine.SocialExtractors.extract(job.url, 5_000) { !active(job) }
                 }
             }
             Diag.add("timing", "job ${job.id.take(8)} native-lookup=${elapsed(lookupAt)}ms")
@@ -588,8 +642,18 @@ class DownloadService : Service() {
         val needsMux = !selected.progressive && selected.audioUrl != null
         if (needsMux && (!Ytdlp.ffmpegReady || selected.ext != "mp4" || selected.audioExt != "m4a")) return null
         val work = File(dir, ".direct").apply { mkdirs() }
+        // Resume identity excludes expiring signed query params on YouTube so refreshed URLs resume partials.
+        val identityBase = if (ExtractionPolicy.isYouTubeUrl(job.url)) {
+            "yt|" + com.mediahub.grabber.engine.YouTubeFastResolver.stableIdentity(
+                Ytdlp.youtubeId(job.url).orEmpty(),
+                "${selected.formatId}:${selected.height}:${selected.ext}:${selected.progressive}",
+                if (needsMux) selected.audioFormatId else null
+            )
+        } else {
+            "${job.selector}|${job.audioFormat}|${selected.videoUrl}|${selected.audioUrl}"
+        }
         val identity = java.security.MessageDigest.getInstance("SHA-256").digest(
-            "${job.selector}|${job.audioFormat}|${selected.videoUrl}|${selected.audioUrl}".toByteArray()
+            identityBase.toByteArray()
         ).joinToString("") { "%02x".format(it) }
         val marker = File(work, ".identity")
         if (!marker.isFile || marker.readText() != identity) {
@@ -609,8 +673,8 @@ class DownloadService : Service() {
         fun failed(): DownloadAttempt? {
             if (!active(job)) return DownloadAttempt(false, true)
             cache.invalidate(job.url)
-            work.deleteRecursively()
-            Diag.add("download", "job ${job.id.take(8)} direct stage failed; using original selector in yt-dlp")
+            // Keep partial .mp4/.m4a and .aria2 control files for resume; final output is only in dir (not .direct).
+            Diag.add("download", "job ${job.id.take(8)} direct stage failed; partials kept; using yt-dlp")
             return null
         }
         try {
@@ -826,7 +890,10 @@ class DownloadService : Service() {
 
     private fun buildNotification(title: String, text: String, pct: Int, ongoing: Boolean): Notification {
         val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java),
+            this, 0,
+            Intent(this, com.mediahub.grabber.next.NextDesignActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+                .apply { if (ongoing) putExtra(com.mediahub.grabber.next.NextDesignActivity.EXTRA_OPEN_DOWNLOADS, true) },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val b = NotificationCompat.Builder(this, CHANNEL)
@@ -877,11 +944,18 @@ class DownloadService : Service() {
     }
 
     private fun startForegroundCompat(text: String) {
-        val n = buildNotification("Media Grabber", text, 0, true)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            startForeground(NOTIF_ID, n)
+        runCatching {
+            val n = buildNotification("Media Grabber", text, 0, true)
+            val typedOk = runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                } else {
+                    startForeground(NOTIF_ID, n)
+                }
+            }.isSuccess
+            if (!typedOk) {
+                runCatching { startForeground(NOTIF_ID, n) }
+            }
         }
     }
 

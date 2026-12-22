@@ -175,7 +175,8 @@ class PlaylistActivity : AppCompatActivity() {
             Toast.LENGTH_SHORT
         ).show()
         startActivity(Intent(this, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra(MainActivity.EXTRA_OPEN_DOWNLOADS, true))
         finish()
     }
 

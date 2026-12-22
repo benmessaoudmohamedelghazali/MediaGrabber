@@ -25,12 +25,25 @@ import kotlinx.coroutines.withContext
 class MediaActions(private val host: AppCompatActivity, state: Bundle?) {
     private var pending = state?.getStringArrayList("deleteCatalogIds")?.toMutableList() ?: mutableListOf()
     private var busy = false
+    private var batchMode = state?.getBoolean("deleteBatchMode", false) ?: false
+    private var batchPromptLaunched = state?.getBoolean("deleteBatchPrompt", false) ?: false
+    private var afterBatch: (() -> Unit)? = null
     private val asked = state?.getStringArrayList("deleteAsked")?.toMutableSet() ?: mutableSetOf()
     private val consent = host.registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) continueDeletion()
-        else { pending.clear(); busy = false; toast(R.string.delete_denied) }
+        if (result.resultCode == Activity.RESULT_OK) {
+            if (batchMode) continueBatchDeletion() else continueDeletion()
+        } else if (batchMode) {
+            finishBatchCancelled()
+        } else {
+            pending.clear(); busy = false; toast(R.string.delete_denied)
+        }
     }
-    fun save(state: Bundle) { state.putStringArrayList("deleteCatalogIds", ArrayList(pending)); state.putStringArrayList("deleteAsked", ArrayList(asked)) }
+    fun save(state: Bundle) {
+        state.putStringArrayList("deleteCatalogIds", ArrayList(pending))
+        state.putStringArrayList("deleteAsked", ArrayList(asked))
+        state.putBoolean("deleteBatchMode", batchMode)
+        state.putBoolean("deleteBatchPrompt", batchPromptLaunched)
+    }
     fun history(job: Job) {
         if (!job.isFinished || busy) return
         host.lifecycleScope.launch {
@@ -112,8 +125,162 @@ class MediaActions(private val host: AppCompatActivity, state: Bundle?) {
             .setMessage(host.getString(R.string.delete_confirmation, items.size))
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.media_delete) { _, _ ->
+                batchMode = false
+                batchPromptLaunched = false
                 asked.clear(); pending = items.map { it.id }.toMutableList(); continueDeletion()
             }.show()
+    }
+
+    /**
+     * Batch delete from Gallery. Deletes the selected files (never active downloads) via:
+     * 1) silent MediaStore/Documents deletion for files this app owns (0 prompts on normal saved files),
+     * 2) ONE `MediaStore.createDeleteRequest` for all remaining MediaStore items on Android 11+ (single prompt).
+     * Catalog entries and finished queue records are removed ONLY for files confirmed deleted.
+     */
+    fun confirmBatch(items: List<SavedMedia>, onDone: (() -> Unit)? = null) {
+        if (busy || items.isEmpty()) return
+        if (items.any { entry -> DownloadRepositories.queue.jobs.value.any { it.id == entry.jobId && !it.isFinished } }) {
+            toast(R.string.delete_wait)
+            return
+        }
+        MaterialAlertDialogBuilder(host).setTitle(R.string.media_delete)
+            .setMessage(host.getString(R.string.delete_confirmation, items.size))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.media_delete) { _, _ ->
+                afterBatch = onDone
+                batchMode = true
+                batchPromptLaunched = false
+                asked.clear()
+                pending = items.map { it.id }.distinct().toMutableList()
+                continueBatchDeletion()
+            }.show()
+    }
+
+    private fun deleteSilently(item: SavedMedia): Boolean {
+        val uri = Uri.parse(item.uri)
+        if (uri.scheme != "content") return false
+        val resolver = host.contentResolver
+        return try {
+            val deleted = if (DocumentsContract.isDocumentUri(host, uri)) DocumentsContract.deleteDocument(resolver, uri)
+                else resolver.delete(uri, null, null) > 0
+            deleted || missing(item)
+        } catch (_: RecoverableSecurityException) { false }
+        catch (_: SecurityException) { false }
+        catch (_: java.io.FileNotFoundException) { true }
+        catch (_: Exception) { false }
+    }
+
+    private suspend fun cleanupDeleted(deleted: List<SavedMedia>) {
+        if (deleted.isEmpty()) return
+        withContext(Dispatchers.IO) {
+            val deletedIds = deleted.map { it.id }.distinct()
+            val deletedUris = deleted.map { it.uri }.toSet()
+            MediaCatalog.forgetDeleted(host, deletedIds)
+            for (jobId in deleted.map { it.jobId }.distinct()) {
+                val active = DownloadRepositories.queue.jobs.value.any { it.id == jobId && !it.isFinished }
+                val rest = MediaCatalog.items.value.filter { it.jobId == jobId }
+                if (rest.isEmpty()) {
+                    if (!active) DownloadRepositories.queue.removeHistory(jobId)
+                } else {
+                    DownloadRepositories.queue.update(jobId) { j ->
+                        if (j.mediaUri != null && j.mediaUri in deletedUris) j.copy(mediaUri = rest.first().uri) else j
+                    }
+                }
+            }
+        }
+    }
+
+    private fun finishBatch(doneToastRes: Int) {
+        batchMode = false
+        batchPromptLaunched = false
+        pending.clear()
+        busy = false
+        toast(doneToastRes)
+        val cb = afterBatch
+        afterBatch = null
+        cb?.invoke()
+    }
+
+    private fun finishBatchCancelled() {
+        host.lifecycleScope.launch {
+            val gone = withContext(Dispatchers.IO) {
+                MediaCatalog.items.value.filter { it.id in pending.toSet() && missing(it) }
+            }
+            cleanupDeleted(gone)
+            val hadDeleted = gone.isNotEmpty()
+            batchMode = false
+            batchPromptLaunched = false
+            pending.clear()
+            busy = false
+            toast(if (hadDeleted) R.string.delete_complete else R.string.delete_denied)
+            if (hadDeleted) {
+                val cb = afterBatch
+                afterBatch = null
+                cb?.invoke()
+            }
+        }
+    }
+
+    private fun continueBatchDeletion() {
+        if (busy) return
+        busy = true
+        host.lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) { MediaCatalog.load(host) }
+                val idSet = pending.toSet()
+                val targets = MediaCatalog.items.value.filter { it.id in idSet }
+                // Never delete files belonging to active/queued/paused jobs.
+                val safeTargets = targets.filter { item ->
+                    DownloadRepositories.queue.jobs.value.none { it.id == item.jobId && !it.isFinished }
+                }
+                if (!batchPromptLaunched) {
+                    val gone = mutableListOf<SavedMedia>()
+                    val needConsent = mutableListOf<SavedMedia>()
+                    withContext(Dispatchers.IO) {
+                        for (item in safeTargets) {
+                            if (missing(item) || deleteSilently(item)) gone.add(item) else needConsent.add(item)
+                        }
+                    }
+                    cleanupDeleted(gone)
+                    pending = needConsent.map { it.id }.toMutableList()
+                    if (pending.isEmpty()) {
+                        finishBatch(R.string.delete_complete)
+                        return@launch
+                    }
+                    // Non-MediaStore / API 29 items fall back to the per-item recoverable-consent loop.
+                    val allMsBulk = Build.VERSION.SDK_INT >= 30 && needConsent.all { it ->
+                        val u = Uri.parse(it.uri)
+                        u.authority == MediaStore.AUTHORITY && !DocumentsContract.isDocumentUri(host, u)
+                    }
+                    if (!allMsBulk) {
+                        batchMode = false
+                        continueDeletion()
+                        return@launch
+                    }
+                    val uris = needConsent.map { Uri.parse(it.uri) }
+                    val pi = runCatching { MediaStore.createDeleteRequest(host.contentResolver, uris) }.getOrNull()
+                    if (pi == null) {
+                        finishBatch(if (gone.isNotEmpty()) R.string.delete_complete else R.string.delete_failed)
+                        return@launch
+                    }
+                    batchPromptLaunched = true
+                    busy = false
+                    runCatching { consent.launch(IntentSenderRequest.Builder(pi).build()) }
+                        .onFailure { finishBatch(if (gone.isNotEmpty()) R.string.delete_complete else R.string.delete_failed) }
+                    return@launch
+                }
+                // Returned from the single system delete prompt: only forget entries really gone.
+                val actuallyGone = withContext(Dispatchers.IO) {
+                    safeTargets.filter { it -> missing(it) }
+                }
+                cleanupDeleted(actuallyGone)
+                finishBatch(R.string.delete_complete)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                batchMode = false; batchPromptLaunched = false; pending.clear(); busy = false
+                toast(R.string.delete_failed)
+            }
+        }
     }
     private sealed class Result {
         object Deleted : Result()

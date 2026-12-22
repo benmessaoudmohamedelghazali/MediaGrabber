@@ -614,6 +614,58 @@
                 <include
                     android:id="@+id/rowHistory"
                     layout="@layout/item_toggle" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="14dp"
+                    android:background="@color/divider" />
+
+                <LinearLayout
+                    android:id="@+id/rowClearHistory"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?android:attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="14dp"
+                    android:paddingTop="14dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="14dp">
+
+                    <ImageView
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="12dp"
+                        android:background="@drawable/bg_icon_tile"
+                        android:contentDescription="@string/history_clear_title"
+                        android:padding="9dp"
+                        android:src="@drawable/ic_history"
+                        app:tint="@color/accent2" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/history_clear_title"
+                            android:textColor="@color/text"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/history_clear_sub"
+                            android:textColor="@color/muted"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+                </LinearLayout>
             </LinearLayout>
 
             <!-- Parallel downloads -->
@@ -778,7 +830,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="@string/donate_title"
-                        android:textColor="@color/accent2"
+                    android:textColor="@color/accent2"
                         android:textSize="15sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -791,19 +843,6 @@
                     android:text="Media Grabber is free, has no ads and no tracking."
                     android:textColor="@color/muted"
                     android:textSize="11sp" />
-
-                <TextView
-                    android:id="@+id/btnDonate"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="14dp"
-                    android:background="@drawable/bg_pill_active"
-                    android:tag="palette-accent-fill"
-                    android:gravity="center"
-                    android:text="Open Ko-fi"
-                    android:textColor="@color/accent"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/transferHeader"
@@ -913,58 +952,6 @@
 
                     <TextView
                         android:id="@+id/btnCopyCcp"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_pill"
-                        android:paddingStart="12dp"
-                        android:paddingTop="7dp"
-                        android:paddingEnd="12dp"
-                        android:paddingBottom="7dp"
-                        android:text="Copy"
-                        android:textColor="@color/accent2"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/redotRow"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_input"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="12dp"
-                    android:paddingTop="10dp"
-                    android:paddingEnd="6dp"
-                    android:paddingBottom="10dp"
-                    android:visibility="gone">
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="RedotPay UID"
-                            android:textColor="@color/muted"
-                            android:textSize="9sp" />
-
-                        <TextView
-                            android:id="@+id/redotValue"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text=""
-                            android:textColor="@color/text"
-                            android:textIsSelectable="true"
-                            android:textSize="13sp" />
-                    </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/btnCopyRedot"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:background="@drawable/bg_pill"

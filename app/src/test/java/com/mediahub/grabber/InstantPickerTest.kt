@@ -55,7 +55,7 @@ class InstantPickerTest {
         // A preset is passed to yt-dlp verbatim; an id-based plan would prefix it.
         assertTrue(info.videos.all { it.isPreset })
         assertTrue(info.audios.all { it.isPreset })
-        assertEquals("bv*+ba/b", info.videos.first().formatId)
+        assertEquals(ExtractionPolicy.BEST_H264_SELECTOR, info.videos.first().formatId)
     }
 
     @Test

@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/next_bg">
+
+    <!-- Designed "Browse+" title in app gradient text art (styled in code). -->
+    <com.mediahub.grabber.next.BrowsePlusTitleView
+        android:id="@+id/browseTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="64dp"
+        android:gravity="center"
+        android:text="@string/next_browse_plus"
+        android:textSize="40sp"
+        android:textStyle="bold"
+        android:letterSpacing="0.03"
+        android:fontFamily="sans-serif-black" />
+
+    <ImageView
+        android:id="@+id/btnBrowseSettings"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="52dp"
+        android:layout_marginEnd="20dp"
+        android:padding="10dp"
+        android:src="@drawable/next_ic_settings"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/nav_settings" />
+
+    <LinearLayout
+        android:id="@+id/browseCenterColumn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_marginStart="22dp"
+        android:layout_marginEnd="22dp"
+        android:orientation="vertical"
+        android:gravity="center_horizontal">
+
+        <LinearLayout
+            android:id="@+id/browseUrlBar"
+            android:layout_width="match_parent"
+            android:layout_height="58dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="8dp">
+
+            <ImageView
+                android:id="@+id/browseSearchIcon"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:src="@drawable/ic_search"
+                android:contentDescription="@string/next_search_or_url" />
+
+            <EditText
+                android:id="@+id/browseUrlInput"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:layout_marginStart="10dp"
+                android:layout_marginEnd="8dp"
+                android:padding="0dp"
+                android:background="@android:color/transparent"
+                android:hint="@string/next_search_or_url"
+                android:textColor="@color/next_text"
+                android:textColorHint="@color/next_muted"
+                android:textSize="16sp"
+                android:maxLines="1"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:inputType="textUri"
+                android:imeOptions="actionGo"
+                android:longClickable="true"
+                android:importantForAutofill="no" />
+
+            <TextView
+                android:id="@+id/btnBrowseGo"
+                android:layout_width="64dp"
+                android:layout_height="40dp"
+                android:gravity="center"
+                android:text="@string/next_go"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:clickable="true"
+                android:focusable="false" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/browseSitesRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:orientation="horizontal"
+            android:gravity="center">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <ImageView
+                    android:id="@+id/siteYoutube"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:padding="9dp"
+                    android:clickable="true"
+                    android:focusable="false"
+                    android:src="@drawable/next_brand_youtube"
+                    android:contentDescription="YouTube" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="7dp"
+                    android:text="YouTube"
+                    android:textColor="@color/next_muted"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <ImageView
+                    android:id="@+id/siteX"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:padding="9dp"
+                    android:clickable="true"
+                    android:focusable="false"
+                    android:src="@drawable/next_brand_x"
+                    android:contentDescription="X" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="7dp"
+                    android:text="X"
+                    android:textColor="@color/next_muted"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <ImageView
+                    android:id="@+id/siteFacebook"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:padding="9dp"
+                    android:clickable="true"
+                    android:focusable="false"
+                    android:src="@drawable/next_brand_facebook"
+                    android:contentDescription="Facebook" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="7dp"
+                    android:text="Facebook"
+                    android:textColor="@color/next_muted"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <ImageView
+                    android:id="@+id/siteInstagram"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:padding="9dp"
+                    android:clickable="true"
+                    android:focusable="false"
+                    android:src="@drawable/next_brand_instagram"
+                    android:contentDescription="Instagram" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="7dp"
+                    android:text="Instagram"
+                    android:textColor="@color/next_muted"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <ImageView
+                    android:id="@+id/siteReddit"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:padding="9dp"
+                    android:clickable="true"
+                    android:focusable="false"
+                    android:src="@drawable/next_brand_reddit"
+                    android:contentDescription="Reddit" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="7dp"
+                    android:text="Reddit"
+                    android:textColor="@color/next_muted"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Opening-animation search icon that appears at screen center and expands into the bar. -->
+    <ImageView
+        android:id="@+id/browseStartIcon"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:layout_gravity="center"
+        android:padding="16dp"
+        android:src="@drawable/ic_search"
+        android:visibility="gone"
+        android:contentDescription="@null" />
+</FrameLayout>

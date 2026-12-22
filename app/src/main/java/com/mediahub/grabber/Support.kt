@@ -12,6 +12,7 @@ object Support {
 
     val KOFI_URL: String get() = BuildConfig.SUPPORT_URL
     val PROVIDER: String get() = BuildConfig.SUPPORT_PROVIDER.ifBlank { "Ko-fi" }
+    val PAYPAL_URL: String get() = BuildConfig.SUPPORT_PAYPAL_URL
 
     val CCP_NUMBER: String get() = BuildConfig.SUPPORT_CCP_NUMBER
     val CCP_KEY: String get() = BuildConfig.SUPPORT_CCP_KEY

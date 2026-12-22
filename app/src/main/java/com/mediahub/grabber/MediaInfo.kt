@@ -168,15 +168,16 @@ class MediaInfo private constructor(
                 ?: o.optDouble("abr", 0.0)
             val size = exactSize ?: reportedApprox ?: estimateBytes(rate, duration)
             val estimated = exactSize == null && size > 0
+            val hasAudio = o.optString("acodec", "").let { it.isNotEmpty() && it != "none" }
             return if (isVideo) {
                 true to FormatRow(
                     kind = Kind.VIDEO,
                     formatId = formatId,
                     label = Ytdlp.resLabel(h, o.optString("format_note")),
-                    sub = "${o.optString("vcodec", "video").substringBefore('.')}  ·  .$ext  ·  video+audio",
+                    sub = "${o.optString("vcodec", "video").substringBefore('.')}  ·  .$ext  ·  ${if (hasAudio) "video+audio" else "video only"}",
                     size = size, height = h, estimated = estimated,
                     fps = o.optDouble("fps", 0.0).toInt(),
-                    progressive = true,
+                    progressive = hasAudio,
                     score = o.optDouble("tbr", 0.0).toLong()
                 )
             } else {
@@ -256,7 +257,7 @@ class MediaInfo private constructor(
                             append(vcodec.substringBefore('.'))
                             append("  ·  .")
                             append(ext)
-                            append(if (hasAudio) "  ·  video+audio" else "  ·  merged")
+                            append(if (hasAudio) "  ·  video+audio" else "  ·  video only")
                         },
                         size = size,
                         height = h,

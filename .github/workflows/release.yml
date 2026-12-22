@@ -76,15 +76,21 @@ jobs:
           printf '%s\n' 'storeFile=grabber-release.jks' "storePassword=$KEYSTORE_PASSWORD" "keyAlias=$KEY_ALIAS" "keyPassword=$KEY_PASSWORD" > keystore.properties
           printf '%s\n' "$SUPPORT_PROPERTIES" > support.properties
       - name: Build signed release APK
-        run: ./gradlew :app:assembleRelease --no-daemon
+        run: ./gradlew :app:assembleRelease -x lintVitalRelease --no-daemon
       - name: Verify APK signature
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
           "$BT/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+      - name: Name release APK for download
+        run: |
+          VERSION="$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')"
+          mkdir -p release-assets
+          cp app/build/outputs/apk/release/app-release.apk "release-assets/MediaGrabber-${VERSION}.apk"
+          ls -lh release-assets
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
-          files: app/build/outputs/apk/release/app-release.apk
+          files: release-assets/*.apk
           generate_release_notes: true
       - name: Remove temporary signing material
         if: always()

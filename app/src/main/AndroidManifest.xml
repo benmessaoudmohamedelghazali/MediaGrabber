@@ -79,6 +79,32 @@
             </intent-filter>
         </activity>
 
+        <!-- Alpha 4 MediaGrabber Next UI shell; MainActivity remains the single launcher. -->
+        <activity
+            android:name=".next.NextDesignActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Grabber" />
+
+        <!-- Next-native media format picker and playlist picker (no Classic UI). -->
+        <activity
+            android:name=".next.NextPickActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Grabber"
+            android:parentActivityName=".next.NextDesignActivity" />
+
+        <activity
+            android:name=".next.NextPlaylistActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Grabber"
+            android:parentActivityName=".next.NextDesignActivity" />
+
         <activity
             android:name=".WebHomeActivity"
             android:exported="false"
@@ -109,6 +135,11 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:parentActivityName=".MainActivity" />
+
+        <activity
+            android:name=".ui.LogViewerActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Grabber" />
 
         <activity
             android:name=".ui.PlayerActivity"

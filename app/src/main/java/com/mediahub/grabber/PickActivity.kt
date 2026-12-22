@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 class PickActivity : AppCompatActivity() {
 
     companion object {
+        const val EXTRA_INITIAL_TAB = "com.mediahub.grabber.extra.INITIAL_TAB"
         private const val STATE_SELECTED_KIND = "picker.selected_kind"
         private const val STATE_SELECTED_FORMAT_ID = "picker.selected_format_id"
         private const val STATE_SELECTED_LABEL = "picker.selected_label"
@@ -125,7 +126,9 @@ class PickActivity : AppCompatActivity() {
             b.clipInputs.visibility = View.VISIBLE
         }
         renderMp3()
-        switchTab(restoredTab ?: if (info.images.isNotEmpty() && info.videos.isEmpty()) Kind.IMAGE else if (info.videos.isNotEmpty()) Kind.VIDEO else Kind.AUDIO)
+        val requestedTab = intent.getStringExtra(EXTRA_INITIAL_TAB)
+            ?.let { name -> runCatching { Kind.valueOf(name) }.getOrNull() }
+        switchTab(restoredTab ?: requestedTab ?: if (info.images.isNotEmpty() && info.videos.isEmpty()) Kind.IMAGE else if (info.videos.isNotEmpty()) Kind.VIDEO else Kind.AUDIO)
         val savedKind = savedInstanceState?.getString(STATE_SELECTED_KIND)
             ?.let { runCatching { Kind.valueOf(it) }.getOrNull() }
         val savedFormatId = savedInstanceState?.getString(STATE_SELECTED_FORMAT_ID)

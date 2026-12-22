@@ -49,12 +49,13 @@ android {
         applicationId = "com.mediahub.grabber"
         minSdk = 29            // Android 10+ (MediaStore RELATIVE_PATH/IS_PENDING floor)
         targetSdk = 34
-        versionCode = 88
-        versionName = "6.0.0-alpha.3"
+        versionCode = 96
+        versionName = "6.0.0"
         ndk { abiFilters += listOf("arm64-v8a") }
 
         buildConfigField("String", "BUILD_COMMIT", "\"$buildCommit\"")
         buildConfigField("String", "SUPPORT_URL", "\"${supportProp("SUPPORT_URL")}\"")
+        buildConfigField("String", "SUPPORT_PAYPAL_URL", "\"${supportProp("SUPPORT_PAYPAL_URL")}\"")
         buildConfigField("String", "SUPPORT_PROVIDER", "\"${supportProp("SUPPORT_PROVIDER")}\"")
         buildConfigField("String", "SUPPORT_CCP_NUMBER", "\"${supportProp("SUPPORT_CCP_NUMBER")}\"")
         buildConfigField("String", "SUPPORT_CCP_KEY", "\"${supportProp("SUPPORT_CCP_KEY")}\"")

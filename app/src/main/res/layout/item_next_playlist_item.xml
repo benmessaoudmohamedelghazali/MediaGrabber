@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/plRow"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="10dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="10dp">
+
+    <FrameLayout
+        android:layout_width="96dp"
+        android:layout_height="60dp">
+
+        <ImageView
+            android:id="@+id/plThumb"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/next_raised"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop" />
+
+        <TextView
+            android:id="@+id/plIndex"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|start"
+            android:layout_margin="3dp"
+            android:background="@color/next_surface"
+            android:paddingStart="5dp"
+            android:paddingEnd="5dp"
+            android:textColor="@color/next_text"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/plItemTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="@color/next_text"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/plItemDur"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/next_muted"
+            android:textSize="11.5sp" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/plItemPlay"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:contentDescription="@string/tab_video"
+        android:padding="8dp"
+        android:src="@drawable/next_ic_play" />
+
+    <ImageView
+        android:id="@+id/plCheck"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_marginStart="6dp"
+        android:contentDescription="@string/import_select_all"
+        android:padding="4dp"
+        android:src="@drawable/ic_radio_off" />
+</LinearLayout>

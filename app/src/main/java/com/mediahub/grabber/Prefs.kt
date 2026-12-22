@@ -30,6 +30,23 @@ object Prefs {
     private fun sp(ctx: Context): SharedPreferences =
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
+    private const val K_DLP_VERSION = "dlpVersion"
+    private const val YTDL_SHARED_PREFS = "youtubedl-android"
+
+    /** Version marker in SharedPrefsHelper's store (`youtubedl-android` -> `dlpVersion`), mirrored in `Prefs`. */
+    fun dlpVersion(ctx: Context): String {
+        val app = ctx.applicationContext
+        return app.getSharedPreferences(YTDL_SHARED_PREFS, Context.MODE_PRIVATE).getString(K_DLP_VERSION, null)
+            ?: (sp(app).getString(K_DLP_VERSION, "") ?: "")
+    }
+
+    /** Writes `dlpVersion` to BOTH SharedPrefsHelper's store and `Prefs`'s store (local only, never network). */
+    fun setDlpVersion(ctx: Context, value: String) {
+        val app = ctx.applicationContext
+        app.getSharedPreferences(YTDL_SHARED_PREFS, Context.MODE_PRIVATE).edit().putString(K_DLP_VERSION, value).apply()
+        sp(app).edit().putString(K_DLP_VERSION, value).apply()
+    }
+
     fun treeUri(ctx: Context): String = sp(ctx).getString(K_TREE, "") ?: ""
 
     fun setTree(ctx: Context, uri: String?, label: String) {
@@ -45,7 +62,7 @@ object Prefs {
     }
 
     // PR 1: Clipboard watching defaults to off — consent-based
-    fun watchClipboard(ctx: Context): Boolean = sp(ctx).getBoolean(K_WATCH_CLIP, false)
+    fun watchClipboard(ctx: Context): Boolean = sp(ctx).getBoolean(K_WATCH_CLIP, true)
     fun setWatchClipboard(ctx: Context, on: Boolean) =
         sp(ctx).edit().putBoolean(K_WATCH_CLIP, on).apply()
 
@@ -53,8 +70,22 @@ object Prefs {
     fun setKeepHistory(ctx: Context, on: Boolean) {
         sp(ctx).edit().putBoolean(K_HISTORY, on).apply()
         DownloadRepositories.queue.load(ctx.applicationContext)
-        if (!on) DownloadRepositories.queue.clearFinished()
+        if (!on) clearDownloadHistory(ctx)
         DownloadRepositories.queue.saveAsync(ctx)
+    }
+
+    /**
+     * Deletes finished download history entries and Grab's saved Recent links.
+     * Never deletes active/queued/paused downloads, downloaded files on disk, or MediaCatalog (Gallery items);
+     * clearFinished() also backfills MediaCatalog first so already-published items are protected.
+     */
+    fun clearDownloadHistory(ctx: Context) {
+        val app = ctx.applicationContext
+        DownloadRepositories.queue.load(app)
+        DownloadRepositories.queue.clearFinished()
+        app.getSharedPreferences("next_shell_prefs", Context.MODE_PRIVATE)
+            .edit().remove("recent_urls").apply()
+        DownloadRepositories.queue.saveAsync(app)
     }
 
     fun mp3Default(ctx: Context): Boolean = sp(ctx).getBoolean(K_MP3_DEFAULT, false)
@@ -105,4 +136,11 @@ object Prefs {
 
     fun paletteKey(ctx: Context): String = sp(ctx).getString(K_PALETTE, Palettes.DEFAULT) ?: Palettes.DEFAULT
     fun setPaletteKey(ctx: Context, key: String) = sp(ctx).edit().putString(K_PALETTE, key).apply()
+
+    fun browserGrabButton(ctx: Context): Boolean = sp(ctx).getBoolean("browser_grab_button", true)
+
+    fun setBrowserGrabButton(ctx: Context, on: Boolean) =
+        sp(ctx).edit().putBoolean("browser_grab_button", on).apply()
+
+    // Alpha 4 UI preview: Next shell on by default; Classic UI stays available via switch.
 }

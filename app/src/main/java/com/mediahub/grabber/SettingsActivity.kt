@@ -18,6 +18,7 @@ import com.mediahub.grabber.engine.AppUpdater
 import com.mediahub.grabber.engine.LogReporter
 import com.mediahub.grabber.ui.LiquidGlass
 import com.mediahub.grabber.ui.LogReportConsentDialog
+import com.mediahub.grabber.ui.LogViewerActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,7 +55,7 @@ class SettingsActivity : AppCompatActivity() {
             b.themeSystem, b.themeLight, b.themeDark,
             b.rowAsk.root, b.rowClip.root, b.rowHistory.root, b.rowParallel, b.rowMp3.root, b.rowWifiOnly.root, b.rowEmbedSubs.root,
             b.rowEmbedThumb.root, b.rowSponsorBlock.root, b.rowCache, b.rowEngine, b.rowEngineMode, b.rowSpeedTest,
-            b.rowTransferInfo, b.rowPushLogs, b.rowTelegram, b.rowCheckUpdates, b.btnDonate,
+            b.rowTransferInfo, b.rowPushLogs, b.rowTelegram, b.rowCheckUpdates,
             b.btnCopyRip, b.btnCopyCcp
         )
         // Radius-masked ripple on every tappable settings card (clipped to r_card), composing
@@ -171,10 +172,9 @@ class SettingsActivity : AppCompatActivity() {
         b.rowCheckUpdates.setOnClickListener { checkUpdates() }
         b.version.setOnClickListener { checkUpdates() }
 
-        b.btnDonate.setOnClickListener { showDonationPopup() }
-        b.btnCopyRip.setOnClickListener { copy("RIP", Support.RIP) }
-        b.btnCopyCcp.setOnClickListener { copy("CCP + clé", Support.ccpPretty) }
-        b.btnCopyRedot.setOnClickListener { copy("RedotPay UID", Support.REDOTPAY_ID) }
+        b.btnCopyRip.setOnClickListener { copy("RIP", SupportPrefs.defaults(this).copyableRip) }
+        b.btnCopyCcp.setOnClickListener { copy("CCP + clé", SupportPrefs.defaults(this).ccpDisplay) }
+        b.rowClearHistory.setOnClickListener { confirmClearHistory() }
         buildParallelChips()
         b.rowEngineMode.setOnClickListener { showEngineModePicker() }
         b.rowSpeedTest.setOnClickListener { runSpeedTest() }
@@ -185,7 +185,21 @@ class SettingsActivity : AppCompatActivity() {
         buildPaletteSwatches()
         render()
         setupDiscovery()
+        applyInitialJump()
         accentListener = AppColors.register { accent, accent2 -> applyPaletteColors(accent, accent2) }
+    }
+
+    /** Optional section jump used by the alpha 4 Next Settings rows. */
+    private fun applyInitialJump() {
+        val target = when (intent?.getStringExtra(EXTRA_JUMP_TO)) {
+            "appearance" -> b.rowTheme
+            "downloads" -> b.rowFolder
+            "media" -> b.mediaOptionsGroup
+            "advanced" -> b.rowEngineMode
+            "about" -> b.version
+            else -> null
+        } ?: return
+        scrollTo(target)
     }
 
     private fun scrollTo(view: View) {
@@ -444,21 +458,43 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun renderDonation() {
-        b.donateSub.text = Support.BLURB
-        if (Support.hasKoFi) {
-            b.btnDonate.visibility = View.VISIBLE
-            b.btnDonate.text = "Open ${Support.PROVIDER}"
-        } else {
-            b.btnDonate.visibility = View.GONE
+        // Stable 6.0.0: only BaridiMob (RIP) and CCP are shown. On-phone support editing
+        // (and any saved local overrides) is removed until a later update.
+        val d = SupportPrefs.defaults(this)
+        b.donateSub.text = Support.TRANSFER_HINT
+        b.transferHeader.visibility = View.VISIBLE
+        b.transferHint.visibility = View.VISIBLE
+        b.transferHint.text = getString(R.string.support_baridimob_hint)
+        b.ripRow.visibility = View.VISIBLE
+        b.ripValue.text = d.formattedRip
+        b.ccpRow.visibility = View.VISIBLE
+        b.ccpValue.text = d.ccpDisplay
+    }
+
+    private fun openSupportUrl(url: String) {
+        if (!SupportDetails.isOpenableHttpsUrl(url)) {
+            toast(getString(R.string.support_edit_btn))
+            return
         }
-        val hasTransfer = Support.hasTransfer
-        b.transferHeader.visibility = if (hasTransfer) View.VISIBLE else View.GONE
-        b.transferHint.visibility = if (hasTransfer) View.VISIBLE else View.GONE
-        b.transferHint.text = Support.TRANSFER_HINT
-        b.ripValue.text = Support.ripPretty
-        b.ccpValue.text = Support.ccpPretty
-        b.redotRow.visibility = if (Support.hasRedot) View.VISIBLE else View.GONE
-        b.redotValue.text = Support.REDOTPAY_ID
+        val ok = runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }.isSuccess
+        if (!ok) copy("Link", url)
+    }
+
+    private fun confirmClearHistory() {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.history_clear_title)
+            .setMessage(R.string.history_clear_confirm)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.history_clear_title) { _, _ ->
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) { Prefs.clearDownloadHistory(applicationContext) }
+                    if (!isFinishing) {
+                        render()
+                        toast(getString(R.string.history_clear_done))
+                    }
+                }
+            }
+            .show()
     }
 
     /** Designed donation popup card that lights up the credentials. */
@@ -573,12 +609,13 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun showEngineInfo() {
-        val text = Diag.dump(this)
         val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle("Engine details")
-            .setMessage(text)
-            .setPositiveButton("Close", null)
-            .setNegativeButton("Copy log") { _, _ -> copy("Diagnostic log", text) }
+            .setTitle(R.string.log_viewer_title)
+            .setMessage(R.string.log_viewer_sub)
+            .setPositiveButton(R.string.log_open_viewer) { _, _ ->
+                runCatching { startActivity(Intent(this, LogViewerActivity::class.java)) }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
         if (BuildConfig.DEBUG) {
             dialog.setNeutralButton("Run diagnostics") { _, _ -> confirmDeveloperDiagnostics() }
         }
@@ -637,5 +674,9 @@ class SettingsActivity : AppCompatActivity() {
         var v = bps.toDouble(); var i = 0
         while (v >= 1024 && i < units.lastIndex) { v /= 1024; i++ }
         return "%.1f ${units[i]}".format(v)
+    }
+
+    companion object {
+        const val EXTRA_JUMP_TO = "com.mediahub.grabber.extra.JUMP_TO"
     }
 }

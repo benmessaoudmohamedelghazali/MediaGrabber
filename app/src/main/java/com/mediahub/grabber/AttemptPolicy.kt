@@ -6,6 +6,15 @@ internal object AttemptPolicy {
         it is java.util.concurrent.CancellationException ||
             it.javaClass.simpleName.contains("Canceled", true) || it.javaClass.simpleName.contains("Cancelled", true)
     }
+
+    /**
+     * Engine/budget kill (e.g. YoutubeDL.CanceledException from destroyProcessById) or TimeoutException.
+     * Callers must still check `request.cancelled` and coroutine Job active-ness before treating it as non-fatal.
+     */
+    fun engineTimeoutOrKill(e: Throwable): Boolean = generateSequence(e) { it.cause }.take(8).any {
+        it is java.util.concurrent.TimeoutException ||
+            it.javaClass.simpleName.contains("Canceled", true) || it.javaClass.simpleName.contains("Cancelled", true)
+    }
     fun postProcessing(message: String): Boolean =
         message.contains("Postprocessing:", true) || message.contains("Postprocessor", true) ||
             message.contains("thumbnail embedding", true) || message.contains("Conversion failed", true)

@@ -20,7 +20,7 @@ class MetadataRequest(private val destroy: (String) -> Unit = {
         private set
     @Volatile private var activeId: String? = null
 
-    private var deadline = Long.MAX_VALUE
+    @Volatile private var deadline = Long.MAX_VALUE
     fun startBudget(ms: Long) { deadline = System.nanoTime() + ms * 1_000_000 }
     fun remainingMs(): Long {
         if (cancelled) throw CancellationException("Metadata request cancelled")

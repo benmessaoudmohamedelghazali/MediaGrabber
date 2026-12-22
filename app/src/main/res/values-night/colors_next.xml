@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Alpha 4 MediaGrabber Next semantic colors (dark navy from Designer.png / Copilot spec) -->
+    <color name="next_bg">#0B1120</color>
+    <color name="next_surface">#162238</color>
+    <color name="next_raised">#202F49</color>
+    <color name="next_input">#101A2E</color>
+    <color name="next_text">#F8FAFC</color>
+    <color name="next_muted">#A6B4CC</color>
+    <color name="next_stroke">#334A75</color>
+    <color name="next_accent_text">#F472A0</color>
+</resources>
