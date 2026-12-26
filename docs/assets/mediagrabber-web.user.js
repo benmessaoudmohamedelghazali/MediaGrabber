@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MediaGrabber Web Helper
 // @namespace    https://github.com/benmessaoudmohamedelghazali/MediaGrabber
-// @version      1.3.0
+// @version      1.4.0
 // @description  Makes MediaGrabber Web grab videos locally in YOUR browser — extraction runs on your own connection with proper PO tokens (no bot-checks, no waiting, no server). From Media Hub.
 // @author       Media Hub
 // @license      MIT
@@ -134,6 +134,24 @@ ${lw(b.n,b.sp,b.sig)}`;let T=await nt.shim.eval(y,b);if(typeof T!="object"||T===
     uw.MediaGrabberLocal = {
       grab: function (url) {
         return window.MediaGrabberLocalCore.grabLocal(url, { fetchFn: gmFetch, win: uw });
+      },
+      fetchRange: function (url, start, end) {
+        return new Promise(function (resolve, reject) {
+          GM_xmlhttpRequest({
+            method: 'GET', url: url, responseType: 'arraybuffer', timeout: 0,
+            headers: { 'Range': 'bytes=' + start + '-' + end },
+            onload: function (r) {
+              var total = null;
+              try {
+                var m = (r.responseHeaders || '').match(/content-range:\s*bytes\s+\d+-\d+\/(\d+)/i);
+                if (m) total = Number(m[1]);
+              } catch (e) {}
+              resolve({ bytes: new Uint8Array(r.response || new ArrayBuffer(0)), total: total });
+            },
+            onerror: function () { reject(new Error('Binary download failed.')); },
+            ontimeout: function () { reject(new Error('Binary download timed out.')); }
+          });
+        });
       }
     };
   } catch (e) { console.error('[MediaGrabber Helper]', e); }
