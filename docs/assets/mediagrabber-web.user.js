@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MediaGrabber Web Helper
 // @namespace    https://github.com/benmessaoudmohamedelghazali/MediaGrabber
-// @version      1.5.0
+// @version      1.5.1
 // @description  Makes MediaGrabber Web grab videos locally in YOUR browser — extraction runs on your own connection with proper PO tokens (no bot-checks, no waiting, no server). From Media Hub.
 // @author       Media Hub
 // @license      MIT
@@ -137,22 +137,40 @@ ${lw(b.n,b.sp,b.sig)}`;let T=await nt.shim.eval(y,b);if(typeof T!="object"||T===
       },
       fetchFull: function (url, size, onpct) {
         return new Promise(function (resolve, reject) {
-          GM_xmlhttpRequest({
-            method: 'GET', url: url, responseType: 'arraybuffer', timeout: 0,
+          var settled = false;
+          var lastProgress = Date.now();
+          var watchdog = null;
+          function finish(fn, arg) {
+            if (settled) return;
+            settled = true;
+            if (watchdog) clearInterval(watchdog);
+            fn(arg);
+          }
+          var ctl = GM_xmlhttpRequest({
+            method: 'GET', url: url, responseType: 'arraybuffer', timeout: 600000,
             headers: { 'Range': 'bytes=0-' },
             onprogress: function (r) {
+              lastProgress = Date.now();
               try { if (onpct && r.lengthComputable && r.total) onpct(r.loaded / r.total); } catch (e) {}
             },
-            onload: function (r) { resolve({ bytes: new Uint8Array(r.response || new ArrayBuffer(0)), status: r.status }); },
-            onerror: function () { reject(new Error('Full download failed.')); },
-            ontimeout: function () { reject(new Error('Full download timed out.')); }
+            onload: function (r) { finish(resolve, { bytes: new Uint8Array(r.response || new ArrayBuffer(0)), status: r.status }); },
+            onerror: function () { finish(reject, new Error('Full download failed.')); },
+            ontimeout: function () { finish(reject, new Error('Full download timed out.')); }
           });
+          watchdog = setInterval(function () {
+            if (settled) { clearInterval(watchdog); return; }
+            if (Date.now() - lastProgress > 20000) {
+              clearInterval(watchdog);
+              try { ctl.abort(); } catch (e) {}
+              finish(reject, new Error('Download stalled (no data for 20 seconds).'));
+            }
+          }, 3000);
         });
       },
       fetchRange: function (url, start, end) {
         return new Promise(function (resolve, reject) {
           GM_xmlhttpRequest({
-            method: 'GET', url: url, responseType: 'arraybuffer', timeout: 0,
+            method: 'GET', url: url, responseType: 'arraybuffer', timeout: 60000,
             headers: { 'Range': 'bytes=' + start + '-' + end },
             onload: function (r) {
               var total = null;
