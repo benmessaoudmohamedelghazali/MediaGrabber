@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MediaGrabber Web Helper
 // @namespace    https://github.com/benmessaoudmohamedelghazali/MediaGrabber
-// @version      1.5.1
+// @version      1.5.2
 // @description  Makes MediaGrabber Web grab videos locally in YOUR browser — extraction runs on your own connection with proper PO tokens (no bot-checks, no waiting, no server). From Media Hub.
 // @author       Media Hub
 // @license      MIT
@@ -153,7 +153,7 @@ ${lw(b.n,b.sp,b.sig)}`;let T=await nt.shim.eval(y,b);if(typeof T!="object"||T===
               lastProgress = Date.now();
               try { if (onpct && r.lengthComputable && r.total) onpct(r.loaded / r.total); } catch (e) {}
             },
-            onload: function (r) { finish(resolve, { bytes: new Uint8Array(r.response || new ArrayBuffer(0)), status: r.status }); },
+            onload: function (r) { if (r.status !== 200 && r.status !== 206) { finish(reject, new Error('http ' + r.status)); return; } finish(resolve, { bytes: new Uint8Array(r.response || new ArrayBuffer(0)), status: r.status }); },
             onerror: function () { finish(reject, new Error('Full download failed.')); },
             ontimeout: function () { finish(reject, new Error('Full download timed out.')); }
           });
@@ -173,6 +173,7 @@ ${lw(b.n,b.sp,b.sig)}`;let T=await nt.shim.eval(y,b);if(typeof T!="object"||T===
             method: 'GET', url: url, responseType: 'arraybuffer', timeout: 60000,
             headers: { 'Range': 'bytes=' + start + '-' + end },
             onload: function (r) {
+              if (r.status !== 200 && r.status !== 206) { reject(new Error('http ' + r.status)); return; }
               var total = null;
               try {
                 var m = (r.responseHeaders || '').match(/content-range:\s*bytes\s+\d+-\d+\/(\d+)/i);
